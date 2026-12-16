@@ -398,6 +398,8 @@ local function read_clips(request)
         if not Cache.ready(path) then return false end
         clips[i]=Clip.open(Cache.read(path))
     end
+    local room=request.link_room or request.follow and request.follow.invite
+    if room then room.cached_tracks=nil end
     for i,m in ipairs(request.members) do
         m.track=request.follow and request.follow.track or request.link_room and request.link_room.seats[1].track
             or (tracks and not cast.unison and ((m.seat or i)-1)%#clips+1 or 1)
@@ -1137,7 +1139,8 @@ local function face_status(entry)
 end
 local function panel_state()
     local entry=entries[index]
-    if entry and not current and not pending and not importing and not entry.pose then Cache.prefetch(entry.path) end
+    if entry and not current and not pending and not importing and not entry.pose
+        and not (Link and (Link.room or Link.joined)) then Cache.prefetch(entry.path) end
     if entry and not current and not pending then options=Controls.select(entry,options) end
     return {
         link=Link,catalog=catalog,

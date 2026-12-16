@@ -142,11 +142,11 @@ On **Nocturne**, **Music spectrum** follows audio delay, seeking, speed, and loo
 
 ## Link
 
-Install the same plugin version, motions, and stage files on each computer. Meet in the same Steam lobby and area, where both hunters can see each other. **Link** is off by default. Paired partners share the stage and progress of solo hunter performances.
+Install the same plugin version, motions, and stage files on each computer. You can pair anywhere in the same Steam lobby. Move close enough for each hunter's model to load to see their dance. **Link** is off by default. Paired partners share the stage and progress of solo hunter performances.
 
 - **Pair.** Check the hunter's identity, then select **Pair** on both sides. If you don't connect automatically, open **Manual**, select each other, and click **Connect** within 30 seconds.
 - **Follow.** Once a partner starts a dance, click **Follow** to join at the current position. **Leave dance** ends your participation without stopping the leader.
-- **Host a room.** Choose a track and click **Create room**. Set up two to six seats, formation, and motion assignments. Members click **Ready**, then the host clicks **Start in 3 s**. Members must confirm again after room changes.
+- **Host a room.** Gather within 20 meters of the host. Choose a track and click **Create room**. Set up two to six seats, formation, and motion assignments. Members click **Ready**, then the host clicks **Start in 3 s**. The player preloads local motions while you wait. Members must confirm again after room changes.
 
 Link does not transfer motion, audio, or stage files. See the [detailed Link guide in Chinese](docs/link.md) for connection states and troubleshooting.
 

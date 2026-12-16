@@ -3,6 +3,7 @@ local Sync=require('WildsDanceStudio.link_sync')
 local Peers=require('WildsDanceStudio.link_peers')
 local View=require('WildsDanceStudio.link_view')
 local Room=require('WildsDanceStudio.link_room')
+local Cache=require('WildsDanceStudio.motion_cache')
 local Formation=require('WildsDanceStudio.formation')
 local Q=require('WildsDanceStudio.body_foot_orientation')
 local StageChains=require('WildsDanceStudio.stage_chains')
@@ -137,7 +138,7 @@ local function vote(p,ready)
     if not invite or not send(p,Room.vote(invite,ready)) then return end
     invite.ready=ready
     M.joined=ready and p or nil
-    if not ready then invite.at=nil end
+    if not ready then invite.at,invite.cached_tracks=nil,nil end
 end
 
 local function control(peer,msg,now,catalog)
@@ -182,6 +183,7 @@ function M.next_action(idle)
     if not M.session then return end
     local now=api.now()
     local r=M.room
+    if idle and r and r.phase~='playing' then Cache.prefetch_room(r) end
     if r and Room.tick(r,now) then
         if not idle then M.disband();return end
         return 'host',r
@@ -190,6 +192,7 @@ function M.next_action(idle)
     if not p then return end
     local invite=p.invite
     if not invite or not p.auth then M.joined=nil;return end
+    if idle and invite.ready and not invite.started then Cache.prefetch_room(invite) end
     if not invite.at or now<invite.at or invite.started then return end
     if not idle or not in_range(p) or now-invite.at>15 then vote(p,false);return end
     if not p.play or p.session<=invite.before or not Sync.sample(p,now) then return end

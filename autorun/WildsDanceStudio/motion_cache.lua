@@ -44,6 +44,19 @@ function M.prefetch(path)
     end
 end
 
+-- Playback needs every track to determine the group's duration. Keep completed
+-- tracks alive with the room while the same single reader loads the next one.
+function M.prefetch_room(room)
+    local entry=room.entry
+    if not entry or not M.managed(entry.path) then return end
+    room.cached_tracks=room.cached_tracks or {}
+    for i=1,entry.tracks and #entry.tracks or 1 do
+        local path=i==1 and entry.path or entry.tracks[i].path
+        if not M.ready(path) then return end
+        room.cached_tracks[i]=entries[path]
+    end
+end
+
 function M.reset()
     entries=setmetatable({},{__mode='v'})
     warm,job,candidate=nil,nil,nil

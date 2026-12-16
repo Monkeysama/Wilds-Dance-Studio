@@ -543,6 +543,27 @@ class LinkTests(unittest.TestCase):
             assert(not Room.tick(r,903))
         """)
 
+    def test_ready_guest_preloads_all_tracks_before_countdown_and_can_cancel(self):
+        self.lua.execute("""
+            package.loaded['WildsDanceStudio.player_widgets']={}
+            wds_link={now=function()return 0 end,send=function()return true end}
+            local reads=0
+            wds_import={read_cache=function(path,raw)reads=reads+1;raw.path=path;return true end}
+            local C=require('WildsDanceStudio.link_client')
+            local Cache=require('WildsDanceStudio.motion_cache')
+            for _,row in ipairs(duet.tracks) do row.path='WildsDanceStudio/Cache/'..row.motionId..'.json' end
+            duet.path=duet.tracks[1].path
+            local inv={entry=duet,revision=1,id=b}
+            local host={key={short='HOST'},auth=true,offset=0,invite=inv}
+            C.session={peers={host}}
+            C.next_action(true);Cache.tick();assert(reads==0)
+            C.web_action({},'ready','HOST')
+            for i=1,4 do Cache.tick();assert(not C.next_action(true));collectgarbage() end
+            assert(reads==2 and Cache.ready(duet.path) and Cache.ready(duet.tracks[2].path))
+            C.web_action({},'ready','HOST')
+            assert(not C.joined and not inv.cached_tracks)
+        """)
+
     def test_room_display_uses_local_leader_for_both_seats(self):
         self.lua.execute("""
             local Room=require('WildsDanceStudio.link_room')
