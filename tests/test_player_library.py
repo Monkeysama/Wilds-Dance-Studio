@@ -1,0 +1,268 @@
+import re
+import unittest
+from lupa.lua54 import LuaRuntime
+from tests import test_playback_controls as controls
+from tests.test_implementer_player import ROOT
+
+
+class UnifiedLibraryTests(unittest.TestCase):
+    def test_assets_and_saved_ids_share_the_player_directory(self):
+        lua=LuaRuntime()
+        lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
+        files=[r'MHWS_VMD_Player\Songs\Unity\Example\motion.json',
+               r'MHWS_VMD_Player\Songs\Unity\Example\camera.json',
+               r'MHWS_VMD_Player\Songs\Unity\Example\expression.json',
+               r'MHWS_VMD_Player\Songs\Unity\Example\background.json',
+               r'MHWS_VMD_Player\Songs\Unity\Example\music.ogg',
+               r'MHWS_VMD_Player\Songs\Unity\Example\music.mp3',
+               r'MHWS_VMD_Player\Songs\VMD\Full\motion.vmd',
+               r'MHWS_VMD_Player\Songs\VMD\Full\music.ogg',
+               r'MHWS_VMD_Player\Songs\Unity\Example\backup\motion.json',
+               r'MHWS_VMD_Player\animation\Example_bones.json',
+               r'MMD Implementer\animation\Example_bones.json']
+        lua.globals().glob=lambda regex: lua.table_from([p for p in files if re.fullmatch(regex,p)])
+        lua.execute(r"""
+            package.path=base..';'..package.path
+            local old=[[MHWS_VMD_Player\Songs\Unity\Example\motion.json]]
+            local raw={path='MHWS_VMD_Player/Cache/2-example.json',name='Full'}
+            fs={glob=glob,read=function(path)return path end}
+            json={load_string=function(path)
+                if path:find('song_settings') then
+                    return {songs={[old]={height=.17},['vmd/Full']={volume=34}}}
+                end
+                return {Favorites={old},Recent={'[VMD] Full',old},
+                    Playlist={old,'[VMD] Full'}}
+            end}
+            local controls=require('MHWS_VMD_Player.playback_controls')
+            local lib=require('MHWS_VMD_Player.implementer_library')
+            local entries=lib.scan({raw})
+            assert(#entries==2)
+            local entry=entries[2]
+            local dir='MHWS_VMD_Player/Songs/Unity/Example/'
+            assert(entry.path==dir..'motion.json',entry.path)
+            assert(entry.camera==dir..'camera.json')
+            assert(entry.expression==dir..'expression.json')
+            assert(entry.background==dir..'background.json')
+            assert(entry.music==dir..'music.ogg')
+            assert(lib.index('Favorites',entry)==1 and lib.index('Recent',entry)==2)
+            local playlist=lib.filter(entries,7,'')
+            assert(playlist[1]==entry and playlist[2].import==raw)
+            assert(controls.select(entry).height==.17 and controls.select(entries[1]).volume==34)
+        """)
+        files[:9]=[]
+        lua.execute("""
+            assert(#require('MHWS_VMD_Player.implementer_library').scan()==0)
+        """)
+
+
+class LibraryTests(unittest.TestCase):
+    def setUp(self):
+        self.player=controls.PlaybackControlsTest()
+        self.player.setUp()
+        self.lua=self.player.lua
+        self.lua.execute("""
+            local lib=require('MHWS_VMD_Player.implementer_library')
+            local input=require('MHWS_VMD_Player.return_input')
+            input.poll=function()return false end
+            lib.scan=function()return {{source=2,name='a',path='a'},{source=2,name='b',path='b'}}end
+            click('Refresh');choose('Dance','a')
+        """)
+
+    def test_cache_follows_selected_song_while_footer_keeps_status_and_credit(self):
+        self.lua.execute("""
+            local panel=require('MHWS_VMD_Player.player_panel')
+            local W=require('MHWS_VMD_Player.player_widgets')
+            local prefs=require('MHWS_VMD_Player.playback_controls').global
+            prefs.language='en'
+            mhws_vmd_import={}
+            local v={cast={{}},index=1,group=1,entries={{source=2,name='one',import={cached=true}},
+                {source=2,name='two',import={cached=false}},{source=2,name='three'}},
+                names={'one','two','three'},query='',options={},status='Ready',errors={}}
+            local draw,labels=W.text
+            W.text=function(x,y,label,...)
+                if label then labels[label]=y end
+                return draw(x,y,label,...)
+            end
+            for i=1,3 do
+                labels={};v.index=i
+                panel.draw(v)
+                assert(labels.Dance and labels.Ready and labels.Dance<labels.Ready)
+                assert(labels.Cached==(i==1 and labels.Dance or nil))
+                assert(labels.Imported==(i==2 and labels.Dance or nil))
+                assert(labels['Version: v1.2.0  ·  Author: MK']==labels.Ready)
+            end
+            prefs.language='zh'
+            labels={};panel.draw(v)
+            assert(labels['就绪'] and labels['版本：v1.2.0  ·  作者：MK']==labels['就绪'])
+        """)
+
+    def test_song_controls_are_inline_and_stay_on_the_current_track(self):
+        self.lua.execute("""
+            local W=require('MHWS_VMD_Player.player_widgets')
+            local old_tab,old_slider=W.tab,W.slider
+            local tabs,volumes={},{}
+            W.tab=function(id,...)
+                tabs[#tabs+1]=id
+                return old_tab(id,...)
+            end
+            W.slider=function(id,x,y,w,value,...)
+                if id=='Volume (%)' then volumes[#volumes+1]=value end
+                return old_slider(id,x,y,w,value,...)
+            end
+            click(nil)
+            assert(table.concat(tabs,',')=='Library,Dancers,Stage setup,Settings')
+            assert(#volumes==0)
+            click('Song settings');slide('Volume (%)',37)
+            choose('Dance','b');click(nil)
+            assert(volumes[#volumes]==100)
+            choose('Dance','a');click(nil)
+            assert(volumes[#volumes]==37)
+            click('Hide song settings')
+            local n=#volumes
+            click(nil);click('Settings');click('Song settings')
+            assert(#volumes==n)
+            click('Library');click('Song settings')
+            assert(#volumes>n)
+        """)
+
+    def test_link_nav_and_full_width_background_across_room_states(self):
+        self.lua.execute("""
+            mhws_vmd_link={now=function()return 3 end}
+            local link=require('MHWS_VMD_Player.link_client')
+            local panel=require('MHWS_VMD_Player.player_panel')
+            local W=require('MHWS_VMD_Player.player_widgets')
+            local tab,box,finish=W.tab,W.box,W.finish
+            local tabs,covered
+            local draw_button=W.button
+            W.button=function(id,...)
+                assert(id~='Show invite' and id~='Hide invite' and id~='Manual profile' and id~='Cancel profile')
+                assert(id~='Recognize hunter' and id~='Wait peer' and id~='Share motion')
+                return draw_button(id,...)
+            end
+            W.tab=function(id,...)
+                tabs[#tabs+1]=id
+                return tab(id,...)
+            end
+            W.box=function(x,y,w,h,c,...)
+                if x==0 and w==W.width and (c==W.slate or c==W.ink) then
+                    assert(y<=covered,'transparent gap before '..y)
+                    covered=math.max(covered,y+h)
+                end
+                return box(x,y,w,h,c,...)
+            end
+            W.finish=function(h)
+                assert(h<=covered,'transparent footer')
+                return finish(h)
+            end
+            local v={link=link,entries={},catalog={},index=1,cast={{}}}
+            local function render()
+                tabs,covered={},0
+                button='##Link';panel.draw(v);button=nil
+                assert(table.concat(tabs,',')=='Library,Dancers,Stage setup,Link,Settings')
+            end
+            for _,width in ipairs({380,910}) do
+                imgui.calc_item_width=function()return width end
+                link.session,link.notice,link.room,v.current=nil,nil,nil,nil
+                render()
+                link.notice='lobby';render()
+                local p={key={short='ABC'},id=42,auth=true,offset=0}
+                link.session={peers={[42]=p},id=1}
+                link.rows={count=2,visible={},peers={},choices={{short='ABC',name='Same Name'}}}
+                link.notice=nil;render()
+                link.notice='profile_failed';render()
+                link.notice=nil;link.profile={key=p.key,id=42};render()
+                link.rows.peers.ABC=p.key;render()
+                link.failure={phase='connecting',reason='transport',code=5003};render()
+                link.failure=nil
+                p.phase,p.offset,p.since,p.auth='routing',nil,1,nil
+                render()
+                p.phase,p.offset,p.auth='connected',0,true
+                link.profile=nil
+                link.room={entry={name='Test',tracks={{},{}}},seats={{short='SELF',key=1,track=1},{key=42,track=2}},
+                           layout=1,spacing=1,phase='open',stage=3}
+                render()
+                link.room.phase,link.room.at='countdown',5;render()
+                link.room=nil
+                p.invite={entry={name='Test'},track=2,layout=1,seat=2,stage=3,spacing=1,
+                    seats={{short='ABC',track=1},{short='SELF',track=2}}};render()
+                v.current={follow={},time=1,speed=1,entry={name='Test'}};render()
+            end
+        """)
+
+    def test_language_and_cleanup_are_available_without_any_songs(self):
+        self.lua.execute("""
+            local lib=require('MHWS_VMD_Player.implementer_library')
+            lib.scan=function()return {}end
+            mhws_vmd_import={canClean=true,refresh=function(clean) cleaned=clean end,poll=function()return {}end}
+            click('Refresh');tick(.2)
+            click('Settings');click('Chinese')
+            local config=require('MHWS_VMD_Player.playback_controls').global
+            assert(config.language=='zh')
+            click('Library');choose('Source','VMD')
+            click('Clean unused cache')
+            assert(cleaned)
+            click('Language')
+            assert(config.language=='en')
+        """)
+
+    def test_playlist_starts_only_after_restore_and_stop_cancels(self):
+        self.lua.execute("""
+            click('Favorite');click('Add to playlist');choose('Dance','b');click('Add to playlist')
+            choose('Source','Playlist');choose('Dance','a');choose('Playback order','Repeat list')
+            click('Play');tick(.1);tick(1.2);tick(1.3)
+            assert(report:find('Completed | Restored',1,true) and motion.value==0)
+            assert(callbacks.gui()==false and changes==1 and not menu)
+            tick(1.8);tick(1.9);assert(report:find('\\nb\\n') and motion.value==1)
+            assert(callbacks.gui()==false and changes==1 and not menu)
+            click('Next');tick(2.1);click('Stop');tick(3);tick(4)
+            assert(menu and callbacks.gui()~=false and changes==2)
+            assert(motion.value==0)
+            choose('Source','Favorites');choose('Dance','a');click('Unfavorite')
+            choose('Source','Recent');choose('Dance','b')
+        """)
+    def test_pose_holds_indefinitely_and_never_advances_playlist(self):
+        self.lua.execute("""
+            local lib=require('MHWS_VMD_Player.implementer_library')
+            lib.scan=function()return {{source=4,name='pose',path='pose',pose=true},{source=3,name='next',path='next'}}end
+            local config=require('MHWS_VMD_Player.playback_controls').global
+            config.order=3;config.loop=true
+            data.frames[2].bones=data.frames[1].bones
+            click('Refresh');click('Play');tick(.1);tick(11);tick(3600)
+            assert(motion.value==1 and report:find('pose') and not report:find('Completed'),report)
+            click('Stop');tick(3601);tick(3603)
+            assert(motion.value==0 and report:find('Stopped | Restored',1,true),report)
+        """)
+
+    def test_shuffle_never_repeats_the_current_track(self):
+        self.lua.execute("""
+            local lib=require('MHWS_VMD_Player.implementer_library')
+            assert(lib.next_index(1,1,4)==1)
+            for i=1,10 do
+                local j=lib.next_index(i,10,4)
+                assert(i~=j and j>=1 and j<=10)
+            end
+            assert(not lib.next_index(2,2,2))
+        """)
+    def test_controller_shortcuts_fire_once(self):
+        self.lua.execute("""
+            local keys=require('MHWS_VMD_Player.playback_controls')
+            local bits={LStickPush=8,LUp=4,LRight=2,LDown=1}
+            local held,connected=12,true
+            reframework={is_key_down=function()return false end}
+            sdk.get_native_singleton=function()return {}end
+            sdk.find_type_definition=function()return {get_field=function(_,k)
+                return {get_data=function()return bits[k]end} end}end
+            sdk.call_native_func=function()return {call=function(_,m)
+                if m=='get_Connecting' then return connected end
+                return held end}end
+            assert(keys.shortcut()=='pause');assert(not keys.shortcut())
+            held=10;assert(keys.shortcut()=='next')
+            held=9;assert(keys.shortcut()=='stop')
+            connected=false;assert(not keys.shortcut())
+            connected=true;assert(not keys.shortcut(),'held while reconnecting')
+            held=0;assert(not keys.shortcut())
+            held=12;assert(keys.shortcut()=='pause')
+            held=0;assert(not keys.shortcut())
+            reframework.is_key_down=function(_,n)return n==17 or n==118 end
+            assert(keys.shortcut()=='stop')
+        """)

@@ -1,0 +1,212 @@
+{
+  "joints": {
+    "COG": {
+      "parent": "root",
+      "base_position": [
+        0.0,
+        1.02,
+        0.0
+      ]
+    },
+    "Hip": {
+      "parent": "COG",
+      "base_position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "L_Foot": {
+      "parent": "L_Shin",
+      "base_position": [
+        0.0,
+        -0.39,
+        0.0
+      ]
+    },
+    "L_Forearm": {
+      "parent": "L_UpperArm",
+      "base_position": [
+        0.26,
+        0.0,
+        0.0
+      ]
+    },
+    "L_Hand": {
+      "parent": "L_Forearm",
+      "base_position": [
+        0.255,
+        0.0,
+        0.0
+      ]
+    },
+    "L_Instep": {
+      "parent": "L_Foot",
+      "base_position": [
+        -0.02,
+        -0.06,
+        0.08
+      ]
+    },
+    "L_Knee": {
+      "parent": "L_Thigh",
+      "base_position": [
+        0.0,
+        -0.41,
+        0.0
+      ]
+    },
+    "L_Shin": {
+      "parent": "L_Knee",
+      "base_position": [
+        0.0,
+        -0.03,
+        0.0
+      ]
+    },
+    "L_Shoulder": {
+      "parent": "Spine_2",
+      "base_position": [
+        0.01,
+        0.16,
+        0.05
+      ]
+    },
+    "L_Thigh": {
+      "parent": "Hip",
+      "base_position": [
+        0.1,
+        -0.11,
+        0.0
+      ]
+    },
+    "L_Toe": {
+      "parent": "L_Instep",
+      "base_position": [
+        0.015,
+        -0.0,
+        0.055
+      ]
+    },
+    "L_UpperArm": {
+      "parent": "L_Shoulder",
+      "base_position": [
+        0.16,
+        -0.0,
+        -0.055
+      ]
+    },
+    "R_Foot": {
+      "parent": "R_Shin",
+      "base_position": [
+        0.0,
+        -0.39,
+        0.0
+      ]
+    },
+    "R_Forearm": {
+      "parent": "R_UpperArm",
+      "base_position": [
+        -0.26,
+        0.0,
+        0.0
+      ]
+    },
+    "R_Hand": {
+      "parent": "R_Forearm",
+      "base_position": [
+        -0.255,
+        -0.0,
+        -0.0
+      ]
+    },
+    "R_Instep": {
+      "parent": "R_Foot",
+      "base_position": [
+        0.02,
+        -0.06,
+        0.08
+      ]
+    },
+    "R_Knee": {
+      "parent": "R_Thigh",
+      "base_position": [
+        0.0,
+        -0.41,
+        0.0
+      ]
+    },
+    "R_Shin": {
+      "parent": "R_Knee",
+      "base_position": [
+        0.0,
+        -0.03,
+        0.0
+      ]
+    },
+    "R_Shoulder": {
+      "parent": "Spine_2",
+      "base_position": [
+        -0.01,
+        0.16,
+        0.05
+      ]
+    },
+    "R_Thigh": {
+      "parent": "Hip",
+      "base_position": [
+        -0.1,
+        -0.11,
+        0.0
+      ]
+    },
+    "R_Toe": {
+      "parent": "R_Instep",
+      "base_position": [
+        -0.015,
+        -0.0,
+        0.055
+      ]
+    },
+    "R_UpperArm": {
+      "parent": "R_Shoulder",
+      "base_position": [
+        -0.16,
+        0.0,
+        -0.055
+      ]
+    },
+    "Spine_0": {
+      "parent": "Hip",
+      "base_position": [
+        0.0,
+        0.001,
+        0.0
+      ]
+    },
+    "Spine_1": {
+      "parent": "Spine_0",
+      "base_position": [
+        0.0,
+        0.12,
+        0.0
+      ]
+    },
+    "Spine_2": {
+      "parent": "Spine_1",
+      "base_position": [
+        0.0,
+        0.122,
+        0.0
+      ]
+    },
+    "root": {
+      "parent": "<none>",
+      "base_position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

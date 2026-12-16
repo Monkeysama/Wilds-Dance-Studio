@@ -1,0 +1,88 @@
+"""Studio culling belongs to the active costume component, not the hunter LOD."""
+import unittest
+from tests import test_white_studio
+
+
+class StageChainsTests(unittest.TestCase):
+    def setUp(self):
+        test_white_studio.WhiteStudioTests.setUp(self)
+        self.lua.execute("""
+            local original=transform.call
+            local prev
+            function part(id,hair)
+                local t={id=id,hair=hair,cull=true,freeze=false,enabled=true,independent=true,writes=0,object=id+20}
+                local go={get_address=function()return t.object end}
+                function go:call(k,v)
+                    if k=='get_Name' then return 'ch03_test_'..id end
+                    if k=='get_DrawSelf' or k=='get_UpdateSelf' then return true end
+                    if k=='get_Components' then return {} end
+                    if k=='getComponent(System.Type)' then
+                        if v=='app.ChainSetting' then return t end
+                        if v=='app.HairAdjustController' and t.hair then return t end
+                    end
+                end
+                function t:get_address()return self.id end
+                function t:call(k,value)
+                    if k=='get_GameObject' then return go end
+                    if k=='get_Child' then return nil end
+                    if k=='get_Next' then return self.next end
+                    if k=='get_Chain2' then return self end
+                    if k=='get_IsCullingEnable' then return self.cull end
+                    if k=='get_FreezePose' then return self.freeze end
+                    if k=='get_IsForceFreezePose' or k=='get_IsForceFreezePoseCulling' then return self.forced==true end
+                    if k=='get_IsUpdateSelf' then return self.independent end
+                    if k=='get_Enabled' or k=='get_IsEnable' or k=='get_Setuped' then return self.enabled end
+                    if k=='set_IsCullingEnable' then
+                        self.cull=value;self.writes=self.writes+1;return
+                    end
+                    error(k)
+                end
+                if prev then prev.next=t end
+                prev=t
+                return t
+            end
+            hair=part(100,true);body=part(101);empty=part(102,true);empty.freeze=true
+            shared=part(103,true);shared.independent=false
+            forced=part(104,true);forced.forced=true
+            custom=part(105,true);custom.cull=false
+            function transform:call(k,v)
+                if k=='get_Child' then return hair end
+                return original(self,k,v)
+            end
+            click('Back to hunter')
+        """)
+
+    def test_camera_cut_and_stop_only_touch_live_self_managed_parts(self):
+        self.lua.execute("""
+            click('Play');warmup()
+            assert(group() and not hair.cull and hair.writes==1 and body.cull)
+            body.freeze=true
+            tick(time+.24)
+            assert(not body.cull and hair.writes==1)
+            click('Stop');tick(time+.1);returned()
+            assert(hair.cull and body.cull and hair.writes==2 and body.writes==2)
+            assert(empty.writes+shared.writes+forced.writes+custom.writes==0)
+        """)
+
+    def test_no_writes_outside_studio_or_to_replaced_parts(self):
+        self.lua.execute("""
+            imgui.combo=function(k,v)if k=='##Stage' then return true,1 end;return false,v end
+            click('Stage setup');click('Library');click('Play');tick(.1)
+            assert(group() and hair.writes==0)
+            click('Stop');tick(.2);returned()
+            local C=require('MHWS_VMD_Player.stage_chains')
+            local state=C.capture(transform)
+            C.update(state,transform)
+            assert(hair.writes==1)
+            hair.object=999
+            C.restore(state,transform)
+            assert(hair.writes==1 and not hair.cull)
+        """)
+
+    def test_reset_restores_stage_culling(self):
+        self.lua.execute("""
+            click('Play');warmup()
+            assert(not hair.cull)
+            callbacks.reset();returned()
+            assert(hair.cull and hair.writes==2)
+        """)

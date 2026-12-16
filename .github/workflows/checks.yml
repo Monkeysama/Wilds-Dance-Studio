@@ -1,0 +1,51 @@
+name: Player checks
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  player:
+    runs-on: windows-2025
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python scripts/check_commit_message.py "$env:GITHUB_EVENT_PATH"
+      - run: python scripts/audit_repository.py --staged
+      - run: python -m pip install -r requirements-dev.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: praydog/REFramework
+          ref: c4b1314820d20255febf7834903e8cedb669b49c
+          path: .deps/ref
+          sparse-checkout: |
+            include
+            dependencies/lua
+            dependencies/nlohmann
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ValveSoftware/GameNetworkingSockets
+          ref: 27706bd740db333167f4c6b7f7bf7723479f8aaa
+          path: .deps/gns
+          sparse-checkout: include
+          persist-credentials: false
+      - run: ./scripts/check.ps1 -RefRoot "$PWD/.deps/ref" -GnsInclude "$PWD/.deps/gns/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-core
+          path: dist/*-core.zip
+          if-no-files-found: error

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "ranges": [
+    {
+      "label": "用户确认的胸前比心",
+      "enter": 23.02,
+      "holdFrom": 23.30,
+      "holdTo": 23.6333333333,
+      "leave": 23.97,
+      "upper": "IndexF3",
+      "lower": "Thumb3",
+      "chestDirection": [0, 1, 0.33],
+      "tipGap": 0.006,
+      "shape": {"fingers": [-22, 37, 30], "thumb": [0, 0, 5], "surfaceGap": 0.002},
+      "shoulderAnchor": {"time": 23.40, "offset": [0, 0, 0.58]},
+      "match": {
+        "beforeFrames": 8, "afterFrames": 12,
+        "L": {"forearmIn": 92.13020, "forearmOut": 46.97052, "upper": 41.75378, "lower": 101.28222,
+              "hand": {"w": 0.161596, "x": -0.163503, "y": 0.970258, "z": -0.075845}},
+        "R": {"forearmIn": 35.34578, "forearmOut": 42.25872, "upper": 41.16517, "lower": 105.40174,
+              "hand": {"w": 0.248453, "x": -0.046024, "y": -0.961180, "z": 0.110839}}
+      },
+      "transitionDepth": {"enter": 0.022, "leave": 0.032},
+      "maxWristTravel": 0.16,
+      "maxPalmTurn": 74
+    }
+  ]
+}
