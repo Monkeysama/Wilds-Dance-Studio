@@ -122,6 +122,7 @@ function M.draw(v,now,point)
         Dancers.stage_parts(v,xf,false)
     end
     Rig.apply(v.rig,xf,pose,hip,true)
+    StageChains.align_floor(chains,xf)
     Gear.draw(v.gear,xf,prefs.hide_equipment)
     return frame
 end

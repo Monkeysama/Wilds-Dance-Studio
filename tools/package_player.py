@@ -13,6 +13,7 @@ ENTRY=ROOT/'autorun/WildsDanceStudio.lua'
 RELEASE=ROOT/'release'
 PLUGINS=RELEASE/'reframework/plugins'
 ART=Path('natives/STM/Art/WildsDanceStudio')
+FLOOR=ART/'Scenes/Shared/floor.clsp.3'
 SONGS=Path('reframework/data/WildsDanceStudio/Songs')
 VOICE_VERSION='v1.1.4'
 VOICE_SHA256='e7d6acec702fcf8cb3076420ba3165ee78fd35a5d43ea68b80e3a3b9b40f6702'
@@ -51,7 +52,10 @@ def release_files(dll,link,*,core=False,base=False):
                   data/'palico_face.json':ROOT/'profiles/palico_face.json',
                   data/'known_contacts.json':contact,
                   runtime/'plugins/WDSLink.dll':link})
-    if not core:
+    if core:
+        # Core updates also work with previously installed stage sets.
+        files[FLOOR]=ROOT/FLOOR
+    else:
         files.update(base_assets())
     if core or base:
         files[Path('THIRD_PARTY_NOTICES.txt')]=ROOT/'THIRD_PARTY_NOTICES.txt'
@@ -69,7 +73,7 @@ def release_files(dll,link,*,core=False,base=False):
 
 
 def base_assets():
-    files={}
+    files={FLOOR:ROOT/FLOOR}
     studio=ART/'WhiteStudio'
     for name in ('studio.mesh.241111606','studio.mdf2.45','marble_em.tex.241106027',
                  'stone_albd.tex.241106027','stone_nrro.tex.241106027',

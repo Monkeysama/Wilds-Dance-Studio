@@ -244,7 +244,7 @@ function M.position(s,xf)
         for i,seat in ipairs((r or inv).seats) do
             local key=M.rows and M.rows.peers[seat.short]
             local actor=key and Roster.resolve(key)
-            if actor then plan.points[i].stage_chains=StageChains.capture(actor) end
+            if actor then plan.points[i].stage_chains=StageChains.capture(actor,plan) end
         end
     end
     if s.plant then s.plant.ground.base_y=point.origin.y end
@@ -293,7 +293,7 @@ function M.frame_followers(s,actor)
             point.x,point.z,point.offset=d.x,d.z,v.offset
             point.origin=p
             if s.link_stage then
-                if not v.free_point then point.stage_chains=StageChains.capture(xf) end
+                if not v.free_point then point.stage_chains=StageChains.capture(xf,s.formation) end
                 point.lift=origin.y-p.y
                 point.origin.y=origin.y
                 v.free_point=point

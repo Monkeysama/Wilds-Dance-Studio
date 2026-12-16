@@ -70,6 +70,7 @@ Cache/
 !/natives/STM/Art/WildsDanceStudio/**/*.mesh.241111606
 !/natives/STM/Art/WildsDanceStudio/**/*.mdf2.45
 !/natives/STM/Art/WildsDanceStudio/**/*.tex.241106027
+!/natives/STM/Art/WildsDanceStudio/Scenes/Shared/floor.clsp.3
 !/release/reframework/
 !/release/reframework/data/
 !/release/reframework/data/WildsDanceStudio/

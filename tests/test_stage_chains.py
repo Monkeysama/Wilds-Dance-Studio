@@ -86,3 +86,42 @@ class StageChainsTests(unittest.TestCase):
             callbacks.reset();returned()
             assert(hair.cull and hair.writes==2)
         """)
+
+    def test_stage_floor_follows_render_pose_and_restores_native_ground(self):
+        self.lua.execute("""
+            local native={call=function()return 'Art/Model/Character/ch02/Common/Common_root_plane.clsp' end,
+                add_ref=function(self)return self end}
+            local p,q=Vector3f.new(3,.02,7),Quaternion.new(.8,.6,0,0)
+            local function ground(id,active)
+                local obj={id=id,p=p,q=q,h=native,get_address=function(self)return self.id end}
+                function obj:call(k,v)
+                    if k=='get_GameObject' or k=='getComponent(System.Type)' or k=='getCollisionShapePresetInfos' then return self end
+                    if k=='get_Name' then return 'CLSP_Ground' end
+                    if k=='get_Components' then return {} end
+                    if k=='get_Child' then return nil end
+                    if k=='get_Next' then return self.next end
+                    if k=='getCollisionShapePresetInfosCount' then return 1 end
+                    if k=='get_Enabled' then return active end
+                    if k=='get_Global' then return false end
+                    if k=='get_Resource' then return self.h end
+                    if k=='set_Resource' then self.h=v;return end
+                    if k=='get_LocalPosition' or k=='get_Position' then return self.p end
+                    if k=='get_LocalRotation' then return self.q end
+                    if k=='set_Position' or k=='set_LocalPosition' then self.p=v;return end
+                    if k=='set_Rotation' or k=='set_LocalRotation' then self.q=v;return end
+                    error(k)
+                end
+                return obj
+            end
+            local idle,live=ground(201,false),ground(202,true)
+            custom.next,idle.next=idle,live
+            click('Play');warmup()
+            local stage=group()[1].formation
+            assert(live.h==stage.plane and live.p.y==stage.origin.y and live.q.w==1)
+            assert(idle.h==native and idle.p==p)
+            live.p=p
+            tick(time+.05)
+            assert(live.p.y==stage.origin.y and live.p.x==p.x and live.p.z==p.z)
+            callbacks.reset();returned()
+            assert(live.h==native and live.p==p and live.q==q)
+        """)

@@ -24,9 +24,30 @@ local function eligible(go,setting,chain)
         and chain:call('get_Enabled') and chain:call('get_Setuped')
 end
 
--- Remember values only. Chains already frozen before the camera moves
--- (including unused costume slots) must stay under the game's control.
-function M.capture(xf)
+-- Multiple outfit slots can supply a ground plane. Only borrow the active,
+-- actor-local one. Re-resolve it on each render, including after an outfit swap.
+local function ground(xf,id)
+    local child=xf:call('get_Child')
+    while child do
+        if not id or child:get_address()==id then
+            local go=child:call('get_GameObject')
+            if go and go:call('get_Name')=='CLSP_Ground' then
+                local preset=go:call('getComponent(System.Type)',sdk.typeof('via.character.CollisionShapePreset'))
+                if preset and preset:call('getCollisionShapePresetInfosCount')==1 then
+                    local info=preset:call('getCollisionShapePresetInfos',0)
+                    if info and (id or info:call('get_Enabled') and not info:call('get_Global')) then
+                        return child,info
+                    end
+                end
+            end
+        end
+        child=child:call('get_Next')
+    end
+end
+
+-- Chains already frozen before the camera moves (including unused
+-- costume slots) must stay under the game's control.
+function M.capture(xf,formation)
     local state={actor=xf:get_address(),parts={}}
     visit(xf,function(go,setting,chain)
         if eligible(go,setting,chain) and chain:call('get_FreezePose')==false then
@@ -34,7 +55,33 @@ function M.capture(xf)
             state.parts[setting:get_address()]={object=go:get_address(),chain=chain:get_address(),hair=not not hair}
         end
     end)
-    if next(state.parts) then return state end
+    if formation and formation.plane then
+        local child=ground(xf)
+        if child then state.floor={id=child:get_address(),y=formation.origin.y,plane=formation.plane} end
+    end
+    if state.floor or next(state.parts) then return state end
+end
+
+-- The game fits CLSP_Ground to the map every frame. Set it level only
+-- alongside the raised render skeleton, before the outfit simulation.
+function M.align_floor(state,xf)
+    local floor=state and state.floor
+    if not floor or state.actor~=xf:get_address() then return end
+    local child,info=ground(xf,floor.id)
+    if not child or not info:call('get_Enabled') then return end
+    if not floor.original then
+        local h=info:call('get_Resource')
+        if not h or not h:call('get_ResourcePath'):lower():match('/common_root_plane%.clsp$') then
+            state.floor=nil
+            return
+        end
+        floor.p,floor.q=child:call('get_LocalPosition'),child:call('get_LocalRotation')
+        floor.original=h:add_ref()
+        info:call('set_Resource',floor.plane)
+    end
+    local p=child:call('get_Position')
+    child:call('set_Position',Vector3f.new(p.x,floor.y,p.z))
+    child:call('set_Rotation',Quaternion.new(1,0,0,0))
 end
 
 local function match(state,go,setting,chain)
@@ -60,6 +107,20 @@ end
 
 function M.restore(state,xf)
     if not state or not xf or state.actor~=xf:get_address() then return end
+    local floor=state.floor
+    if floor and floor.original then
+        local child,info=ground(xf,floor.id)
+        if child then
+            local h=info:call('get_Resource')
+            if h and h:call('get_ResourcePath')==floor.plane:call('get_ResourcePath') then
+                info:call('set_Resource',floor.original)
+                child:call('set_LocalPosition',floor.p)
+                child:call('set_LocalRotation',floor.q)
+            end
+        end
+        -- Resource holders are managed by REFramework, unlike raw resources.
+        floor.original=nil
+    end
     visit(xf,function(go,setting,chain)
         local part=match(state,go,setting,chain)
         if part and part.changed then

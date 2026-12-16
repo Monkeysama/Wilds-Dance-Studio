@@ -32,6 +32,7 @@ function sdk.create_resource(kind,path)
     local sets={Veranda=true,Festival=true,Dock=true,Rooftop=true,Garden=true,Dollhouse=true,Castle=true,
         Sundown=true,Moonlit=true,Shared=true}
     assert(sets[theme] and item:match('^%l+%d*%.m') or path=='Art/Model/Character/ch90/021/0000/ch90_021_0000.mesh' or
+        kind=='via.character.CollisionShapePresetResource' and path=='Art/WildsDanceStudio/Scenes/Shared/floor.clsp' or
         path=='Art/Model/Character/ch90/021/0000/ch90_021_0000.mdf2' or
         path=='Art/WildsDanceStudio/WhiteStudio/studio.mesh' or
         path=='Art/WildsDanceStudio/WhiteStudio/studio.mdf2' or

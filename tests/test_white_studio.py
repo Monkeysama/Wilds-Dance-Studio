@@ -124,7 +124,7 @@ class WhiteStudioTests(unittest.TestCase):
         self.lua.execute("""
             click('Back to hunter');night();click('Play');warmup()
             local obj=objects['WDS Nocturne']
-            assert(obj.draw and obj.heading and not objects[name] and requests==19)
+            assert(obj.draw and obj.heading and not objects[name] and requests==20)
             local mesh=obj.mesh
             local a=group()[1]
             local first=a.studio.light_time
@@ -318,7 +318,7 @@ class WhiteStudioTests(unittest.TestCase):
             night();missing_bank=true;click('Play')
             for i=1,8 do tick(time+.2) end
             assert(not group() and viewer.draw and not next(objects) and writes==0)
-            assert(requests==19 and requests==releases)
+            assert(requests==20 and requests==releases)
         """)
 
     def test_sky_parallax_crossing_waves_and_floor_trails_rewind(self):

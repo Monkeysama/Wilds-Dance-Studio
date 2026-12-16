@@ -444,6 +444,7 @@ local function bind_cast(request)
             solo.studio=request.studio.name
             s.formation=Formation.plan(solo,actors,viewer)
         else s.formation=Formation.plan(cast,actors,viewer,ok and read) end
+        if request.studio then s.formation.plane=request.studio.model.plane end
         for i,a in ipairs(actors) do
             if request.studio then
                 local floor=s.formation.origin.y
@@ -493,7 +494,7 @@ local function start(request)
         local xf=transforms[i]
         if not a.dancer then
             a.gear=Gear.bind(xf)
-            if s.studio then a.stage_chains=StageChains.capture(xf) end
+            if s.studio then a.stage_chains=StageChains.capture(xf,s.formation) end
         end
         a.acquired=true
         if s.link_stage and s.link_seat then
@@ -675,7 +676,10 @@ local function drive(s,phase,shared,move)
         return
     end
     Rig.apply(s.rig,transform,s.pose,s.position,phase=='PrepareRendering')
-    if phase=='PrepareRendering' then Gear.draw(s.gear,transform,Controls.global.hide_equipment) end
+    if phase=='PrepareRendering' then
+        StageChains.align_floor(s.stage_chains,transform)
+        Gear.draw(s.gear,transform,Controls.global.hide_equipment)
+    end
     if phase=='UpdateMotion' and s.native_face and s.native_face.joints then
         NativeFace.pose(s.native_face,transform)
     end

@@ -12,6 +12,7 @@ import importlib
 import math
 from math import cos,sin,pi,hypot
 from pathlib import Path
+import struct
 import sys
 
 import numpy as np
@@ -24,6 +25,13 @@ FLOATS=[(-3.65,-6.4),(-3.05,-6.93),(-1.73,-9.43),(-2.04,-10.26),(.56,-12.31),
         (-6.68,-2.03),(-8.4,-.67),(-6.86,3.87),(1.13,6.67),(1.88,7.09),(-2.67,6.82)]
 RNG=np.random.default_rng
 TAU=math.tau
+
+
+def floor_plane():
+    # CLSP v3, one unbound +Y plane. Include local outfit masks (A) as
+    # well as the game's ground bit (B), so custom skirts can contact it.
+    unbound=0x81F16F39
+    return struct.pack('<4sIQ8I3f68x',b'CLSP',1,16,4,unbound,unbound,0,0xffffffff,2048,0,0,0,1,0)
 
 
 def noise(h,w,rows,cols,seed):
@@ -1840,6 +1848,7 @@ if __name__=='__main__':
     parsed=importlib.import_module('reme.modules.mesh.re_mesh_parse')
     shared=ART/'Shared'
     shared.mkdir(exist_ok=True,parents=True)
+    (shared/'floor.clsp.3').write_bytes(floor_plane())
     shade=Mesh()
     shade.face([(-1,0,-.61),(-1,0,.61),(1,0,.61),(1,0,-.61)],uv=[(0,0),(0,1),(1,1),(1,0)])
     shade.write(shared,'shade','Ambient')

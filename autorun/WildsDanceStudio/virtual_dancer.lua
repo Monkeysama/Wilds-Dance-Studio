@@ -262,6 +262,7 @@ function M.prepare_studio(row,viewer,members,step_slots)
         start=os.clock(),resources={}}
     row.model=m
     local shell=path..(row.theme and 'stage' or row.night and 'deck' or 'studio')
+    m.plane=holder(m,'via.character.CollisionShapePresetResource','Art/WildsDanceStudio/Scenes/Shared/floor.clsp')
     m.mesh=holder(m,'via.render.MeshResource',shell..'.mesh')
     m.material=holder(m,'via.render.MeshMaterialResource',shell..'.mdf2')
     -- Feathered alpha keeps the underlying grain, seams and reflections visible.
