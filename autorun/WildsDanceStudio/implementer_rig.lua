@@ -69,7 +69,11 @@ function M.measure_ground(transform,ground,target)
         if target and target.model then
             local ok,shoe=pcall(function()
                 local profiles=json.load_file('WildsDanceStudio/target_shoes.json')
-                return M.active_material(transform,profiles and profiles[target.model])
+                local profile=profiles and profiles[target.model]
+                if not profile or profile.part then return M.active_material(transform,profile) end
+                for _,variant in ipairs(profile) do
+                    if M.active_material(transform,variant) then return variant end
+                end
             end)
             if ok then ground.shoe=shoe end
         end

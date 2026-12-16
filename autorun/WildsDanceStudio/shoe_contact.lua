@@ -12,7 +12,10 @@ function M.sample(ref,p,q,read,base)
 end
 
 local function clearance(ref,p,q,rear,front)
-    return math.min(p.y+Q.rotate(q,ref.sole[1]).y-rear,p.y+Q.rotate(q,ref.sole[2]).y-front)
+    local low=p.y+Q.rotate(q,ref.sole[1]).y-rear
+    -- Rolled heels can rest on an outer edge or the tip of the toe box.
+    for i=2,#ref.sole do low=math.min(low,p.y+Q.rotate(q,ref.sole[i]).y-front) end
+    return low
 end
 
 -- The game may stand below the collision surface. Fade back to that

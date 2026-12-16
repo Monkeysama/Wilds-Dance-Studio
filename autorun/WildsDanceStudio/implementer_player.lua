@@ -677,6 +677,11 @@ local function drive(s,phase,shared,move)
         end
         return
     end
+    if phase=='PrepareRendering' and not s.dancer and s.stage and not s.entry.pose and s.rig.cog.stage then
+        -- The hunter root can settle vertically between acquisition and rendering.
+        local cog=s.rig.cog
+        cog.stage.y=cog.position.y+(s.stage.origin.y-transform:call('get_Position').y)/transform:call('get_Scale').y
+    end
     Rig.apply(s.rig,transform,s.pose,s.position,phase=='PrepareRendering')
     if phase=='PrepareRendering' then
         StageChains.align_floor(s.stage_chains,transform)

@@ -329,6 +329,34 @@ class PlayerTests(unittest.TestCase):
             assert(report:find('Hunter unavailable or replaced',1,true))
         ''')
 
+    def test_plant_moves_pelvis_without_changing_authored_knee_bends(self):
+        self.lua.execute("""
+            local Feet=require('WildsDanceStudio.foot_plant')
+            local p=Vector3f.new
+            local q={w=1,x=0,y=0,z=0}
+            local zero=p(0,0,0)
+            local function leg(key,depth,forward,weight)
+                return {key=key,stand={foot=.1,toe=0},toe=p(0,-.1,.12),
+                    track={{weight=weight,dx=0,dz=0}},
+                    geometry={Thigh=zero,Knee=p(0,-depth,forward),Shin=zero,Foot=p(0,-depth,-forward)}}
+            end
+            -- The support leg can be almost straight or deliberately crouched.
+            -- The other leg is folded and clear of the floor.
+            for _,depth in ipairs({.409,.26}) do
+                for _,error in ipairs({-.035,.025}) do
+                    local plan={bias=0,originY=2*depth+.1+error,
+                        L=leg('L_',depth,math.sqrt(.41^2-depth^2),1),R=leg('R_',.17,.37,0)}
+                    local pose={L_Shin=q,R_Shin=q,L_Knee=q,R_Knee=q}
+                    local w={Hip=q,L_Thigh=q,L_Knee=q,L_Shin=q,L_Foot=q,
+                        R_Thigh=q,R_Knee=q,R_Shin=q,R_Foot=q}
+                    local offset=p(0,0,0)
+                    Feet.apply(plan,pose,offset,w,1,0)
+                    assert(math.abs(offset.y+error)<.00001)
+                    assert(pose.L_Knee==q and pose.R_Knee==q)
+                end
+            end
+        """)
+
     def test_stance_corrects_clearance_and_drift_but_releases_a_lift(self):
         self.lua.execute("""
             local feet=require('WildsDanceStudio.foot_plant')

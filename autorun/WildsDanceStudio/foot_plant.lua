@@ -173,7 +173,7 @@ end
 
 function M.apply(plan,pose,offset,w,i,f)
     if plan.pose_height then offset.y=offset.y+plan.bias;return end
-    local lift=plan.bias
+    local sum,total,support,ceiling=0,0,0,math.huge
     for _,side in ipairs(sides) do
         local leg=plan[side]
         local a,b=leg.track[i],leg.track[i+1] or leg.track[i]
@@ -184,21 +184,37 @@ function M.apply(plan,pose,offset,w,i,f)
             gap=Shoe.gap(ref,{y=plan.originY+ankle.y+plan.bias},w[leg.key..'Foot'],gap,ref.rear,ref.front)
         end
         local weight=mix(a.weight,b.weight,f)
-        local target={x=ankle.x+mix(a.dx,b.dx,f),z=ankle.z+mix(a.dz,b.dz,f),
-            y=ankle.y+plan.bias-gap*(gap<0 and 1 or weight)}
-        if plan.contacts then
-            -- The IK solve below makes the ankle hip-relative. Keep the
-            -- projected sole and its remaining clearance in stage space.
-            leg.contact={x=target.x+.4*(toe.x-ankle.x),y=math.max(0,gap)*(1-weight),
-                z=target.z+.4*(toe.z-ankle.z)}
-        end
+        local target={x=ankle.x+mix(a.dx,b.dx,f),z=ankle.z+mix(a.dz,b.dz,f)}
         leg.ankle,leg.hip,leg.bend,leg.target=ankle,hip,bend,target
-        -- Share only the downward shift needed to keep either leg within reach.
+        leg.gap,leg.weight,leg.toe_pos=gap,weight,toe
+        -- Preserve this frame's hip-to-ankle distance, including its authored bend.
+        local span=(target.x-hip.x)^2+(target.z-hip.z)^2
+        local length=Q.distance(hip,ankle)
         local reach=Q.distance(hip,bend)+Q.distance(bend,ankle)
-        local dy=math.sqrt(math.max(0,reach*reach-(target.x-hip.x)^2-(target.z-hip.z)^2))
-        lift=math.min(lift,target.y+dy-hip.y)
+        local height=math.sqrt(math.max(0,length*length-span))
+        local limit=math.sqrt(math.max(0,reach*reach-span))
+        local desired=ankle.y-hip.y+(hip.y>=ankle.y and height or -height)-gap
+        -- Near extension a small height error changes the knee angle most.
+        local strength=weight/(.015+limit-height)
+        sum,total=sum+strength*desired,total+strength
+        support=math.max(support,weight)
+        if weight>0 then
+            ceiling=math.min(ceiling,(ankle.y-hip.y+limit)/weight-gap)
+        end
     end
-    for _,side in ipairs(sides) do solve(plan[side],pose,w,lift) end
+    -- A partially released sole follows the hip for the unplanted fraction.
+    local shift=math.min(total>0 and support*sum/total or 0,ceiling)
+    local lift=plan.bias+shift
+    for _,side in ipairs(sides) do
+        local leg=plan[side]
+        local target,ankle,toe=leg.target,leg.ankle,leg.toe_pos
+        local free=math.max(0,leg.gap+shift)*(1-leg.weight)
+        target.y=ankle.y+plan.bias-leg.gap+free
+        if plan.contacts then
+            leg.contact={x=target.x+.4*(toe.x-ankle.x),y=free,z=target.z+.4*(toe.z-ankle.z)}
+        end
+        solve(leg,pose,w,lift)
+    end
     offset.y=offset.y+lift
 end
 
