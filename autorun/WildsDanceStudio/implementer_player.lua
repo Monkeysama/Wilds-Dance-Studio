@@ -1183,11 +1183,8 @@ if re.on_frame then
     re.on_frame(function()
         local s=current
         if s and s.started and not s.recovery then
-            local elapsed=os.clock()-s.started
-            if elapsed<4.6 then
-                Widgets.now_playing(s.entry,elapsed,s.formation and #s.formation.points or #s.actors,
-                    s.formation and s.formation.studio)
-            end
+            Widgets.now_playing(s.entry,os.clock()-s.started,s.formation and #s.formation.points or #s.actors,
+                s.formation and s.formation.studio)
         end
     end)
 end

@@ -6,6 +6,29 @@ from tests.test_implementer_player import ROOT
 
 
 class UnifiedLibraryTests(unittest.TestCase):
+    def test_credits_follow_imported_song_on_refresh(self):
+        lua=LuaRuntime()
+        lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
+        lua.execute("""
+            package.path=base..';'..package.path
+            local path='WildsDanceStudio/Songs/Unity/A/credits.json'
+            fs={glob=function()return {path} end}
+            json={load_file=function(p)
+                assert(p==path)
+                return {motion_author='Maker',camera_author='Lens',original_credit='作者 / Maker'}
+            end}
+            local lib=require('WildsDanceStudio.implementer_library')
+            local imports={{category='Unity',name='A',path='cached',motion='motion.anim',nested=true},
+                           {category='Unity',name='B',path='other'}}
+            local songs=lib.scan(imports)
+            local c=songs[1].credits
+            assert(c.motion_author=='Maker' and c.camera_author=='Lens' and c.original_credit=='作者 / Maker')
+            assert(not songs[2].credits)
+            json.load_file=function()error('broken json')end
+            songs=lib.scan(imports)
+            assert(#songs==2 and not songs[1].credits and songs[1].path=='cached')
+        """)
+
     def test_assets_and_saved_ids_share_the_player_directory(self):
         lua=LuaRuntime()
         lua.globals().base=(ROOT/'autorun/?.lua').as_posix()

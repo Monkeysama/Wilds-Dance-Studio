@@ -472,6 +472,10 @@ local function library(v,entry,y)
             W.text(135,y+4,value,W.paper,14,w-155)
             y=y+26
         end
+        if entry.credits then
+            for _,line in ipairs(W.credit_lines(entry.credits,w-155)) do row(line.label,line.value) end
+            W.box(20,y-1,w-40,1,W.line)
+        end
         local unity=entry.import and entry.source~=2
         if not entry.import then row('Motion',entry.path) end
         row('Music',entry.music)

@@ -67,6 +67,16 @@ function M.finish(height)
 end
 
 local function measure(s) return imgui.calc_text_size(s).x/scale end
+local function fit_bytes(s,pixels,suffix)
+    local lo,hi=0,utf8.len(s) or 0
+    while lo<hi do
+        local i=(lo+hi+1)//2
+        local prefix=s:sub(1,utf8.offset(s,i+1)-1)
+        if imgui.calc_text_size(prefix..suffix).x>pixels then hi=i-1 else lo=i end
+    end
+    return utf8.offset(s,lo+1)-1
+end
+
 function M.text(x,y,s,c,size,limit,align)
     if not s or s=='' then return end
     size=size or 16
@@ -82,19 +92,38 @@ function M.text(x,y,s,c,size,limit,align)
                 imgui.text(s)
                 imgui.end_tooltip()
             end
-            local lo,hi=0,utf8.len(s) or 0
-            while lo<hi do
-                local i=(lo+hi+1)//2
-                local prefix=s:sub(1,utf8.offset(s,i+1)-1)
-                if measure(prefix..'…')>limit then hi=i-1 else lo=i end
-            end
-            s=s:sub(1,utf8.offset(s,lo+1)-1)..'…'
+            s=s:sub(1,fit_bytes(s,limit*scale,'…'))..'…'
             n=measure(s)
         end
         if align=='right' then x=x+limit-n elseif align=='center' then x=x+(limit-n)*.5 end
     end
     draw:add_text(pos(x,y),c or paper,s)
     if strong then imgui.pop_font() else imgui.pop_font_size() end
+end
+
+-- Both the details panel and the overlay need the entire attribution, even at narrow widths.
+function M.credit_lines(credits,limit,z)
+    z=z or scale
+    imgui.push_font_size(14*z)
+    local lines,width={},0
+    local function add(label,value)
+        while value and value~='' do
+            local line=value
+            if imgui.calc_text_size(value).x>limit*z then
+                local n=fit_bytes(value,limit*z,'')
+                line=value:sub(1,n):match('^(.*)%s+%S*$') or value:sub(1,n)
+                if line=='' then line=value:sub(1,utf8.offset(value,2)-1) end
+            end
+            lines[#lines+1]={label=label,value=line}
+            width=math.max(width,imgui.calc_text_size(line).x/z)
+            label,value='',value:sub(#line+1):gsub('^%s+','')
+        end
+    end
+    add('Motion author',credits.motion_author)
+    add('Camera author',credits.camera_author)
+    add('Original credit',credits.original_credit)
+    imgui.pop_font_size()
+    return lines,width
 end
 
 function M.logo(x,y)
@@ -299,9 +328,11 @@ end
 
 -- This uses the foreground layer, outside both the game GUI and REF's menu window.
 function M.now_playing(entry,elapsed,count,studio)
+    local duration=entry.credits and 7 or 4.6
+    if elapsed>=duration then return end
     local size=imgui.get_display_size()
     local z=math.max(.75,math.min(2,size.y/1080))
-    local alpha=math.min(1,elapsed/.22,(4.6-elapsed)/1.35)
+    local alpha=math.min(1,elapsed/.22,(duration-elapsed)/1.35)
     local x,y=size.x-32*z,(33-9*(1-alpha))*z
     local layer=imgui.get_foreground_draw_list()
     local function tint(rgb,a)
@@ -310,19 +341,34 @@ function M.now_playing(entry,elapsed,count,studio)
     local title=entry.name:gsub('^%[VMD%] ','')
     local caption=L(entry.pose and 'Pose' or 'Now playing')..'    /    '..L(studio or 'Current scene')
     if count>1 then caption=caption..'    × '..count end
+    local lines,credit_width={},0
+    local column=L('Motion author')=='Motion author' and 112 or 76
+    if entry.credits then
+        lines,credit_width=M.credit_lines(entry.credits,size.x*.36/z-column,z)
+        credit_width=credit_width+column
+    end
+    local height=79+(#lines>0 and 12+22*#lines or 0)
     imgui.push_font(bold,23*z)
     local width=imgui.calc_text_size(title).x
     while width>size.x*.36 and utf8.len(title)>3 do
         title=title:sub(1,utf8.offset(title,-2)-1)..'…'
         width=imgui.calc_text_size(title).x
     end
-    local left=x-math.max(width,238*z)-44*z
-    layer:add_rect_filled({left,y},{x,y+79*z},tint(ink,203),7*z,0)
-    layer:add_rect_filled({x-4*z,y+12*z},{x,y+67*z},tint(accent),2*z,0)
+    local left=x-math.max(width,238*z,credit_width*z)-44*z
+    layer:add_rect_filled({left,y},{x,y+height*z},tint(ink,203),7*z,0)
+    layer:add_rect_filled({x-4*z,y+12*z},{x,y+(height-12)*z},tint(accent),2*z,0)
     layer:add_text({x-width-21*z,y+36*z},tint(paper),title)
     imgui.pop_font()
     imgui.push_font_size(14*z)
     layer:add_text({x-imgui.calc_text_size(caption).x-21*z,y+13*z},tint(highlight),caption)
+    if #lines>0 then
+        layer:add_line({left+21*z,y+73*z},{x-21*z,y+73*z},tint(muted,65),z)
+        for i,line in ipairs(lines) do
+            local top=y+(85+(i-1)*22)*z
+            layer:add_text({left+21*z,top},tint(highlight),L(line.label))
+            layer:add_text({left+(21+column)*z,top},tint(paper),line.value)
+        end
+    end
     imgui.pop_font_size()
 end
 return M

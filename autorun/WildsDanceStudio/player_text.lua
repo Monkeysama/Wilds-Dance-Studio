@@ -89,6 +89,7 @@ local zh={
     ['Search songs']='搜索歌曲或动作',Clear='清空',Play='播放',Stop='停止',Pause='暂停',Resume='继续',Previous='上一首',Next='下一首',
     Restart='重播',Favorite='收藏',Unfavorite='取消收藏',['Add to playlist']='加入列表',['Remove from playlist']='移出列表',
     ['Move up']='上移',['Move down']='下移',['Track details']='曲目详情',['Hide details']='收起详情',
+    ['Motion author']='动作作者',['Camera author']='镜头作者',['Original credit']='原始署名',
     ['Retry restore']='重试恢复',['Up next']='即将播放',['-1 frame']='前一帧',['+1 frame']='后一帧',['-5 s']='后退 5 秒',['+5 s']='前进 5 秒',
     ['No matching dances']='没有匹配的曲目',
     ['Import requires WDSImport.dll and game restart']='请安装 WDSImport.dll 并重启游戏',

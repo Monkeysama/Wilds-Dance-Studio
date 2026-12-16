@@ -66,6 +66,20 @@ end
 
 local groups={VMD=2,Unity=3,Poses=4}
 
+local function read_credits(path)
+    if not path then return end
+    local ok,raw=pcall(json.load_file,path)
+    if not ok or type(raw)~='table' then return end
+    local credits={}
+    for _,field in ipairs({'motion_author','camera_author','original_credit'}) do
+        local value=raw[field]
+        if type(value)=='string' and value:find('%S') then
+            credits[field]=value:gsub('[\r\n\t]+',' '):match('^%s*(.-)%s*$')
+        end
+    end
+    if next(credits) then return credits end
+end
+
 function M.scan(imports)
     local entries,folders={},{}
     for _,path in ipairs(fs.glob(root..[[\\Songs\\.*]]) or {}) do
@@ -90,6 +104,7 @@ function M.scan(imports)
             else id=songs..group..'/'..name..(row.nested and '/'..row.motion or '') end
         end
         entries[#entries+1]={source=groups[group],name=label,path=path,id=id,pose=pose,import=row,
+            credits=read_credits(folder['credits.json']),
             tracks=row and row.tracks,
             music=not pose and (row and row.music or folder['music.ogg'] or folder['music.mp3'] or folder['music.wav']),
             camera=row and row.camera or folder['camera.json'],
