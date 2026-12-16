@@ -18,7 +18,7 @@ const angle = computed(() => {
         <div class="label">
           <svg class="art" viewBox="0 0 180 180">
             <circle cx="90" cy="90" r="70" fill="none" stroke="currentColor" stroke-width="1.4"/>
-            <StudioMark x="70" y="36" width="40" height="34"/>
+            <StudioMark x="65" y="38" width="50" height="31"/>
             <path d="M27 90H63M117 90H153" stroke="currentColor" stroke-width="1.5"/>
             <circle cx="90" cy="90" r="14" fill="none" stroke="currentColor" stroke-width="2"/>
             <text v-if="p.track" x="91" y="128" class="label-source" text-anchor="middle">{{ source(p.track.source) }}</text>

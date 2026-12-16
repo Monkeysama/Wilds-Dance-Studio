@@ -126,10 +126,21 @@ function M.credit_lines(credits,limit,z)
     return lines,width
 end
 
+-- Four overlapping strokes in the 50 × 31 viewBox of StudioMark.vue.
+local mark={
+    {0,4, 8,4, 14.5,30, 7,30},
+    {18,4, 25.4,4, 15,30, 8.25,30},
+    {18,4, 26,4, 32.5,30, 25,30},
+    {38,0, 47,0, 33,30, 26,30},
+}
 function M.logo(x,y)
-    for i,h in ipairs({7,15,24,12,19,8}) do
-        M.box(x+5*(i-1),y-h*.5,3,h,i<4 and accent or highlight,2)
+    local z=.64
+    y=y-15*z
+    for _,p in ipairs(mark) do
+        draw:add_quad_filled(pos(x+p[1]*z,y+p[2]*z),pos(x+p[3]*z,y+p[4]*z),
+            pos(x+p[5]*z,y+p[6]*z),pos(x+p[7]*z,y+p[8]*z),accent)
     end
+    disc(x+44.5*z,y+25.5*z,4.5*z,highlight)
 end
 
 -- A pair of soft reflections across the grooves, with the spindle kept fixed.
