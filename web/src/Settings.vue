@@ -29,6 +29,12 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
     </div>
     <p v-if="p.settings.shortcuts">Ctrl + F6 / F7 / F8　·　L3 + ↑ / ↓ / →　·　{{ t('暂停 / 停止 / 下一首','Pause / Stop / Next') }}</p>
     <p v-if="p.playing">{{ t('音乐、镜头、表情和自动接触在下次播放时生效。','Track switches take effect on the next play.') }}</p>
+    <h3>{{ t('界面语言','Interface language') }}</h3>
+    <div class="row choices">
+      <button :aria-pressed="p.settings.reff_language==='auto'" @click="send('global','auto','reff_language')">{{ t('跟随 REFF','Follow REFF') }}</button>
+      <button lang="zh-CN" :aria-pressed="p.settings.reff_language==='zh'" @click="send('global','zh','reff_language')">简体中文</button>
+      <button lang="en" :aria-pressed="p.settings.reff_language==='en'" @click="send('global','en','reff_language')">English</button>
+    </div>
     <h3>{{ t('播放器主题','Player theme') }}</h3>
     <div class="row choices">
       <button :aria-pressed="!p.settings.midnight" @click="send('global',false,'midnight')">{{ t('跟随 REFF','Follow REFF') }}</button>

@@ -41,7 +41,7 @@ local importing,scan_after,import_errors=nil,0,{}
 
 -- Hide GUI uses this REF draw gate. Only veto our own frames so the user's
 -- Graphics setting and any other plugin's visibility decisions remain intact.
-local presenting,web_session
+local presenting,web_language
 re.on_pre_gui_draw_element(function()
     if presenting and Controls.global[presenting] then return false end
 end)
@@ -51,8 +51,8 @@ local function present(active)
     local was_active=presenting~=nil
     presenting=active and (current.entry.pose and 'hide_pose_ui' or 'hide_ui') or nil
     if was_active==active then return end
-    if web_session then
-        if not active then web_session=nil end
+    if web_language then
+        if not active then web_language=nil end
         return
     end
     if reframework and reframework.mcp_set_draw_ui and reframework:is_drawing_ui()==active then
@@ -1144,12 +1144,12 @@ local function panel_state()
     }
 end
 
-local function dispatch(action,value,web)
+local function dispatch(action,value,language)
     local entry=entries[index]
     if not action then return end
     if action=='follow' then
         follow(value)
-        if pending then web_session=web end
+        if pending then web_language=language end
     elseif action=='Stop' or action=='Retry restore' then pending={stop=true}
     elseif action=='cancel' then
         if pending then pending.stop=true;status='Stopped' else queued=nil;status='Playlist stopped' end
@@ -1160,7 +1160,7 @@ local function dispatch(action,value,web)
         elseif current then skip(step) else index=Library.next_index(index,#entries,Controls.global.order,step) end
     elseif action=='switch' then skip(value-index)
     elseif action=='Play' then
-        web_session=web
+        web_language=language
         play(index)
     elseif action=='dancer' or action=='hunter' then
         status=Formation.select(cast,action=='dancer' and value or nil) and 'Dancer selected' or 'Already in group'
@@ -1208,7 +1208,7 @@ if re.on_frame then
         local s=current
         if s and s.started and not s.recovery then
             Widgets.now_playing(s.entry,os.clock()-s.started,s.formation and #s.formation.points or #s.actors,
-                s.formation and s.formation.studio)
+                s.formation and s.formation.studio,web_language)
         end
     end)
 end

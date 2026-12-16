@@ -17,7 +17,7 @@ const kinds=computed(()=>[...new Set(rows.value.map(r=>r.kind))])
 const labels:Record<string,string>={'Hunter':'猎人','Human NPC':'人类 NPC',Palico:'随从猫','Felyne NPC':'猫型 NPC','Large monster':'大型怪物','Small monster':'小型怪物',Wildlife:'环境生物',Fish:'鱼类','Other NPC':'其他 NPC'}
 const filtered=computed(()=>rows.value.filter(r=>
   (virtual.value || (r.distance ?? 0)<=radius.value) && (!kind.value || kind.value===r.kind) &&
-  [r.name,r.code,r.number].join(' ').toLowerCase().includes(query.value.trim().toLowerCase())))
+  [r.name,r.code,r.number?.toString().padStart(3,'0')].join(' ').toLowerCase().includes(query.value.trim().toLowerCase())))
 </script>
 
 <template>
@@ -66,7 +66,7 @@ const filtered=computed(()=>rows.value.filter(r=>
       </div>
       <p v-if="!filtered.length">{{ p.scanError || t('没有匹配的舞者','No matching dancers') }}</p>
       <button v-for="r in filtered" :key="r.index" class="list-item" :disabled="!!r.reason || !!r.used" @click="send('assign',r.index)">
-        <strong>{{ r.name }}</strong><small>{{ r.number }} {{ r.code }} {{ r.distance?.toFixed(1) }}{{ virtual ? '' : 'm' }} {{ r.addon ? t('扩展模组','Add-on') : '' }}</small>
+        <strong>{{ r.name }}</strong><small>{{ r.number?.toString().padStart(3,'0') }} {{ r.code }} {{ r.distance?.toFixed(1) }}{{ virtual ? '' : 'm' }} {{ r.addon ? t('扩展模组','Add-on') : '' }}</small>
         <span>{{ r.reason || (r.used ? t('席位 ','Seat ')+r.used : t('选入席位 ','Assign to ')+p.seat) }}</span>
       </button>
     </template>

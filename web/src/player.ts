@@ -1,7 +1,11 @@
-import { onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { createEmbeddedTransport, createReffClient, installInputFocusReporter, type ReffPluginLayout } from '../../.deps/reff/web/sdk'
 
-export const language = shallowRef<'en'|'zh'>('zh')
+type Language = 'zh' | 'en'
+export const reffLanguage = shallowRef<Language>('zh')
+const state = shallowRef<Player>()
+// Switch the controls and the translated game data in the same render.
+export const language = computed(() => state.value?.lang ?? reffLanguage.value)
 export const t = (zh: string, en: string) => language.value === 'zh' ? zh : en
 export const layouts = () => [t('横排','Row'),t('纵列','Column'),t('三角','Triangle'),t('环形','Circle')]
 export const source = (i: number) => ['',t('全部','All'),'VMD','Unity',t('姿势','Poses'),
@@ -26,13 +30,14 @@ interface Person {
 }
 interface Stage {name: string; description: string}
 export interface Player {
+  lang: Language
   revision: number; total: number; query: string; index: number; group: number
   track?: Track; stage: number; stages: Stage[]; rows: Row[]
   busy: boolean; importing: boolean; status: string; audio: boolean; canClean: boolean
   playing?: {time:number; first:number; last:number; frame:number; frames:number; duration:number
     paused:boolean; recovery:boolean; follow:boolean; room:boolean}
   pose?: Record<string, number>
-  settings: Record<string, boolean|number> & { order:number; speed:number; midnight:boolean }
+  settings: Record<string, boolean|number|string> & { order:number; speed:number; midnight:boolean; reff_language:Language|'auto' }
   song?: Record<string, boolean|number> & {volume:number}
   seat: number; layout: number; spacing: number; unison: boolean
   seats: {seat:number;name?:string;x?:number;z?:number;angle?:number}[]
@@ -57,13 +62,11 @@ export function time(seconds: number) {
 export function useStudio() {
   const client = createReffClient(createEmbeddedTransport())
   const dispose = installInputFocusReporter(client)
-  const state = shallowRef<Player>()
   const tab = shallowRef('library')
   const virtual = shallowRef(false)
   const error = shallowRef('')
   let stopped = false
   let timer = 0
-  let translated: string | undefined
   let queue = Promise.resolve()
   let waitingForPlay = false
   let disconnected = false
@@ -72,11 +75,11 @@ export function useStudio() {
     queue = queue.then(async () => {
       if (stopped) return
       const prev = state.value
-      const lang = language.value
       let delay = 850
       try {
         const next = await client.call<Player>(cmd ? 'monkeysama.wds.action' : 'monkeysama.wds.state', {
-          cmd, value, key, lang, tab: tab.value, virtual: virtual.value, language: translated,
+          cmd, value, key, lang: reffLanguage.value, tab: tab.value, virtual: virtual.value,
+          language: disconnected ? undefined : prev?.lang,
           revision: prev?.revision, scan: prev?.scan
         })
         if (next.hidden) { waitingForPlay = false; return }
@@ -84,8 +87,7 @@ export function useStudio() {
         next.stages ??= prev?.stages ?? []
         if (!Array.isArray(next.seats)) next.seats = []
         if (!Array.isArray(next.people)) next.people = []
-        translated = lang
-        if (cmd || disconnected) error.value = next.warning || ''
+        if (cmd || disconnected || prev?.lang !== next.lang) error.value = next.warning || ''
         disconnected = false
         state.value = next
         if (cmd === 'Play' || key === 'follow') waitingForPlay = next.busy || !!next.playing
@@ -98,15 +100,17 @@ export function useStudio() {
       } catch (e) {
         waitingForPlay = false
         disconnected = true
-        translated = undefined
-        error.value = (e as Error).message
+        const { code, message } = e as Error & { code?: string }
+        error.value = code === 'HOST_DISCONNECTED' ? t('与 REFF 的连接已断开，正在重试…','Disconnected from REFF. Retrying…')
+          : code === 'METHOD_NOT_FOUND' || code === 'NOT_READY' ? t('等待播放器脚本加载…','Waiting for the player script…')
+          : message
       } finally {
         window.clearTimeout(timer)
         if (!stopped) timer = window.setTimeout(request, delay)
       }
     })
   }
-  watch([tab, virtual, language], () => request())
+  watch([tab, virtual, reffLanguage], () => request())
   onMounted(async () => {
     try {
       const layout = await client.call<ReffPluginLayout>('ui.layout.get')

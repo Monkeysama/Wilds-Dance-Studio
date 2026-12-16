@@ -21,7 +21,7 @@ main.midnight {
 .scroll { overflow:auto; min-height:0; scrollbar-width:thin; scrollbar-gutter:stable }
 .row, header, nav, button, summary, .search { display:flex; align-items:center; gap:9px }
 header, footer, .axes, .alert { flex:none }
-header { justify-content:space-between; border-bottom:1px solid var(--line); gap:14px; padding:0 12px }
+header { container-type:inline-size; justify-content:space-between; border-bottom:1px solid var(--line); gap:14px; padding:0 12px }
 .brand { font-size:calc(19px * var(--u)); font-weight:720; letter-spacing:-.035em; white-space:nowrap }
 .brand svg:not(.art) { width:1.65em; height:1.65em; color:var(--accent); stroke-width:2.5; transform:skewX(-11deg) }
 svg:not(.art) { width:1.28em; height:1.28em; stroke-width:1.9; flex:none }
@@ -38,7 +38,8 @@ nav { gap:clamp(2px,1vw,22px); overflow:auto; scrollbar-width:none }
 nav button { color:var(--sub); padding:20px 10px; white-space:nowrap; position:relative }
 nav button[aria-pressed=true], nav button[aria-pressed=true]:enabled:hover { background:none }
 nav button[aria-pressed=true]::after { content:""; position:absolute; inset:auto 9px 0; height:3px; background:var(--accent) }
-button.theme { border:1px solid var(--line); font-size:.9em; white-space:nowrap }
+.preferences button { border:1px solid var(--line); font-size:.9em; white-space:nowrap }
+.language { min-width:5em }
 .midnight header, .midnight footer { padding-inline:var(--pad) }
 h1,h2,h3,p,dd { margin:0; overflow-wrap:anywhere }
 h1,h2,h3 { line-height:1.22; text-wrap:balance }
@@ -153,18 +154,25 @@ p { margin:1em 0 }
 .list-item,.alert { width:100%; padding:14px; border-bottom:1px solid var(--line); flex-wrap:wrap; justify-content:start }
 .list-item span,.alert button { margin-left:auto }
 .list-item span,.alert { color:var(--accent) }
-@media(max-width:1050px) {
+@container (max-width:58em) {
   .brand span { display:none }
+}
+@container (max-width:46em) {
+  nav button { padding-inline:4px }
+}
+@media(max-width:1050px) {
   .track { gap:8px; grid-template-columns:1.8em 2.3em 1fr 3em 1.3em; padding:8px }
   .album { max-width:min(360px,40vh) }
   .deck { gap:6px }
   .sound .slider output,.playing > svg { display:none }
 }
-@media(max-width:830px) {
+@media(max-width:940px) {
   header { flex-wrap:wrap; row-gap:2px; padding-block:6px }
   nav { order:1; width:100%; justify-content:space-between }
   nav button { padding:10px 5px }
   .brand span { display:inline }
+}
+@media(max-width:830px) {
   .sound .slider,.sound > svg { display:none }
   .deck { grid-template-columns:1fr auto auto }
   .track { grid-template-columns:2em 1fr 3.5em }
@@ -188,6 +196,9 @@ p { margin:1em 0 }
   .timeline { order:-1; flex-basis:100% }
   footer { position:sticky; bottom:0; background:var(--surface); z-index:1; padding:10px }
   .seats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container (max-width:27em) {
+  .brand span { display:none }
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none !important; animation:none !important }

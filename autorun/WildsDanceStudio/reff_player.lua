@@ -12,6 +12,11 @@ local id='monkeysama.wds'
 local last_list,revision=nil,math.floor(os.clock()*1000)
 local last_rows,scan=nil,0
 
+local function language(p)
+    if C.global.reff_language~='auto' then return C.global.reff_language end
+    return p.lang=='en' and 'en' or 'zh'
+end
+
 local function track(entry)
     if not entry then return end
     local row=entry.import or {}
@@ -22,6 +27,12 @@ local function track(entry)
         favorite=not not Library.index('Favorites',entry),listed=not not Library.index('Playlist',entry)}
 end
 
+local function dancer_name(row,lang)
+    if row.virtual then return Virtual.display_name(row.asset,lang)..L(' (virtual)',lang) end
+    local asset=row.enemy_id and Virtual.catalog[row.enemy_id+1]
+    return asset and Virtual.display_name(asset,lang) or row.name
+end
+
 local function dancers(v,p,out)
     local rows={}
     if not p.virtual then
@@ -29,15 +40,17 @@ local function dancers(v,p,out)
         if last_rows~=Dancers.rows then last_rows=Dancers.rows;scan=scan+1 end
     end
     for i,r in ipairs(p.virtual and Virtual.catalog or Dancers.rows or {}) do
-        rows[i]={index=i,name=r.name,kind=r.kind,code=r.code,distance=r.distance,
-            number=p.virtual and r.id or nil,addon=r.addon,reason=r.reason and L(r.reason,p.lang),
+        local name=p.virtual and Virtual.display_name(r,out.lang) or dancer_name(r,out.lang)
+        rows[i]={index=i,name=name,kind=r.kind,code=r.code,distance=r.distance,
+            number=p.virtual and r.id or nil,addon=r.addon,reason=r.reason and L(r.reason,out.lang),
             used=not p.virtual and Formation.occupied(v.cast,r.kind~='Hunter' and r or nil) or nil}
     end
     out.people,out.scan,out.virtual=rows,scan,p.virtual
-    out.scanError=Dancers.error and L(Dancers.error,p.lang)
+    out.scanError=Dancers.error and L(Dancers.error,out.lang)
 end
 
 local function snapshot(v,p)
+    local lang=language(p)
     local s,cast=v.current,v.cast
     local entry=s and s.entry or v.entries[v.index]
     local busy=v.pending or v.queued
@@ -45,7 +58,7 @@ local function snapshot(v,p)
         importing=not not v.importing,busy=not not busy,settings=C.global,
         song=entry and (s and s.options or v.options),seat=cast.index,seats={},layout=cast.layout,
         spacing=cast.spacing,unison=not not cast.unison,stage=Formation.stage_index(cast.studio),
-        status=L(Library.error or v.status,p.lang),link=not not v.link,
+        lang=lang,status=L(Library.error or v.status,lang),link=not not v.link,
         canClean=not not (wds_import and wds_import.canClean),audio=not not v.audio_ready}
     if s then
         out.playing={time=s.time,first=s.first,last=s.entry.pose and 0 or s.last,duration=s.duration,frame=s.frame,
@@ -58,7 +71,8 @@ local function snapshot(v,p)
         if s.studio then out.stage=Formation.stage_index(s.studio.name) end
     end
     for i,slot in ipairs(cast) do
-        out.seats[i]={seat=slot.seat,name=slot.dancer and slot.dancer.name,x=slot.x,z=slot.z,angle=slot.angle}
+        local name=slot.dancer and dancer_name(slot.dancer,lang)
+        out.seats[i]={seat=slot.seat,name=name,x=slot.x,z=slot.z,angle=slot.angle}
     end
     if last_list~=v.entries then last_list=v.entries;revision=revision+1 end
     out.revision=revision
@@ -66,17 +80,17 @@ local function snapshot(v,p)
         out.rows={}
         for i,e in ipairs(v.entries) do out.rows[i]={name=e.name,source=e.source} end
     end
-    if p.language~=p.lang then
+    if p.language~=lang then
         out.stages={}
         for i,name in ipairs(Formation.stages) do
-            out.stages[i]={name=L(name,p.lang),description=L(Panel.descriptions[i],p.lang)}
+            out.stages[i]={name=L(name,lang),description=L(Panel.descriptions[i],lang)}
         end
     end
     if p.tab=='dancers' and not s and not busy then dancers(v,p,out) end
-    if p.tab=='link' and v.link and not busy then out.lobby=v.link.web(v,p.lang) end
+    if p.tab=='link' and v.link and not busy then out.lobby=v.link.web(v,lang) end
     if #v.errors>0 then
         out.errors={}
-        for i,e in ipairs(v.errors) do out.errors[i]=e.name..' · '..L(e.error,p.lang) end
+        for i,e in ipairs(v.errors) do out.errors[i]=e.name..' · '..L(e.error,lang) end
     end
     return out
 end
@@ -134,6 +148,10 @@ end
 
 local function act(v,p,dispatch)
     local cmd,x,k,s=p.cmd,p.value,p.key,v.current
+    if cmd=='global' and k=='reff_language' then
+        if (x=='auto' or x=='zh' or x=='en') and not C.set_global(k,x) then return 'Save failed' end
+        return
+    end
     local entry=v.entries[v.index]
     if v.pending or v.queued then
         if cmd=='Stop' then dispatch('cancel') end
@@ -146,7 +164,7 @@ local function act(v,p,dispatch)
     end
     if cmd=='link' and v.link and not (s and s.recovery) then
         local follow=v.link.web_action(v,k,x)
-        if follow then dispatch('follow',follow,true) end
+        if follow then dispatch('follow',follow,language(p)) end
         return
     end
     if s and (s.follow or s.recovery or s.end_rendered) then return end
@@ -181,7 +199,7 @@ local function act(v,p,dispatch)
             or cmd=='clean' and wds_import and wds_import.canClean then dispatch(cmd,x)
         elseif entry and (cmd=='Favorite' or cmd=='Add to playlist' or
             v.group==7 and (cmd=='up' or cmd=='down')) then dispatch(cmd)
-        elseif cmd=='Play' and entry and #v.cast>0 then dispatch('Play',nil,true) end
+        elseif cmd=='Play' and entry and #v.cast>0 then dispatch('Play',nil,language(p)) end
     end
 end
 
@@ -194,7 +212,7 @@ function M.register(state,dispatch)
         [id..'.action']=function(p)
             local warning=act(state(),p,dispatch)
             local out=snapshot(state(),p)
-            if warning then out.warning=L(warning,p.lang) end
+            if warning then out.warning=L(warning,out.lang) end
             return out
         end
     }},reff_native)

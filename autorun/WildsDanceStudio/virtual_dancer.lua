@@ -50,6 +50,30 @@ local function rest(xf)
     for i=4,11 do bend('Tail'..i,i<8 and 5 or 19,1,0,0) end
 end
 
+-- The bundled catalog has Chinese names. Cache only text from the game's English messages.
+local english={}
+local label,message,language
+local function english_name(id)
+    if not language then
+        label=sdk.find_type_definition('app.EnemyDef'):get_method('EnemyName(app.EnemyDef.ID)')
+        message=sdk.find_type_definition('via.gui.message'):get_method('get(System.Guid, via.Language)')
+        language=sdk.find_type_definition('via.Language'):get_field('English'):get_data(nil)
+    end
+    return message:call(nil,label:call(nil,id),language)
+end
+
+function M.display_name(asset,lang)
+    if lang~='en' then return asset.name end
+    if asset.code=='Em0022_00_1' then return 'Furious Rajang' end
+    if asset.name=='未命名' then return 'Unnamed' end
+    local id=asset.id
+    if not english[id] then
+        local ok,text=pcall(english_name,id)
+        english[id]=ok and text and text~='' and not text:find('#Rejected#',1,true) and text or asset.code
+    end
+    return english[id]
+end
+
 function M.filter(kind,query)
     local rows={}
     local key=query:lower()

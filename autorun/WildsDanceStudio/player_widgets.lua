@@ -327,7 +327,7 @@ function M.slider(id,x,y,w,value,low,high,format)
 end
 
 -- This uses the foreground layer, outside both the game GUI and REF's menu window.
-function M.now_playing(entry,elapsed,count,studio)
+function M.now_playing(entry,elapsed,count,studio,lang)
     local duration=entry.credits and 7 or 4.6
     if elapsed>=duration then return end
     local size=imgui.get_display_size()
@@ -339,10 +339,10 @@ function M.now_playing(entry,elapsed,count,studio)
         return (rgb & 0xffffff) | math.floor((a or 255)*alpha)<<24
     end
     local title=entry.name:gsub('^%[VMD%] ','')
-    local caption=L(entry.pose and 'Pose' or 'Now playing')..'    /    '..L(studio or 'Current scene')
+    local caption=L(entry.pose and 'Pose' or 'Now playing',lang)..'    /    '..L(studio or 'Current scene',lang)
     if count>1 then caption=caption..'    × '..count end
     local lines,credit_width={},0
-    local column=L('Motion author')=='Motion author' and 112 or 76
+    local column=L('Motion author',lang)=='Motion author' and 112 or 76
     if entry.credits then
         lines,credit_width=M.credit_lines(entry.credits,size.x*.36/z-column,z)
         credit_width=credit_width+column
@@ -365,7 +365,7 @@ function M.now_playing(entry,elapsed,count,studio)
         layer:add_line({left+21*z,y+73*z},{x-21*z,y+73*z},tint(muted,65),z)
         for i,line in ipairs(lines) do
             local top=y+(85+(i-1)*22)*z
-            layer:add_text({left+21*z,top},tint(highlight),L(line.label))
+            layer:add_text({left+21*z,top},tint(highlight),L(line.label,lang))
             layer:add_text({left+(21+column)*z,top},tint(paper),line.value)
         end
     end

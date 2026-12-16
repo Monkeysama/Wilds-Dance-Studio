@@ -156,9 +156,11 @@ local function scan_enemies(add,alone)
         if browser then
             local kind=enemy_kind(browser)
             if kind then
-                local id=label and label:call(nil,browser:call('get_EmID'))
+                local enemy_id=browser:call('get_EmID')
+                local id=label and label:call(nil,enemy_id)
                 local xf=go:call('get_Transform')
                 local row=add(kind,xf,id and localize and localize:call(nil,id))
+                row.enemy_id=enemy_id
                 row.monster,row.slot,row.context,row.unique=true,i,browser:get_address(),browser:call('get_UniqueIndex')
                 row.family=Monster.classify(xf)
                 if not row.family then row.reason='Not supported'

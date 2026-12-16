@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AudioLines, Users, Music, Eclipse, Settings2, Radio, Palette, ArrowLeft, Check, X } from 'lucide-vue-next'
-import { useStudio, t, title } from './player'
+import { AudioLines, Users, Music, Eclipse, Settings2, Radio, Palette, Languages, ArrowLeft, Check, X } from 'lucide-vue-next'
+import { useStudio, t, title, language } from './player'
 import Library from './Library.vue'
 import Transport from './Transport.vue'
 import Settings from './Settings.vue'
@@ -22,18 +22,24 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
 </script>
 
 <template>
-  <main v-if="p" :class="{midnight:p.settings.midnight}">
+  <main v-if="p" :class="{midnight:p.settings.midnight}" :lang="language==='zh' ? 'zh-CN' : 'en-US'">
     <header>
-      <div class="row brand"><AudioLines/><span>Wilds Dance Studio</span></div>
+      <div class="row brand"><AudioLines/><span>{{ t('荒野舞蹈室','Wilds Dance Studio') }}</span></div>
       <nav>
         <button v-for="n in nav" :key="n.id" :aria-pressed="n.id===(tab==='song'?'library':tab)" @click="tab=n.id">
           <component :is="n.icon"/>{{ n.label }}
         </button>
       </nav>
-      <button class="theme" :aria-pressed="p.settings.midnight" :aria-label="t('切换主题','Change theme')"
-        @click="send('global',!p.settings.midnight,'midnight')">
-        <Palette/>{{ p.settings.midnight ? t('午夜唱片','Midnight') : t('跟随 REFF','REFF') }}
-      </button>
+      <div class="row preferences">
+        <button class="language" :aria-label="t('Switch to English','切换到简体中文')"
+          @click="send('global',t('en','zh'),'reff_language')">
+          <Languages/>{{ t('EN','中') }}
+        </button>
+        <button class="theme" :aria-pressed="p.settings.midnight" :aria-label="t('切换主题','Change theme')"
+          @click="send('global',!p.settings.midnight,'midnight')">
+          <Palette/>{{ p.settings.midnight ? t('午夜唱片','Midnight') : t('跟随 REFF','REFF') }}
+        </button>
+      </div>
     </header>
     <div v-if="error" class="row alert" role="alert">{{ error }}<button :aria-label="t('关闭','Dismiss')" @click="error=''"><X/></button></div>
     <div v-if="p.pose && !p.playing?.recovery && !p.playing?.follow" class="row axes">

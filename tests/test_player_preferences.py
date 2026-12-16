@@ -42,6 +42,27 @@ class PreferencesTest(unittest.TestCase):
             assert(not c.global.hide_ui and c.global.hide_pose_ui and not c.global.pose_orbit)
         """)
 
+    def test_reff_language_can_follow_or_override_without_changing_native_panel(self):
+        self.lua.execute("""
+            imgui={load_font=function()end}
+            local methods
+            package.loaded['reff.sdk']={register=function(_,plugin)methods=plugin.methods end}
+            reff_native={is_visible=function()return true end}
+            local v={entries={},errors={},cast=require('WildsDanceStudio.formation').new(),status='Ready'}
+            require('WildsDanceStudio.reff_player').register(function()return v end)
+            local state,act=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
+            local en=state({lang='en'})
+            assert(en.lang=='en' and en.stages[1].name=='Current scene' and writes==0)
+            local change={cmd='global',key='reff_language',value='zh',lang='en',language='en'}
+            local zh=act(change)
+            assert(zh.lang=='zh' and zh.stages[1].name=='当前场景' and zh.status=='就绪')
+            assert(reload().global.reff_language=='zh' and not state({lang='en',language='zh'}).stages)
+            change.value,change.lang,change.language='en','zh','zh'
+            assert(act(change).lang=='en' and reload().global.language=='zh')
+            change.value,change.language='auto','en'
+            assert(act(change).lang=='zh' and state({lang='en'}).lang=='en')
+        """)
+
     def test_shared_preferences_take_priority_and_survive_reload(self):
         self.lua.execute("""
             assert(c.global.language=='zh' and c.global.hide_ui)
