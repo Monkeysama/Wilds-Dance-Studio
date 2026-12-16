@@ -5,6 +5,7 @@
 #include <reframework/API.h>
 #include <lua.hpp>
 #include <steam/isteamnetworkingsockets.h>
+#include <atomic>
 #include <mutex>
 #include <set>
 #include <vector>
@@ -23,7 +24,7 @@ lua_State* owner=nullptr;
 std::set<Handle> owned;
 std::mutex queue_lock;
 std::vector<Handle> pending;
-HSteamListenSocket listener=0;
+std::atomic<HSteamListenSocket> listener{0};
 
 // One opt-in Steam Rich Presence key. Leave the game's status, party and
 // join strings untouched. Do not include names, lobby IDs or song titles.
@@ -70,25 +71,48 @@ int available(lua_State* L) {
     lua_pushboolean(L,presence.enabled(id));return 1;
 }
 
-// Only this plugin's listen socket inherits this handler. Never enter Lua on a Steam callback.
-void changed(SteamNetConnectionStatusChangedCallback_t* event) {
-    if (event->m_info.m_eState!=k_ESteamNetworkingConnectionState_Connecting ||
-        !event->m_info.m_hListenSocket) return;
-    std::lock_guard guard(queue_lock);
-    pending.push_back(event->m_hConn);
-}
+// The standalone GNS headers omit Steamworks' CCallbackBase. Match its Win64
+// ABI and let the game's SteamAPI_RunCallbacks dispatch our subscription.
+using StatusEvent=SteamNetConnectionStatusChangedCallback_t;
+struct ConnectionCallback final {
+    uint8 flags=0;
+    int type=StatusEvent::k_iCallback;
+    virtual void Run(void* data) {
+        const auto& event=*static_cast<const StatusEvent*>(data);
+        if(event.m_info.m_eState!=k_ESteamNetworkingConnectionState_Connecting ||
+           !event.m_info.m_hListenSocket || event.m_info.m_hListenSocket!=listener.load())return;
+        std::lock_guard guard(queue_lock);
+        pending.push_back(event.m_hConn);
+    }
+    virtual void Run(void* data,bool failed,uint64) {if(!failed)Run(data);}
+    virtual int GetCallbackSizeBytes() {return sizeof(StatusEvent);}
+};
+static_assert(sizeof(ConnectionCallback)==16);
+ConnectionCallback callback;
+using Subscribe=void (__cdecl*)(ConnectionCallback*,int);
+using Unsubscribe=void (__cdecl*)(ConnectionCallback*);
+Unsubscribe unsubscribe=nullptr;
+
 struct PeerOptions {
-    SteamNetworkingConfigValue_t values[3]{};
+    SteamNetworkingConfigValue_t values[2]{};
     PeerOptions() {
-        values[0].SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,reinterpret_cast<void*>(&changed));
         // Never let ConnectP2P implicitly accept a pending inbound request.
-        values[1].SetInt32(k_ESteamNetworkingConfig_SymmetricConnect,0);
-        values[2].SetInt32(k_ESteamNetworkingConfig_TimeoutInitial,30000);
+        values[0].SetInt32(k_ESteamNetworkingConfig_SymmetricConnect,0);
+        values[1].SetInt32(k_ESteamNetworkingConfig_TimeoutInitial,30000);
     }
 };
 bool listen_for_peer(const PeerOptions& opts) {
-    if(!listener)listener=api->CreateListenSocketP2P(port,3,opts.values);
-    return listener!=0;
+    if(listener.load())return true;
+    auto dll=GetModuleHandleW(L"steam_api64.dll");
+    if(!dll)return false;
+    auto subscribe=reinterpret_cast<Subscribe>(GetProcAddress(dll,"SteamAPI_RegisterCallback"));
+    auto remove=reinterpret_cast<Unsubscribe>(GetProcAddress(dll,"SteamAPI_UnregisterCallback"));
+    if(!subscribe || !remove)return false;
+    subscribe(&callback,StatusEvent::k_iCallback);
+    listener=api->CreateListenSocketP2P(port,2,opts.values);
+    if(!listener.load()){remove(&callback);return false;}
+    unsubscribe=remove;
+    return true;
 }
 bool ready(lua_State* L) {
     bool main=lua_pushthread(L)!=0;
@@ -145,7 +169,7 @@ int dial(lua_State* L) {
     if(!api->GetIdentity(&self) || !self.GetSteamID64() || self.GetSteamID64()>=id.GetSteamID64())return 0;
     PeerOptions opts;
     if(!listen_for_peer(opts)){lua_pushnil(L);lua_pushliteral(L,"listen");return 2;}
-    Handle h=api->ConnectP2P(id,port,3,opts.values);
+    Handle h=api->ConnectP2P(id,port,2,opts.values);
     if(!h)return 0;
     owned.insert(h);
     lua_pushinteger(L,h);return 1;
@@ -153,18 +177,24 @@ int dial(lua_State* L) {
 // Supply only the verified Steam identities of consenting, co-present partners.
 int accept_peers(lua_State* L) {
     luaL_checktype(L,1,LUA_TTABLE);
-    if(owner!=L || !listener)return 0;
+    const auto socket=listener.load();
+    if(owner!=L || !socket)return 0;
     std::vector<Handle> requests;
     { std::lock_guard guard(queue_lock);requests.swap(pending); }
     lua_newtable(L);
+    const char* rejected=nullptr;
     for(auto h:requests){
         SteamNetConnectionInfo_t info{};
-        if(owned.count(h) || !api->GetConnectionInfo(h,&info) || info.m_hListenSocket!=listener)continue;
+        if(owned.count(h))continue;
+        if(!api->GetConnectionInfo(h,&info) || info.m_hListenSocket!=socket){
+            rejected="stale";continue;
+        }
         auto id=info.m_identityRemote.GetSteamID64();
         lua_rawgeti(L,1,id);
         bool allowed=id && lua_toboolean(L,-1);
         lua_pop(L,1);
         if(!allowed || owned.size()>=5 || info.m_eState!=k_ESteamNetworkingConnectionState_Connecting){
+            rejected=!allowed?"not approved":owned.size()>=5?"full":"state changed";
             api->CloseConnection(h,0,nullptr,false);
             continue;
         }
@@ -177,6 +207,7 @@ int accept_peers(lua_State* L) {
         owned.insert(h);
         lua_pushinteger(L,id);lua_rawseti(L,-2,h);
     }
+    if(rejected){lua_pushstring(L,rejected);return 2;}
     return 1;
 }
 Handle handle(lua_State* L) {
@@ -219,8 +250,9 @@ void shutdown(lua_State* L) {
     presence.clear();
     for(auto h:owned)api->CloseConnection(h,0,nullptr,false);
     owned.clear();
-    if(listener)api->CloseListenSocket(listener);
-    listener=0;
+    auto socket=listener.exchange(0);
+    if(unsubscribe){unsubscribe(&callback);unsubscribe=nullptr;}
+    if(socket)api->CloseListenSocket(socket);
     { std::lock_guard guard(queue_lock);pending.clear(); }
     owner=nullptr;api=nullptr;
 }
@@ -232,6 +264,7 @@ void bind(lua_State* L) {
         {"send",send_packet},{"receive",receive},{"close",close_one},{"stop",stop},{nullptr,nullptr}};
     luaL_newlib(L,fns);
     lua_pushinteger(L,8);lua_setfield(L,-2,"protocol");
+    lua_pushboolean(L,1);lua_setfield(L,-2,"steam_callbacks");
     lua_setglobal(L,"wds_link");
 }
 }

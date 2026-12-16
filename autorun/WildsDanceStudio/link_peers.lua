@@ -19,7 +19,13 @@ function M.open(api,rows)
     if not id then return nil,'steam' end
     local s={api=api,me=rows.me,id=id,peers={},allowed={},seq=0,session=0,seen={},blocked={}}
     -- A peer can see our marker before its own marker reaches us.
-    if api.advertise and api.listen then s.listening=api.listen() or false end
+    if api.advertise and api.listen then
+        s.listening=api.listen() or false
+        if log and log.info then
+            log.info('[VMD Link 8] listener '..(s.listening and 'ready' or 'failed')..
+                ' callbacks='..(api.steam_callbacks and 'steam' or 'socket'))
+        end
+    end
     return s
 end
 
@@ -239,8 +245,11 @@ function M.poll(s,rows,on_control)
             end
         end
     end
-    for h,id in pairs(s.api.accept(allowed) or {}) do
+    local requests,rejected=s.api.accept(allowed)
+    if rejected and log and log.info then log.info('[VMD Link 8] incoming ignored: '..rejected) end
+    for h,id in pairs(requests or {}) do
         local p=s.peers[id]
+        if id>0 and log and log.info then log.info('[VMD Link 8] incoming accepted') end
         if id<0 then
             failure={phase='waiting',reason='accept',code=-id}
             if log and log.info then log.info('[VMD Link 8] accept failed code='..-id) end
