@@ -117,7 +117,8 @@ function M.step(move,now,orbit)
     move.input_time=now
     local x,y,strength=move.input_x,move.input_y,move.strength
     move.input_x,move.input_y,move.strength=nil,nil,nil
-    if reframework:is_drawing_ui() then return end
+    local reff=rawget(_G,'reff_native')
+    if reframework:is_drawing_ui() or (reff and reff.is_input_blocking and reff.is_input_blocking()) then return end
     if orbit and allowed(sdk.get_managed_singleton('app.GUIManager')) then look(move,dt) end
     local source='command'
     if not x then

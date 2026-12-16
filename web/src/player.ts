@@ -1,0 +1,118 @@
+import { onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { createEmbeddedTransport, createReffClient, installInputFocusReporter } from '../../.deps/reff/web/sdk'
+
+export const language = shallowRef<'en'|'zh'>('zh')
+export const t = (zh: string, en: string) => language.value === 'zh' ? zh : en
+export const layouts = () => [t('横排','Row'),t('纵列','Column'),t('三角','Triangle'),t('环形','Circle')]
+export const source = (i: number) => ['',t('全部','All'),'VMD','Unity',t('姿势','Poses'),
+  t('收藏','Favorites'),t('最近','Recent'),t('播放列表','Playlist')][i]
+
+export interface Row { name: string; source: number }
+export interface Track extends Row {
+  music?: string; camera?: string; motion?: string; reference?: string
+  pose: boolean; expression: boolean; background: boolean; tracks?: number
+  credits?: { motion_author?: string; camera_author?: string; original_credit?: string }
+  favorite: boolean; listed: boolean
+}
+export interface Room {
+  title?: string; phase: string; stage: number; layout: number; spacing: number; tracks: number
+  seats: { name: string; ready: boolean; track: number }[]
+  seconds?: number; started?: boolean; ready?: boolean; canReady?: boolean
+}
+interface Partner { name: string; code: string; phase: string; song?: string; follow?: boolean; invite?: Room }
+interface Person {
+  index: number; name: string; code: string; kind: string; reason?: string; used?: number
+  number?: number; distance?: number; addon?: boolean
+}
+interface Stage {name: string; description: string}
+export interface Player {
+  revision: number; total: number; query: string; index: number; group: number
+  track?: Track; stage: number; stages: Stage[]; rows: Row[]
+  busy: boolean; importing: boolean; status: string; audio: boolean; canClean: boolean
+  playing?: {time:number; first:number; last:number; frame:number; frames:number; duration:number
+    paused:boolean; recovery:boolean; follow:boolean; room:boolean}
+  pose?: Record<string, number>
+  settings: Record<string, boolean|number> & { order:number; speed:number; midnight:boolean }
+  song?: Record<string, boolean|number> & {volume:number}
+  seat: number; layout: number; spacing: number; unison: boolean
+  seats: {seat:number;name?:string;x?:number;z?:number;angle?:number}[]
+  people?: Person[]; scan?: number; scanError?: string; virtual?: boolean
+  link: boolean; lobby?: {active:boolean; notice?:string; canCreate?:boolean; room?:Room
+    peers?:Partner[]; choices?:Partner[]}
+  errors?: string[]; warning?: string; hidden?: boolean
+}
+export type Command = (cmd: string, value?: unknown, key?: string) => void
+
+export function title(row: Row) {
+  return row.name.replace(/^\[VMD\] /,'').replace(/^KPOP \d+ .*? - /,'')
+}
+export function artist(row: Row) {
+  return row.name.match(/^KPOP \d+ (.*?) - /)?.[1]
+}
+export function time(seconds: number) {
+  const n = Math.max(0, Math.floor(seconds))
+  return Math.floor(n/60) + ':' + String(n%60).padStart(2,'0')
+}
+
+export function useStudio() {
+  const client = createReffClient(createEmbeddedTransport())
+  const dispose = installInputFocusReporter(client)
+  const state = shallowRef<Player>()
+  const tab = shallowRef('library')
+  const virtual = shallowRef(false)
+  const error = shallowRef('')
+  let stopped = false
+  let timer = 0
+  let translated: string | undefined
+  let queue = Promise.resolve()
+  let waitingForPlay = false
+  let disconnected = false
+  function request(cmd?: string, value?: unknown, key?: string) {
+    window.clearTimeout(timer)
+    queue = queue.then(async () => {
+      if (stopped) return
+      const prev = state.value
+      const lang = language.value
+      let delay = 850
+      try {
+        const next = await client.call<Player>(cmd ? 'monkeysama.wds.action' : 'monkeysama.wds.state', {
+          cmd, value, key, lang, tab: tab.value, virtual: virtual.value, language: translated,
+          revision: prev?.revision, scan: prev?.scan
+        })
+        if (next.hidden) { waitingForPlay = false; return }
+        next.rows = Array.isArray(next.rows) ? next.rows : next.rows ? [] : prev?.rows ?? []
+        next.stages ??= prev?.stages ?? []
+        if (!Array.isArray(next.seats)) next.seats = []
+        if (!Array.isArray(next.people)) next.people = []
+        translated = lang
+        if (cmd || disconnected) error.value = next.warning || ''
+        disconnected = false
+        state.value = next
+        if (cmd === 'Play' || key === 'follow') waitingForPlay = next.busy || !!next.playing
+        if (!next.busy && waitingForPlay) {
+          waitingForPlay = false
+          if (next.playing && !next.playing.recovery) await client.call('ui.close')
+        }
+        delay = next.busy ? 85 : next.playing && !next.playing.paused ? 180
+          : tab.value === 'link' || next.importing ? 400 : 900
+      } catch (e) {
+        waitingForPlay = false
+        disconnected = true
+        translated = undefined
+        error.value = (e as Error).message
+      } finally {
+        window.clearTimeout(timer)
+        if (!stopped) timer = window.setTimeout(request, delay)
+      }
+    })
+  }
+  watch([tab, virtual, language], () => request())
+  onMounted(() => request())
+  onUnmounted(() => {
+    stopped = true
+    window.clearTimeout(timer)
+    dispose()
+    client.dispose()
+  })
+  return { state, tab, virtual, error, send: request as Command }
+}

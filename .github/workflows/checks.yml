@@ -26,6 +26,18 @@ jobs:
       - run: python scripts/check_commit_message.py "$env:GITHUB_EVENT_PATH"
       - run: python scripts/audit_repository.py --staged
       - run: python -m pip install -r requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/checkout@v4
+        with:
+          repository: Monkeysama/REFF
+          ref: a26b53ab27d5afbb022cba6e0a0b148816939317
+          path: .deps/reff
+          sparse-checkout: web/sdk
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: praydog/REFramework

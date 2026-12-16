@@ -69,6 +69,29 @@ class PlaybackControlsTest(unittest.TestCase):
             end
         """)
 
+    def test_reff_uses_the_same_playback_without_opening_the_ref_menu(self):
+        self.lua.execute("""
+            local methods
+            reff_native={is_visible=function()return true end}
+            package.loaded['reff.sdk']={register=function(id,web,native)
+                assert(id=='monkeysama.wds' and native==reff_native)
+                methods=web.methods
+            end}
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            require('WildsDanceStudio.implementer_player')
+            local read,send=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
+            local state=read({lang='zh'})
+            assert(#state.rows==1 and #state.stages==12 and not read({revision=state.revision}).rows)
+            assert(send({cmd='global',key='midnight',value=true}).settings.midnight)
+            menu=false
+            assert(send({cmd='Play'}).busy);tick(0)
+            assert(send({cmd='pause',value=true}).playing.paused)
+            click('Resume')
+            assert(not read({}).playing.paused)
+            send({cmd='Stop'});tick(.1)
+            assert(not read({}).playing and not menu and changes==0)
+        """)
+
     def test_hud_and_ref_menu_are_independent_during_playback(self):
         self.lua.execute("""
             assert(callbacks.gui and callbacks.gui()~=false)

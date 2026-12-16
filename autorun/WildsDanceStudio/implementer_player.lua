@@ -41,7 +41,7 @@ local importing,scan_after,import_errors=nil,0,{}
 
 -- Hide GUI uses this REF draw gate. Only veto our own frames so the user's
 -- Graphics setting and any other plugin's visibility decisions remain intact.
-local presenting
+local presenting,web_session
 re.on_pre_gui_draw_element(function()
     if presenting and Controls.global[presenting] then return false end
 end)
@@ -51,6 +51,10 @@ local function present(active)
     local was_active=presenting~=nil
     presenting=active and (current.entry.pose and 'hide_pose_ui' or 'hide_ui') or nil
     if was_active==active then return end
+    if web_session then
+        if not active then web_session=nil end
+        return
+    end
     if reframework and reframework.mcp_set_draw_ui and reframework:is_drawing_ui()==active then
         reframework:mcp_set_draw_ui(not active)
     end
@@ -1127,19 +1131,25 @@ local function face_status(entry)
     if dancer then return face_ready and 'NPC expression ready' or 'NPC face unavailable' end
     return face_ready and 'Expression track ready' or 'Expression backend unavailable'
 end
-local function draw_panel()
+local function panel_state()
     local entry=entries[index]
     if entry and not current and not pending and not importing and not entry.pose then Cache.prefetch(entry.path) end
     if entry and not current and not pending then options=Controls.select(entry,options) end
-    local action,value=Panel.draw({
+    return {
         link=Link,catalog=catalog,
         current=current,pending=pending,queued=queued,entries=entries,names=names,options=options,
         index=index,group=group,query=query,total=#catalog,importing=importing,errors=import_errors,dancer=cast[1] and cast[1].dancer,cast=cast,
         status=status,expression=entry and face_status(entry),
         audio_ready=rawget(_G,'wds_audio') or (entry and entry.music and Audio.available())
-    })
+    }
+end
+
+local function dispatch(action,value,web)
+    local entry=entries[index]
     if not action then return end
-    if action=='follow' then follow(value)
+    if action=='follow' then
+        follow(value)
+        if pending then web_session=web end
     elseif action=='Stop' or action=='Retry restore' then pending={stop=true}
     elseif action=='cancel' then
         if pending then pending.stop=true;status='Stopped' else queued=nil;status='Playlist stopped' end
@@ -1148,7 +1158,9 @@ local function draw_panel()
         local step=action=='Next' and 1 or -1
         if current and current.link_room then status='Stop the room before changing songs'
         elseif current then skip(step) else index=Library.next_index(index,#entries,Controls.global.order,step) end
+    elseif action=='switch' then skip(value-index)
     elseif action=='Play' then
+        web_session=web
         play(index)
     elseif action=='dancer' or action=='hunter' then
         status=Formation.select(cast,action=='dancer' and value or nil) and 'Dancer selected' or 'Already in group'
@@ -1176,6 +1188,18 @@ local function draw_panel()
     elseif action=='up' or action=='down' then
         Library.move(entry,action=='up' and -1 or 1);filter()
     elseif action=='refresh' or action=='clean' then refresh(action=='clean') end
+end
+
+local function draw_panel()
+    dispatch(Panel.draw(panel_state()))
+end
+
+if rawget(_G,'reff_native') then
+    local ok,err=pcall(function()
+        local web=require('WildsDanceStudio.reff_player')
+        web.register(panel_state,dispatch)
+    end)
+    if not ok then log.error('[WDS] REFF: '..tostring(err)) end
 end
 
 if re.on_frame then

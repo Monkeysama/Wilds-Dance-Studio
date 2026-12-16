@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { t, type Player, type Command } from './player'
+import Slider from './Slider.vue'
+import Credits from './Credits.vue'
+const props=defineProps<{ p:Player; send:Command; song:boolean }>()
+const switches = computed(() => ({
+  music:t('音乐','Music'), camera:t('镜头','Camera'), expression:t('表情','Expression'),
+  contacts:t('自动接触','Auto contacts'),loop:t('单曲循环','Repeat track'),
+  hide_ui:t('舞蹈时隐藏游戏界面','Hide HUD during dances'),hide_pose_ui:t('姿势时隐藏游戏界面','Hide HUD during poses'),
+  pose_orbit:t('姿势时允许转动视角','Orbit during poses'),hide_equipment:t('播放时隐藏装备','Hide equipment'),
+  shortcuts:t('播放快捷键','Playback shortcuts')
+}))
+const delays = computed(() => ({music_delay:t('音乐延迟','Music delay'),camera_delay:t('镜头延迟','Camera delay'),expression_delay:t('表情延迟','Expression delay')}))
+const fields = computed(() => ({motion:t('动作','Motion'), music:t('音乐','Music'), camera:t('镜头','Camera'), reference:t('参考骨架','Reference')}))
+const coords = computed(() => ({first:t('起点','Start'),last:t('终点','End')}))
+const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t('音乐尾声','Outro'),background:t('背景','Background')}))
+</script>
+
+<template>
+  <template v-if="!song">
+    <h2>{{ t('播放设置','Playback settings') }}</h2>
+    <div class="row choices">
+      <span>{{ t('速度','Speed') }}</span>
+      <button v-for="n in [.25,.5,.75,1,1.25,1.5,2]" :key="n" :aria-pressed="p.settings.speed===n" @click="send('global',n,'speed')">{{ n }}×</button>
+    </div>
+    <div class="fields">
+      <button v-for="(label,k) in switches" :key="k" role="switch" :aria-checked="!!p.settings[k]" @click="send('global',!p.settings[k],k)">{{ label }}<i/></button>
+    </div>
+    <p v-if="p.settings.shortcuts">Ctrl + F6 / F7 / F8　·　L3 + ↑ / ↓ / →　·　{{ t('暂停 / 停止 / 下一首','Pause / Stop / Next') }}</p>
+    <p v-if="p.playing">{{ t('音乐、镜头、表情和自动接触在下次播放时生效。','Track switches take effect on the next play.') }}</p>
+    <h3>{{ t('播放器主题','Player theme') }}</h3>
+    <div class="row choices">
+      <button :aria-pressed="!p.settings.midnight" @click="send('global',false,'midnight')">{{ t('跟随 REFF','Follow REFF') }}</button>
+      <button :aria-pressed="p.settings.midnight" @click="send('global',true,'midnight')">{{ t('午夜唱片','Midnight Vinyl') }}</button>
+    </div>
+    <button v-if="p.canClean" class="text-action" :disabled="p.importing || p.busy || !!p.playing" @click="send('clean')">{{ t('清理未使用的动作缓存','Clean unused motion caches') }}</button>
+    <p v-for="message in p.errors" :key="message">{{ message }}</p>
+  </template>
+  <template v-else-if="p.track && p.song">
+    <Credits :credits="p.track.credits"/>
+    <dl>
+      <template v-for="(label,k) in fields" :key="k">
+        <template v-if="p.track[k]"><dt>{{ label }}</dt><dd>{{ p.track[k] }}</dd></template>
+      </template>
+    </dl>
+    <p v-if="p.track.music && !p.audio">{{ t('未检测到 REFAudio','REFAudio unavailable') }}</p>
+    <fieldset :disabled="p.busy || p.importing || p.playing?.room || p.playing?.follow || p.playing?.recovery">
+      <div v-if="!p.track.pose" class="fields">
+        <Slider :label="t('音量','Volume')" :min="0" :max="100" unit="%" :value="p.song.volume" @set="send('song',$event,'volume')"/>
+        <template v-if="!p.playing">
+          <template v-for="(label,k) in songFlags" :key="k">
+            <button v-if="k!=='background' || p.track.background" role="switch" :aria-checked="!!p.song[k]" @click="send('song',!p.song[k],k)">{{ label }}<i/></button>
+          </template>
+        </template>
+      </div>
+      <template v-if="p.track.camera || p.seats.length>1 || p.stage>1">
+        <h3>{{ t('镜头','Camera') }}</h3>
+        <div class="fields">
+          <Slider :label="t('高度','Height')" :min="-.8" :max="1.2" :step=".01" unit="m" :value="+p.song.height" @set="send('song',$event,'height')"/>
+          <Slider :label="t('距离','Distance')" :min=".65" :max="1.8" :step=".01" unit="×" :value="+p.song.distance" @set="send('song',$event,'distance')"/>
+          <button role="switch" :aria-checked="!!p.song.avoid" @click="send('song',!p.song.avoid,'avoid')">{{ t('镜头避障','Collision avoidance') }}<i/></button>
+          <button @click="send('song',0,'resetCamera')">{{ t('重置镜头','Reset camera') }}</button>
+        </div>
+      </template>
+      <template v-if="!p.track.pose">
+        <h3>{{ t('选段与校时','Timing and range') }}</h3>
+        <p>{{ t('终点设为 0 时播放到末帧。正延迟让对应轨道晚些开始。','Use 0 for the end of the track. Positive delays start later.') }}</p>
+        <div class="fields">
+          <div v-for="(label,k) in coords" :key="k" class="row">
+            <Slider :label="label" :min="0" :max="p.playing?.duration ?? Math.max(600,+p.song.first,+p.song.last)" :step=".001" unit="s" :value="+p.song[k]" @set="send('song',$event,k)"/>
+            <button v-if="p.playing" @click="send('song',p.playing.time,k)">{{ t('取当前','Use now') }}</button>
+          </div>
+          <Slider v-for="(label,k) in delays" :key="k" :label="label" :min="-30" :max="30" :step=".001" unit="s" :value="+p.song[k]" @set="send('song',$event,k)"/>
+          <button @click="send('song',0,'resetTiming')">{{ t('重置校时','Reset timing') }}</button>
+        </div>
+      </template>
+    </fieldset>
+  </template>
+</template>

@@ -6,6 +6,10 @@ $ErrorActionPreference = 'Stop'
 $env:PYTHONUTF8 = '1'
 Push-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
 try {
+    npm ci --prefix web --ignore-scripts --no-audit --no-fund
+    if ($LASTEXITCODE) { throw 'Web dependency install failed' }
+    npm run build --prefix web
+    if ($LASTEXITCODE) { throw 'REFF page build failed' }
     cmake -S native -B native/build -A x64 "-DREF_ROOT=$RefRoot" "-DGNS_INCLUDE=$GnsInclude"
     if ($LASTEXITCODE) { throw 'CMake configuration failed' }
     cmake --build native/build --config Release --parallel

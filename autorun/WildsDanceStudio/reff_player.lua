@@ -1,0 +1,202 @@
+-- Only plain view data crosses the REFF bridge. Playback stays on the game thread.
+local SDK=require('reff.sdk')
+local C=require('WildsDanceStudio.playback_controls')
+local Library=require('WildsDanceStudio.implementer_library')
+local Formation=require('WildsDanceStudio.formation')
+local Dancers=require('WildsDanceStudio.dancers')
+local Virtual=require('WildsDanceStudio.virtual_dancer')
+local Panel=require('WildsDanceStudio.player_panel')
+local L=require('WildsDanceStudio.player_text')
+local M={}
+local id='monkeysama.wds'
+local last_list,revision=nil,math.floor(os.clock()*1000)
+local last_rows,scan=nil,0
+
+local function track(entry)
+    if not entry then return end
+    local row=entry.import or {}
+    return {name=entry.name,source=entry.source,pose=entry.pose,credits=entry.credits,
+        music=entry.music or nil,camera=row.cameraFile or (entry.camera and 'camera.json'),
+        expression=not not entry.expression,background=not not entry.background,
+        motion=row.motion or entry.path,reference=row.reference,tracks=entry.tracks and #entry.tracks,
+        favorite=not not Library.index('Favorites',entry),listed=not not Library.index('Playlist',entry)}
+end
+
+local function dancers(v,p,out)
+    local rows={}
+    if not p.virtual then
+        Dancers.request(false)
+        if last_rows~=Dancers.rows then last_rows=Dancers.rows;scan=scan+1 end
+    end
+    for i,r in ipairs(p.virtual and Virtual.catalog or Dancers.rows or {}) do
+        rows[i]={index=i,name=r.name,kind=r.kind,code=r.code,distance=r.distance,
+            number=p.virtual and r.id or nil,addon=r.addon,reason=r.reason and L(r.reason,p.lang),
+            used=not p.virtual and Formation.occupied(v.cast,r.kind~='Hunter' and r or nil) or nil}
+    end
+    out.people,out.scan,out.virtual=rows,scan,p.virtual
+    out.scanError=Dancers.error and L(Dancers.error,p.lang)
+end
+
+local function snapshot(v,p)
+    local s,cast=v.current,v.cast
+    local entry=s and s.entry or v.entries[v.index]
+    local busy=v.pending or v.queued
+    local out={index=v.index,total=v.total,group=v.group,query=v.query,track=track(entry),
+        importing=not not v.importing,busy=not not busy,settings=C.global,
+        song=entry and (s and s.options or v.options),seat=cast.index,seats={},layout=cast.layout,
+        spacing=cast.spacing,unison=not not cast.unison,stage=Formation.stage_index(cast.studio),
+        status=L(Library.error or v.status,p.lang),link=not not v.link,
+        canClean=not not (wds_import and wds_import.canClean),audio=not not v.audio_ready}
+    if s then
+        out.playing={time=s.time,first=s.first,last=s.entry.pose and 0 or s.last,duration=s.duration,frame=s.frame,
+            paused=not not s.paused,recovery=not not (s.recovery or s.end_rendered),
+            follow=not not s.follow,room=not not s.link_room,frames=#s.clip.frames}
+        if s.placement then
+            local m=s.placement
+            out.pose={x=m.x,y=m.y,z=m.z}
+        end
+        if s.studio then out.stage=Formation.stage_index(s.studio.name) end
+    end
+    for i,slot in ipairs(cast) do
+        out.seats[i]={seat=slot.seat,name=slot.dancer and slot.dancer.name,x=slot.x,z=slot.z,angle=slot.angle}
+    end
+    if last_list~=v.entries then last_list=v.entries;revision=revision+1 end
+    out.revision=revision
+    if p.revision~=revision then
+        out.rows={}
+        for i,e in ipairs(v.entries) do out.rows[i]={name=e.name,source=e.source} end
+    end
+    if p.language~=p.lang then
+        out.stages={}
+        for i,name in ipairs(Formation.stages) do
+            out.stages[i]={name=L(name,p.lang),description=L(Panel.descriptions[i],p.lang)}
+        end
+    end
+    if p.tab=='dancers' and not s and not busy then dancers(v,p,out) end
+    if p.tab=='link' and v.link and not busy then out.lobby=v.link.web(v,p.lang) end
+    if #v.errors>0 then
+        out.errors={}
+        for i,e in ipairs(v.errors) do out.errors[i]=e.name..' · '..L(e.error,p.lang) end
+    end
+    return out
+end
+
+local ranges={volume={0,100},height={-.8,1.2},distance={.65,1.8},first={0,36000},last={0,36000},
+    music_delay={-30,30},camera_delay={-30,30},expression_delay={-30,30},
+    stage_brightness={0,200},effect_brightness={0,200},dancer_light={0,200}}
+local function valid(key,value,options)
+    if type(options[key])=='boolean' then return type(value)=='boolean' end
+    if key=='speed' then
+        for _,speed in ipairs(C.speeds) do if value==speed then return true end end
+    elseif key=='order' then return Library.modes[value]~=nil end
+    local bounds=ranges[key]
+    return bounds and type(value)=='number' and value>=bounds[1] and value<=bounds[2]
+end
+
+local function song_option(o,s,k,x)
+    if s and (s.link_room or k=='pitch' or k=='outro' or k=='background') then return end
+    if k=='resetTiming' then
+        C.set_range(o,s,0,0)
+        o.music_delay,o.camera_delay,o.expression_delay=0,0,0
+    elseif k=='resetCamera' then o.height,o.distance=0,1
+    elseif rawget(o,k)==nil or not valid(k,x,o) then return
+    elseif k=='first' or k=='last' then
+        if not C.set_range(o,s,k=='first' and x or o.first,k=='last' and x or o.last) then
+            return 'Start must be before end'
+        end
+    else o[k]=x end
+    if not C.save_song(o) then return 'Save failed' end
+end
+
+local function lineup(cast,p,dispatch)
+    local cmd,x=p.cmd,p.value
+    local slot=Formation.slot(cast,cast.index)
+    if cmd=='seat' and x>=1 and x<=Formation.limit then cast.index=x
+    elseif cmd=='layout' and Formation.layouts[x] then cast.layout=x
+    elseif cmd=='spacing' then cast.spacing=math.max(.6,math.min(2.5,x))
+    elseif cmd=='unison' then cast.unison=not not x
+    elseif cmd=='hunter' or (slot and (cmd=='solo' or cmd=='remove')) then dispatch(cmd)
+    elseif cmd=='offset' and slot then
+        if p.key=='angle' then slot.angle=math.max(-150,math.min(180,x))
+        elseif p.key=='x' or p.key=='z' then slot[p.key]=math.max(-12,math.min(12,x))
+        elseif p.key=='reset' then slot.angle,slot.x,slot.z=nil,nil,nil end
+    elseif cmd=='rescan' then Dancers.request(true)
+    elseif cmd=='assign' then
+        if p.virtual then
+            local r=Virtual.catalog[x]
+            if r and not r.reason then dispatch('dancer',Virtual.selection(r,r.name..L(' (virtual)'))) end
+        elseif scan==p.scan and last_rows==Dancers.rows and last_rows then
+            local r=last_rows[x]
+            if r and not r.reason then dispatch(r.kind=='Hunter' and 'hunter' or 'dancer',r) end
+        else return 'Refresh' end
+    end
+end
+
+local function act(v,p,dispatch)
+    local cmd,x,k,s=p.cmd,p.value,p.key,v.current
+    local entry=v.entries[v.index]
+    if v.pending or v.queued then
+        if cmd=='Stop' then dispatch('cancel') end
+        return
+    end
+    if cmd=='Stop' and s then dispatch('Stop');return end
+    if cmd=='global' and k=='midnight' then
+        if not C.set_global(k,not not x) then return 'Save failed' end
+        return
+    end
+    if cmd=='link' and v.link and not (s and s.recovery) then
+        local follow=v.link.web_action(v,k,x)
+        if follow then dispatch('follow',follow,true) end
+        return
+    end
+    if s and (s.follow or s.recovery or s.end_rendered) then return end
+    if cmd=='global' then
+        if k=='lights' then
+            C.global.stage_brightness,C.global.effect_brightness,C.global.dancer_light=100,100,100
+            if not C.save_global() then return 'Save failed' end
+        elseif C.global[k]~=nil and valid(k,x,C.global) and not C.set_global(k,x) then return 'Save failed' end
+    elseif cmd=='song' and entry and not v.importing then
+        return song_option(s and s.options or v.options,s,k,x)
+    elseif cmd=='Next' or cmd=='Previous' then
+        if #v.entries>1 and not v.importing and not (s and (s.entry.pose or s.link_room)) then dispatch(cmd) end
+    elseif s then
+        if s.placement and cmd=='position' then
+            local m=s.placement
+            if k=='reset' then m.x,m.y,m.z,m.dx,m.dz=0,0,0,nil,nil
+            elseif k=='x' or k=='y' or k=='z' then m[k]=math.max(-3,math.min(3,x)) end
+            m.changed=true
+        elseif not s.entry.pose then
+            if cmd=='pause' and (not not s.paused)~=x then dispatch(x and 'Pause' or 'Resume')
+            elseif cmd=='seek' or cmd=='jump' or (cmd=='frame' and s.paused) then
+                local t=cmd=='seek' and x or s.time+x/(cmd=='frame' and s.clip.fps or 1)
+                s.seek=math.max(s.first,math.min(s.last,t))
+            elseif cmd=='select' and not s.link_room and v.entries[x] and x~=v.index then dispatch('switch',x) end
+        end
+    elseif cmd=='stage' and Formation.stages[x] then
+        v.cast.studio=x>1 and Formation.stages[x] or nil
+    elseif p.tab=='dancers' and cmd~='Play' then return lineup(v.cast,p,dispatch)
+    elseif not v.importing then
+        if cmd=='source' and Library.sources[x] or cmd=='search' and type(x)=='string'
+            or cmd=='select' and v.entries[x] or cmd=='refresh'
+            or cmd=='clean' and wds_import and wds_import.canClean then dispatch(cmd,x)
+        elseif entry and (cmd=='Favorite' or cmd=='Add to playlist' or
+            v.group==7 and (cmd=='up' or cmd=='down')) then dispatch(cmd)
+        elseif cmd=='Play' and entry and #v.cast>0 then dispatch('Play',nil,true) end
+    end
+end
+
+function M.register(state,dispatch)
+    SDK.register(id,{methods={
+        [id..'.state']=function(p)
+            if not reff_native.is_visible() then return {hidden=true} end
+            return snapshot(state(),p)
+        end,
+        [id..'.action']=function(p)
+            local warning=act(state(),p,dispatch)
+            local out=snapshot(state(),p)
+            if warning then out.warning=L(warning,p.lang) end
+            return out
+        end
+    }},reff_native)
+end
+return M

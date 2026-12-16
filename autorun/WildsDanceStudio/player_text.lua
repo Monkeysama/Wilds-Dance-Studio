@@ -134,12 +134,13 @@ local zh={
     ['Multiple soundtracks. Specify music.ogg, music.mp3 or music.wav.']='有多份音乐，请指定 music.ogg、music.mp3 或 music.wav。',
 }
 
-local function text(key)
-    if prefs.language=='en' and key=='用户确认的胸前比心' then return 'Heart at chest' end
-    if prefs.language=='en' or not key then return key end
+local function text(key,language)
+    language=language or prefs.language
+    if language=='en' and key=='用户确认的胸前比心' then return 'Heart at chest' end
+    if language=='en' or not key then return key end
     if zh[key] then return zh[key] end
     local a,b=key:match('^(.-) | (.+)$')
-    if a then return text(a)..' · '..text(b) end
+    if a then return text(a,language)..' · '..text(b,language) end
     local count=key:match('^Unused caches removed: (%d+)')
     if count then
         local failed=key:match('Failed: (%d+)')

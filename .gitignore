@@ -25,6 +25,7 @@ Thumbs.db
 /native/build*/
 /.deps/
 /dist/
+/web/dist/
 /release/**
 /natives/**
 __pycache__/

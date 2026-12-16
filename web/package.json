@@ -1,0 +1,16 @@
+{
+  "name": "wilds-dance-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.1",
+    "typescript": "5.9.2",
+    "vite": "7.3.2",
+    "vue": "3.5.21",
+    "vue-tsc": "3.0.6",
+    "lucide-vue-next": "0.544.0"
+  }
+}

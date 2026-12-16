@@ -664,6 +664,7 @@ local descriptions={'Original location','Soft shadows and neutral light','Mirror
     'Cafe lights above the city skyline','Sunset through the conservatory arches',
     'A lavender dollhouse with soft lights','Floating pumpkins and a moonlit iron gate',
     'Sunset clouds and suspended lights','White roses and moonlight on wet stone'}
+M.descriptions=descriptions
 local function stage(v,y)
     local w,cast=W.width,v.cast
     local i=1

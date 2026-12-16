@@ -35,6 +35,11 @@ def release_files(dll,link,*,core=False,base=False):
     data=runtime/'data/WildsDanceStudio'
     contact=ROOT/'profiles/hand_contacts/kawaikute_gomen.json'
     files={runtime/path.relative_to(ROOT):path for path in modules()}
+    plugin=runtime/'reff/plugins/monkeysama.wds'
+    files[plugin/'manifest.json']=ROOT/'web/manifest.json'
+    files[plugin/'THIRD_PARTY_NOTICES.txt']=ROOT/'web/THIRD_PARTY_NOTICES.txt'
+    for name in ('index.html','index.css','studio.js'):
+        files[plugin/'ui'/name]=ROOT/'web/dist'/name
     files.update({runtime/'plugins/WDSImport.dll':dll,
                   data/'target_hands.json':ROOT/'profiles/target_hands.json',
                   data/'target_shoes.json':ROOT/'profiles/target_shoes.json',

@@ -1,0 +1,13 @@
+{
+  "manifestVersion": 1,
+  "id": "monkeysama.wds",
+  "name": "Wilds Dance Studio",
+  "author": "MK",
+  "version": "1.2.0",
+  "reffApi": ">=1.0.5 <2.0.0",
+  "games": ["MHWILDS"],
+  "ui": {"kind": "page", "mode": "isolated-page", "entry": "ui/index.html"},
+  "methods": ["monkeysama.wds.state", "monkeysama.wds.action"],
+  "events": [],
+  "fallback": "plugin-managed"
+}

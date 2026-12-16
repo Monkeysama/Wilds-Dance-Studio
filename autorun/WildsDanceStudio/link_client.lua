@@ -465,6 +465,91 @@ local errors={
     listen={'无法等待连接','Listen failed'},dial={'无法建立连接','Could not connect'},
     failed={'联机已中止，请检查游戏状态','Link stopped. Check game state.'}}
 
+local function start_room(r,s)
+    M.notice=nil
+    Room.ready(r,s.id,r.revision,r.seats[1].id,true)
+    if Room.start(r,api.now()) then
+        for _,seat in ipairs(r.seats) do send(s.peers[seat.key],Room.countdown(r)) end
+    else M.notice='ready' end
+end
+
+-- Web controls refer to the visible lobby code. Keep Steam handles and peer objects in Lua.
+function M.web(v,lang)
+    local s,r=M.session,M.room
+    local locale=lang=='en' and 2 or 1
+    local out={active=not not s,notice=errors[M.notice] and errors[M.notice][locale]}
+    if not s then return out end
+    local function name(short)
+        local k=s.me and short==s.me.short and s.me or M.rows.members[short]
+        return k and k.name~='' and k.name or short
+    end
+    local function room(data)
+        local t={title=data.entry and data.entry.name,seats={},stage=data.stage,layout=data.layout,
+            spacing=data.spacing,phase=data.phase,ready=data.ready,started=data.started,
+            tracks=data.entry and data.entry.tracks and #data.entry.tracks or 1}
+        for i,seat in ipairs(data.seats) do
+            t.seats[i]={name=name(seat.short),track=seat.track,ready=i==1 or seat.ready}
+        end
+        if data.at then t.seconds=math.max(0,data.at-api.now()) end
+        return t
+    end
+    if M.failure and errors[M.failure.reason] then out.notice=errors[M.failure.reason][locale] end
+    out.choices,out.peers={},{}
+    for i,k in ipairs(M.rows.choices) do out.choices[i]={name=name(k.short),code=k.short} end
+    if r then out.room=room(r) end
+    for _,p in pairs(s.peers) do
+        local f=M.follow(p,v.catalog)
+        local item={name=name(p.key.short),code=p.key.short,phase=phases[p.phase or 'connecting'][locale],
+            song=f and f.entry.name,follow=f and not p.play.leader and not p.hidden_since and not p.invite and not M.joined and not r}
+        if p.invite and not r and (not M.joined or M.joined==p) then
+            local inv=p.invite
+            if not inv.entry then inv.entry,inv.index=Sync.find(v.catalog,inv.id,inv.track) end
+            item.invite=room(inv)
+            item.invite.canReady=inv.entry~=nil and p.offset~=nil and (in_range(p) or inv.ready)
+        end
+        out.peers[#out.peers+1]=item
+    end
+    local entry=v.entries[v.index]
+    out.canCreate=not r and not M.joined and entry~=nil and Sync.track(entry,1)~=nil
+    return out
+end
+
+function M.web_action(v,key,x)
+    local s,r=M.session,M.room
+    if not s then
+        if key=='open' then M.run(M.open) end
+        return
+    end
+    if key=='close' then M.stop();return end
+    if key=='connect' then
+        for _,k in ipairs(M.rows.choices) do if k.short==x then M.run(M.connect,false,k);return end end
+    end
+    if r then
+        if key=='disband' then M.disband()
+        elseif r.phase=='open' and not v.current then
+            if key=='start' then start_room(r,s)
+            elseif key=='plan' then update_plan(r,x.layout or r.layout,x.spacing or r.spacing,x.seat,x.track,x.stage) end
+        end
+    elseif key=='create' and not v.current and not v.importing and not M.joined then
+        local entry=v.entries[v.index]
+        if entry and Sync.track(entry,1) then M.create(entry,v.cast) end
+    end
+    for _,p in pairs(s.peers) do
+        if p.key.short==x then
+            if key=='remove' then s.blocked[p.key.hunter]=true;Peers.remove(s,p)
+            elseif not r and not v.current and not v.importing then
+                local inv=p.invite
+                if key=='follow' and not inv and not M.joined and not p.hidden_since then return M.follow(p,v.catalog) end
+                if inv and not inv.started and (not M.joined or M.joined==p) then
+                    if key=='ready' and inv.entry and p.offset and (in_range(p) or inv.ready) then vote(p,not inv.ready)
+                    elseif key=='leave' then send(p,'P6L');p.invite=nil;M.joined=nil end
+                end
+            end
+            return
+        end
+    end
+end
+
 function M.draw(v,y)
     local w,s=W.width,M.session
     local function band(h,divider)
@@ -567,11 +652,7 @@ function M.draw(v,y)
         y=y+6
         if r.phase=='open' and not v.current then
             if button('Room start',20,136,'倒计时开播','Start in 3 s') then
-                M.notice=nil
-                Room.ready(r,s.id,r.revision,r.seats[1].id,true)
-                if Room.start(r,api.now()) then
-                    for _,seat in ipairs(r.seats) do send(s.peers[seat.key],Room.countdown(r)) end
-                else M.notice='ready' end
+                start_room(r,s)
             end
         elseif r.phase=='countdown' then
             W.text(20,y+8,string.format('%.1f s',math.max(0,r.at-api.now())),W.peach)
