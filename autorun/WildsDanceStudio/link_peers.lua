@@ -7,7 +7,7 @@ local M={}
 local function stage(p,phase,now,code)
     if p.phase==phase then return end
     if log and log.info then
-        log.info(string.format('[VMD Link 7] %s %s -> %s %.2fs code=%d',
+        log.info(string.format('[VMD Link 8] %s %s -> %s %.2fs code=%d',
             p.wait and 'wait' or 'connect',p.phase or 'start',phase,now-p.since,code or 0))
     end
     p.phase=phase
@@ -25,7 +25,7 @@ end
 
 local function discovery(s,state)
     if state~=s.discovery and log and log.info then
-        log.info('[VMD Link 7] discovery '..state)
+        log.info('[VMD Link 8] discovery '..state)
     end
     s.discovery=state
 end
@@ -60,9 +60,12 @@ function M.discover(s,rows,now)
                     s.seen[key.short]=item
                 else status=why or 'unavailable' end
             end
-            -- A failed dial must not block a legitimate incoming request.
-            if s.listening and item and not s.peers[item.id] then s.incoming[item.id]=key end
-            if item and not s.peers[item.id] and now>=item.retry then
+            -- Only the lower Steam ID dials. The listener needs no presence
+            -- lookup and reserves a seat only on a request or an explicit click.
+            if item and not s.peers[item.id] and item.id<s.id then
+                if s.listening then s.incoming[item.id]=key end
+                if s.public then status='waiting' end
+            elseif item and not s.peers[item.id] and now>=item.retry then
                 local request=not refreshed and now>=item.refresh
                 if request then item.refresh=now+15;refreshed=true;s.cursor=index end
                 if s.public then status='marker-missing' end
@@ -70,9 +73,8 @@ function M.discover(s,rows,now)
                     local check,why=Roster.identify(s.api,rows.me,key)
                     if check and check.id==item.id then
                         item.retry=now+12
-                        started,why=M.approve(s,rows,check,false)
+                        started,why=M.approve(s,rows,check)
                         status=started and 'marker-found' or why or 'dial'
-                        if started then s.incoming[item.id]=nil end
                     else status=why or 'profile_failed' end
                 end
             elseif item and s.peers[item.id] then status='active' end
@@ -96,7 +98,7 @@ local function incoming(s,rows,id,h)
     if key and not s.blocked[key.hunter] and Roster.same_member(key,rows.members[key.short]) then
         local profile=Roster.identify(s.api,rows.me,key)
         if profile and profile.id==id then
-            local p=M.approve(s,rows,profile,false,h)
+            local p=M.approve(s,rows,profile,h)
             if p then
                 s.incoming[id]=nil
                 discovery(s,'incoming')
@@ -106,7 +108,7 @@ local function incoming(s,rows,id,h)
     end
 end
 
-function M.approve(s,rows,profile,host,accepted)
+function M.approve(s,rows,profile,accepted)
     if not rows or not Roster.same(s.me,rows.me) then return nil,'lobby' end
     if not profile or not profile.key or math.type(profile.id)~='integer' then return nil,'unavailable' end
     local short,id=profile.key.short,profile.id
@@ -122,19 +124,22 @@ function M.approve(s,rows,profile,host,accepted)
     if n>=5 then return nil,'full' end
     local token=s.api.nonce()
     if not token then return nil,'steam' end
-    local p={key=rows.peers[short] or member,id=id,token=token,since=s.api.now(),wait=host}
+    local wait=id<s.id
+    if accepted and not wait then return nil,'unavailable' end
+    local p={key=rows.peers[short] or member,id=id,token=token,since=s.api.now(),wait=wait}
     if not rows.peers[short] then p.hidden_since=p.since end
     if accepted then
         p.handle=accepted
-    elseif host then
-        if not s.api.listen() then return nil,'listen' end
+    elseif wait then
+        if not s.listening then s.listening=s.api.listen() or false end
+        if not s.listening then return nil,'listen' end
         s.allowed[id]=true
     else
         local err
         p.handle,err=s.api.dial(id)
         if not p.handle then return nil,err or 'dial' end
     end
-    stage(p,host and 'waiting' or 'connecting',p.since)
+    stage(p,p.handle and 'connecting' or 'waiting',p.since)
     s.peers[id]=p
     return p
 end
@@ -152,7 +157,7 @@ end
 
 local function pump(s,p,now,on_control)
     local api,h=s.api,p.handle
-    if not h then return now-p.since<120,'timeout' end
+    if not h then return now-p.since<32,'timeout' end
     local state,id,reason=api.state(h)
     if state==1 or state==2 then
         stage(p,state==1 and 'connecting' or 'routing',now)
@@ -238,10 +243,16 @@ function M.poll(s,rows,on_control)
         local p=s.peers[id]
         if id<0 then
             failure={phase='waiting',reason='accept',code=-id}
-            if log and log.info then log.info('[VMD Link 7] accept failed code='..-id) end
-        elseif p and not p.handle then
-            p.handle,p.since=h,now
-            s.allowed[id]=nil
+            if log and log.info then log.info('[VMD Link 8] accept failed code='..-id) end
+        elseif p and p.wait and not p.handle then
+            local check=Roster.identify(s.api,rows.me,rows.members[p.key.short])
+            if check and check.id==id then
+                p.handle,p.since=h,now
+                s.allowed[id]=nil
+            else
+                s.api.close(h)
+                drop(p,'identity')
+            end
         elseif p or not incoming(s,rows,id,h) then s.api.close(h) end
     end
     for _,p in pairs(s.peers) do

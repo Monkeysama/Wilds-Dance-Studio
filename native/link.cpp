@@ -15,8 +15,8 @@
 namespace {
 static_assert(std::string_view(STEAMNETWORKINGSOCKETS_INTERFACE_VERSION)=="SteamNetworkingSockets012");
 using Handle = HSteamNetConnection;
-// Keep the room protocol separate from alpha.6 clients.
-constexpr int port=616;
+// Keep old symmetric clients off the new listener, including manual dials.
+constexpr int port=617;
 constexpr size_t max_message=4096;
 ISteamNetworkingSockets* api=nullptr;
 lua_State* owner=nullptr;
@@ -32,8 +32,8 @@ struct Presence {
     bool (__cdecl* set)(void*,const char*,const char*)=nullptr;
     const char* (__cdecl* get)(void*,uint64,const char*)=nullptr;
     void (__cdecl* request)(void*,uint64)=nullptr;
-    // Keep discovery compatible with the existing room protocol.
     static constexpr auto key="mhws_vmd_pair";
+    static constexpr auto version="8";
     bool published=false;
 
     bool bind() {
@@ -50,7 +50,7 @@ struct Presence {
     }
     bool enabled(uint64 id) const {
         const char* value=get(friends,id,key);
-        return value && std::string_view(value)=="7";
+        return value && std::string_view(value)==version;
     }
     void clear() {
         if(published)set(friends,key,nullptr);
@@ -60,7 +60,7 @@ struct Presence {
 
 int advertise(lua_State* L) {
     if(owner!=L || !presence.bind())return 0;
-    presence.published=presence.set(presence.friends,Presence::key,"7");
+    presence.published=presence.set(presence.friends,Presence::key,Presence::version);
     lua_pushboolean(L,presence.published);return 1;
 }
 int available(lua_State* L) {
@@ -81,7 +81,8 @@ struct PeerOptions {
     SteamNetworkingConfigValue_t values[3]{};
     PeerOptions() {
         values[0].SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,reinterpret_cast<void*>(&changed));
-        values[1].SetInt32(k_ESteamNetworkingConfig_SymmetricConnect,1);
+        // Never let ConnectP2P implicitly accept a pending inbound request.
+        values[1].SetInt32(k_ESteamNetworkingConfig_SymmetricConnect,0);
         values[2].SetInt32(k_ESteamNetworkingConfig_TimeoutInitial,30000);
     }
 };
@@ -138,12 +139,10 @@ int listen(lua_State* L) {
 }
 int dial(lua_State* L) {
     auto peer=luaL_checkinteger(L,1);
-    if(!ready(L) || peer<=0 || owned.size()>=6)return 0;
+    if(!ready(L) || peer<=0 || owned.size()>=5)return 0;
     SteamNetworkingIdentity id{},self{};
     id.SetSteamID64(peer);
-    if(!api->GetIdentity(&self) || self.GetSteamID64()==id.GetSteamID64())return 0;
-    // With default Steam signaling, both peers need a matching listen socket.
-    // ConnectP2P can implicitly accept a simultaneous connection for this peer.
+    if(!api->GetIdentity(&self) || !self.GetSteamID64() || self.GetSteamID64()>=id.GetSteamID64())return 0;
     PeerOptions opts;
     if(!listen_for_peer(opts)){lua_pushnil(L);lua_pushliteral(L,"listen");return 2;}
     Handle h=api->ConnectP2P(id,port,3,opts.values);
@@ -160,13 +159,12 @@ int accept_peers(lua_State* L) {
     lua_newtable(L);
     for(auto h:requests){
         SteamNetConnectionInfo_t info{};
-        // A queued callback can predate implicit acceptance by ConnectP2P.
         if(owned.count(h) || !api->GetConnectionInfo(h,&info) || info.m_hListenSocket!=listener)continue;
         auto id=info.m_identityRemote.GetSteamID64();
         lua_rawgeti(L,1,id);
         bool allowed=id && lua_toboolean(L,-1);
         lua_pop(L,1);
-        if(!allowed || owned.size()>=5){
+        if(!allowed || owned.size()>=5 || info.m_eState!=k_ESteamNetworkingConnectionState_Connecting){
             api->CloseConnection(h,0,nullptr,false);
             continue;
         }
@@ -233,7 +231,7 @@ void bind(lua_State* L) {
         {"listen",listen},{"dial",dial},{"accept",accept_peers},{"state",state},
         {"send",send_packet},{"receive",receive},{"close",close_one},{"stop",stop},{nullptr,nullptr}};
     luaL_newlib(L,fns);
-    lua_pushboolean(L,1);lua_setfield(L,-2,"symmetric");
+    lua_pushinteger(L,8);lua_setfield(L,-2,"protocol");
     lua_setglobal(L,"wds_link");
 }
 }

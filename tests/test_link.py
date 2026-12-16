@@ -155,7 +155,7 @@ class LinkTests(unittest.TestCase):
             package.loaded['WildsDanceStudio.player_widgets']={}
             local now,closed=1,0
             local remote=76561198000000011
-            local api={self=function()return remote+1 end,now=function()return now end,
+            local api={self=function()return remote-1 end,now=function()return now end,
                 nonce=function()return '12345678'end,dial=function()return 7 end,
                 accept=function()end,state=function()return 3,remote end,send=function()return true end,
                 receive=function()end,close=function()closed=closed+1 end}
@@ -171,7 +171,7 @@ class LinkTests(unittest.TestCase):
             R.identify=function(_,_,key)return {key=key,id=id}end
             R.scan=rows
             C.session=P.open(api,rows())
-            local p=P.approve(C.session,rows(),{key=other,id=remote},false)
+            local p=P.approve(C.session,rows(),{key=other,id=remote})
             p.auth,p.offset,p.hello=true,0,1
             local opens,releases=0,0
             V.open=function(key,f)
@@ -209,13 +209,13 @@ class LinkTests(unittest.TestCase):
             local rows={count=2,me=A,choices={B},members={B=B},peers={}}
             local id=76561198000000011
             local closed=0
-            local api={self=function()return id+1 end,now=function()return 1 end,
+            local api={self=function()return id-1 end,now=function()return 1 end,
                 nonce=function()return '12345678'end,dial=function()return 7 end,
                 accept=function()end,state=function()return 1,id end,
                 close=function(h)assert(h==7);closed=closed+1 end}
             assert(P.duo(rows)==B)
             local s=P.open(api,rows)
-            local p=assert(P.approve(s,rows,{key=B,id=id},false))
+            local p=assert(P.approve(s,rows,{key=B,id=id}))
             P.poll(s,rows)
             assert(p.hidden_since and not p.auth and s.peers[id]==p)
             rows.members.B=nil
@@ -239,6 +239,9 @@ class LinkTests(unittest.TestCase):
             R.identify=function(_,me,key)checks=checks+1;assert(key==friend);return {id=b,key=key}end
             local C=require('WildsDanceStudio.link_client')
             local preview=assert(P.duo(rows))
+            C.open(preview)
+            assert(not C.session and C.notice=='update' and sent==0)
+            wds_link.protocol=8
             rows.count=3
             assert(not P.duo(rows))
             C.open(preview)
@@ -256,7 +259,7 @@ class LinkTests(unittest.TestCase):
     def test_unilateral_marker_still_allows_verified_incoming_request(self):
         self.lua.execute("""
             local P=require('WildsDanceStudio.link_peers')
-            local a,b=76561198000000011,76561198000000012
+            local a,b=76561198000000012,76561198000000011
             local me,other={short='A',hunter=1},{short='B',hunter=2}
             local rows={me=me,members={B=other},choices={other},visible={other},peers={B=other}}
             local queued,allowed,closed
@@ -270,7 +273,7 @@ class LinkTests(unittest.TestCase):
             R.identify=function(_,own,key)return {key=key,id=id}end
             local s=assert(P.open(api,rows))
             P.discover(s,rows,0);P.poll(s,rows)
-            assert(allowed and not next(s.peers) and s.discovery=='marker-missing')
+            assert(allowed and not next(s.peers) and s.discovery=='waiting')
             queued={[13]=b};id=a
             P.poll(s,rows)
             assert(closed==13 and not next(s.peers))
@@ -931,14 +934,15 @@ class LinkTests(unittest.TestCase):
             local rows={me=me,members={DEF=key},peers={DEF=key}}
             R.scan=function()return rows end
             R.identify=function()return {key=key,id=76561198000000013}end
-            for _,host in ipairs({true,false}) do
+            for _,id in ipairs({76561198000000011,76561198000000014}) do
+                C.session.id=id
                 C.profile={key=key,id=76561198000000012}
-                C.connect(host)
+                C.connect()
                 assert(C.notice=='profile_failed' and not C.profile)
             end
             rows.members.DEF=nil
             C.profile={key=key,id=76561198000000012}
-            C.connect(false)
+            C.connect()
             assert(C.notice=='unavailable' and not C.profile)
         """)
 
@@ -957,7 +961,7 @@ class LinkTests(unittest.TestCase):
                 send=function()sent=sent+1;return true end,receive=function()return msg end}
             local s=P.open(api,rows)
             local function connect()
-                local p=assert(P.approve(s,rows,{key=B,id=b},false))
+                local p=assert(P.approve(s,rows,{key=B,id=b}))
                 P.poll(s,rows)
                 assert(not p.auth and not next(s.peers))
             end
@@ -987,55 +991,72 @@ class LinkTests(unittest.TestCase):
                 close=function(h)assert(h==10);closed=closed+1 end,
                 send=function()return true end,receive=function()end}
             local s=P.open(api,rows)
-            local p=assert(P.approve(s,rows,{id=b,key=B},false))
+            local p=assert(P.approve(s,rows,{id=b,key=B}))
             assert(p.phase=='connecting')
             now=9.6;state=5;code=5003
             local ok,fail=P.poll(s,rows)
             assert(ok and fail.reason=='transport' and fail.phase=='connecting' and fail.code==5003)
             assert(not next(s.peers) and closed==1)
             P.poll(s,rows);assert(calls==1)
-            p=assert(P.approve(s,rows,fail,false))
+            p=assert(P.approve(s,rows,fail))
             now=26;state=2;code=0;P.poll(s,rows)
             assert(s.peers[b]==p and p.phase=='routing' and calls==2)
             state=3;P.poll(s,rows);assert(p.phase=='verifying')
             now=32;ok,fail=P.poll(s,rows)
             assert(ok and fail.reason=='timeout' and fail.phase=='verifying' and closed==2)
-            state=1;p=assert(P.approve(s,rows,fail,false))
+            state=1;p=assert(P.approve(s,rows,fail))
             now=65;ok,fail=P.poll(s,rows)
             assert(ok and fail.reason=='timeout' and fail.phase=='connecting')
         """)
 
-    def test_symmetric_dials_reach_connected_after_identity_and_clock_checks(self):
+    def test_one_dial_for_simultaneous_pair_late_partner_and_reconnect(self):
         self.lua.execute("""
             local P=require('WildsDanceStudio.link_peers')
             local a,b=76561198000000011,76561198000000012
             local A,B={short='A',hunter=1},{short='B',hunter=2}
             local alice,bob={me=A,members={B=B},peers={B=B}},{me=B,members={A=A},peers={A=A}}
-            local x,y,now,open={},{},0,0
+            local x,y,now,dials,accepts={},{},0,0,0
+            R.identify=function(_,me,key)assert(me==B and key==A);return {key=A,id=a}end
             local function device(me,other,inbox,outbox)
                 return {self=function()return me end,now=function()return now end,
                     nonce=function()return string.pack('<i8',me) end,
-                    dial=function(id)assert(id==other);open=open+1;return 42 end,
-                    accept=function(allow)assert(not next(allow))end,
-                    state=function()return open==2 and 3 or 1,other,0 end,
+                    listen=function()assert(me==b);return true end,
+                    dial=function(id)assert(me==a and id==b);dials=dials+1;return 42 end,
+                    accept=function(allow)
+                        if me==a then assert(not next(allow))
+                        elseif allow[a] and dials>accepts then accepts=accepts+1;return {[43]=a} end
+                    end,
+                    state=function()return dials==accepts and 3 or 1,other,0 end,
+                    close=function()end,
                     send=function(_,msg)outbox[#outbox+1]=msg;return true end,
                     receive=function()return table.remove(inbox,1)end}
             end
             local s,t=P.open(device(a,b,x,y),alice),P.open(device(b,a,y,x),bob)
-            local left=assert(P.approve(s,alice,{key=B,id=b},false))
-            now=17;P.poll(s,alice);assert(not left.auth and left.phase=='connecting')
-            local right=assert(P.approve(t,bob,{key=A,id=a},false))
-            for i=1,8 do
-                now=now+.02;assert(P.poll(s,alice) and P.poll(t,bob))
+            for attempt,delay in ipairs({0,17,-17}) do
+                local left,right
+                if delay<0 then
+                    right=assert(P.approve(t,bob,{key=A,id=a}))
+                    now=now-delay;P.poll(t,bob);assert(right.phase=='waiting')
+                end
+                left=assert(P.approve(s,alice,{key=B,id=b}))
+                now=now+math.max(0,delay);P.poll(s,alice);assert(not left.auth and left.phase=='connecting')
+                right=right or assert(P.approve(t,bob,{key=A,id=a}))
+                assert(not P.approve(s,alice,{key=B,id=b}) and not P.approve(t,bob,{key=A,id=a}))
+                for i=1,8 do
+                    now=now+.02;assert(P.poll(s,alice) and P.poll(t,bob))
+                end
+                assert(dials==attempt and accepts==attempt and not next(t.allowed))
+                assert(left.auth and right.auth and left.offset and right.offset)
+                assert(left.phase=='connected' and right.phase=='connected')
+                P.remove(s,left);P.remove(t,right)
+                assert(not next(x) and not next(y))
             end
-            assert(left.auth and right.auth and left.offset and right.offset)
-            assert(left.phase=='connected' and right.phase=='connected')
         """)
 
     def test_mutual_profiles_clock_follow_and_actor_replacement(self):
         self.lua.execute("""
             local P=require('WildsDanceStudio.link_peers')
-            local left,right=76561198000000011,76561198000000012
+            local left,right=76561198000000012,76561198000000011
             local now,opens=0,0
             local function device(me,other,offset,inbox,outbox)
                 return {
@@ -1057,13 +1078,14 @@ class LinkTests(unittest.TestCase):
             local host=assert(P.open(device(left,right,0,x,y),alice))
             local guest=assert(P.open(device(right,left,100,y,x),bob))
             assert(not host.code and not guest.code)
-            assert(not P.approve(host,alice,{id=right,key=A},true))
-            assert(not P.approve(host,alice,{id=left,key=B},true))
-            assert(not P.approve(host,alice,{id=right,key={short='B1',hunter=7}},true))
-            assert(not P.approve(host,alice,nil,true))
+            assert(not P.approve(host,alice,{id=right,key=A}))
+            assert(not P.approve(host,alice,{id=left,key=B}))
+            assert(not P.approve(host,alice,{id=right,key={short='B1',hunter=7}}))
+            assert(not P.approve(host,alice,nil))
             assert(opens==0)
-            local fromB=assert(P.approve(host,alice,{id=right,key=B},true))
-            local fromA=assert(P.approve(guest,bob,{id=left,key=A},false))
+            R.identify=function(_,me,key)if me==A and key==B then return {key=B,id=right} end end
+            local fromB=assert(P.approve(host,alice,{id=right,key=B}))
+            local fromA=assert(P.approve(guest,bob,{id=left,key=A}))
             for i=1,10 do
                 now=i*.01
                 assert(P.poll(host,alice) and P.poll(guest,bob))

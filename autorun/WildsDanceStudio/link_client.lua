@@ -31,7 +31,7 @@ function M.stop(reason)
 end
 
 function M.open(target)
-    if not api.symmetric or not api.advertise then M.notice='update';return end
+    if api.protocol~=8 or not api.advertise then M.notice='update';return end
     local rows=Roster.scan()
     if target and not Roster.same(target,Peers.duo(rows)) then
         M.preview,M.preview_at,M.notice=nil,nil,'unavailable'
@@ -53,11 +53,11 @@ function M.preview_pair()
     M.preview=Peers.duo(Roster.scan())
 end
 
-local function dial_selected(target,rows)
+local function pair_selected(target,rows)
     M.session.blocked[target.hunter]=nil
     local profile,why=Roster.identify(api,rows.me,rows.members[target.short])
     if not profile then M.notice=why;return end
-    local p,reason=Peers.approve(M.session,rows,profile,false)
+    local p,reason=Peers.approve(M.session,rows,profile)
     M.notice,M.failure=reason,nil
     if p then M.profile,M.choice=nil,nil end
 end
@@ -65,22 +65,22 @@ end
 function M.direct(target,rows)
     rows=rows or Roster.scan()
     if not M.session or not Roster.same(target,Peers.duo(rows)) then M.notice='unavailable';return end
-    dial_selected(target,rows)
+    pair_selected(target,rows)
 end
 
-function M.connect(host,choice)
+function M.connect(choice)
     M.failure=nil
     if not M.session or not (choice or M.profile) then M.notice='unavailable';return end
     local rows=Roster.scan()
     if choice then
         if not rows or not Roster.same_member(choice,rows.members[choice.short]) then M.notice='unavailable';return end
-        return dial_selected(choice,rows)
+        return pair_selected(choice,rows)
     end
     local current=rows and rows.members[M.profile.key.short]
     if not Roster.same_member(current,M.profile.key) then M.profile,M.notice=nil,'unavailable';return end
     local check,why=Roster.identify(api,rows.me,current)
     if not check or check.id~=M.profile.id then M.profile,M.notice=nil,why or 'profile_failed';return end
-    local p,reason=Peers.approve(M.session,rows,M.profile,host)
+    local p,reason=Peers.approve(M.session,rows,M.profile)
     M.notice=reason
     if p then M.profile,M.choice=nil,nil end
 end
@@ -444,14 +444,14 @@ function M.run(fn,...)
     if elapsed>.035 and log and log.info then
         local phase=fn==M.open and 'open' or fn==M.direct and 'pair' or fn==M.connect and 'connect'
             or fn==M.poll and 'poll' or fn==M.render and 'render' or fn==M.publish and 'publish' or 'restore'
-        log.info(string.format('[VMD Link 7] slow %s %.1f ms',phase,elapsed*1000))
+        log.info(string.format('[VMD Link 8] slow %s %.1f ms',phase,elapsed*1000))
     end
     if not ok then M.stop('failed') end
 end
 
 local function tr(zh,en)return prefs.language=='en' and en or zh end
 local phases={
-    waiting={'等待请求','Listening'},connecting={'连接中','Connecting'},routing={'选择网络线路','Finding route'},
+    waiting={'等待对方连接','Waiting for partner'},connecting={'连接中','Connecting'},routing={'选择网络线路','Finding route'},
     verifying={'核对猎人','Verifying'},syncing={'正在对时','Syncing'},connected={'已连接','Connected'}}
 local errors={
     timeout={'超时','Timed out'},remote={'对方已断开','Peer closed'},transport={'Steam 连接失败','Steam connection failed'},
@@ -525,7 +525,7 @@ function M.web_action(v,key,x)
     end
     if key=='close' then M.stop();return end
     if key=='connect' then
-        for _,k in ipairs(M.rows.choices) do if k.short==x then M.run(M.connect,false,k);return end end
+        for _,k in ipairs(M.rows.choices) do if k.short==x then M.run(M.connect,k);return end end
     end
     if r then
         if key=='disband' then M.disband()
@@ -741,7 +741,7 @@ function M.draw(v,y)
             M.choice=choices[(c and k or index)-1]
             if button('Connect peer',w-138,118,'双方互连','Connect') then
                 if M.choice then
-                    M.run(M.connect,false,M.choice)
+                    M.run(M.connect,M.choice)
                 else M.notice='select' end
             end
             y=y+44
