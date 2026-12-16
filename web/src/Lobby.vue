@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Radio } from 'lucide-vue-next'
 import { t, title, layouts, type Player, type Command } from './player'
 import Slider from './Slider.vue'
 const props=defineProps<{ p:Player; send:Command }>()
@@ -10,12 +11,20 @@ function link(key:string, value?:unknown){props.send('link',value,key)}
 </script>
 
 <template>
-  <h2>{{ t('同厅舞蹈','Lobby dances') }}</h2>
-  <p v-if="lobby?.notice">{{ lobby.notice }}</p>
-  <template v-if="lobby && !lobby.active">
-    <p>{{ t('与同一大厅的猎人配对。开启后将通过 Steam 公开配对标记，并自动向同伴共享独舞进度。','Pair with hunters in this lobby. Enabling pairing advertises via Steam and shares solo playback with partners.') }}</p>
-    <button class="primary" @click="link('open')">{{ t('开启配对','Pair') }}</button>
-  </template>
+  <div v-if="lobby && !lobby.active" class="broadcast" aria-hidden="true">
+    <svg class="art" viewBox="-240 -240 480 480">
+      <circle v-for="i in 26" :key="i" :cx="(i-13)*3" cy="0" :r="38+i*6" fill="none" stroke="currentColor" :opacity="1-i/28"/>
+    </svg>
+    <Radio/>
+  </div>
+  <section>
+    <h2>{{ t('同厅舞蹈','Lobby dances') }}</h2>
+    <p v-if="lobby?.notice">{{ lobby.notice }}</p>
+    <template v-if="lobby && !lobby.active">
+      <p>{{ t('与同一大厅的猎人配对。开启后将通过 Steam 公开配对标记，并自动向同伴共享独舞进度。','Pair with hunters in this lobby. Enabling pairing advertises via Steam and shares solo playback with partners.') }}</p>
+      <button class="primary" @click="link('open')">{{ t('开启配对','Pair') }}</button>
+    </template>
+  </section>
   <template v-if="lobby?.active">
     <div class="row choices">
       <button @click="link('close')">{{ t('关闭配对','Disconnect') }}</button>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Play, Pause, Square, SkipBack, SkipForward, Repeat1, Volume2, VolumeX, RotateCcw, StepBack, StepForward, Disc3 } from 'lucide-vue-next'
+import { Play, Pause, Square, SkipBack, SkipForward, Repeat1, Volume2, VolumeX, RotateCcw, StepBack, StepForward } from 'lucide-vue-next'
 import { type Player, type Command, t, title, time } from './player'
 import Slider from './Slider.vue'
 const props=defineProps<{ p:Player; send:Command }>()
@@ -22,7 +22,7 @@ const play = computed(() => !live.value ? t('播放','Play') : live.value.paused
     </div>
     <div class="deck">
       <div class="row playing">
-        <Disc3/>
+        <div class="cover"><img :src="'./covers/sleeve.jpg'" alt=""></div>
         <div>
           <strong>{{ p.track ? title(p.track) : 'Wilds Dance Studio' }}</strong>
           <small>{{ p.importing ? t('正在导入…','Importing…') : p.busy ? t('正在切换…','Loading…') :
@@ -36,14 +36,14 @@ const play = computed(() => !live.value ? t('播放','Play') : live.value.paused
         <button v-if="live?.recovery || (live && (p.track?.pose || live.follow)) || p.busy" class="primary" @click="send('Stop')">
           <Square fill="currentColor"/>{{ live?.recovery ? t('重试恢复','Retry') : t('停止','Stop') }}
         </button>
-        <button v-else class="primary" :disabled="locked || !p.seats.length" @click="live ? send('pause',!live.paused) : send('Play')">
-          <Pause v-if="live && !live.paused" fill="currentColor"/><Play v-else fill="currentColor"/>{{ play }}
+        <button v-else class="primary play" :aria-label="play" :title="play" :disabled="locked || !p.seats.length" @click="live ? send('pause',!live.paused) : send('Play')">
+          <Pause v-if="live && !live.paused" fill="currentColor"/><Play v-else fill="currentColor"/>
         </button>
         <button :disabled="locked || live?.room || p.rows.length<2" :aria-label="t('下一首','Next')" @click="send('Next')"><SkipForward fill="currentColor"/></button>
         <button v-if="live && !locked" :aria-label="t('停止','Stop')" @click="send('Stop')"><Square fill="currentColor"/></button>
       </div>
       <div class="row sound">
-        <button :disabled="locked" :aria-pressed="!!p.settings.loop" :aria-label="t('单曲循环','Repeat track')" @click="send('global',!p.settings.loop,'loop')"><Repeat1/></button>
+        <button :disabled="locked" :aria-pressed="!!p.settings.loop" :title="t('单曲循环','Repeat track')" @click="send('global',!p.settings.loop,'loop')"><Repeat1/></button>
         <template v-if="p.song && !p.track?.pose && !live?.follow && !live?.room">
           <Volume2 v-if="p.song.volume"/><VolumeX v-else/>
           <Slider small :label="t('音量','Volume')" :value="p.song.volume" :min="0" :max="100" unit="%" @set="send('song',$event,'volume')"/>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Check } from 'lucide-vue-next'
 import { t, type Player, type Command } from './player'
 import Slider from './Slider.vue'
 import Credits from './Credits.vue'
@@ -19,29 +20,46 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
 
 <template>
   <template v-if="!song">
-    <h2>{{ t('播放设置','Playback settings') }}</h2>
-    <div class="row choices">
-      <span>{{ t('速度','Speed') }}</span>
-      <button v-for="n in [.25,.5,.75,1,1.25,1.5,2]" :key="n" :aria-pressed="p.settings.speed===n" @click="send('global',n,'speed')">{{ n }}×</button>
-    </div>
-    <div class="fields">
-      <button v-for="(label,k) in switches" :key="k" role="switch" :aria-checked="!!p.settings[k]" @click="send('global',!p.settings[k],k)">{{ label }}<i/></button>
-    </div>
-    <p v-if="p.settings.shortcuts">Ctrl + F6 / F7 / F8　·　L3 + ↑ / ↓ / →　·　{{ t('暂停 / 停止 / 下一首','Pause / Stop / Next') }}</p>
-    <p v-if="p.playing">{{ t('音乐、镜头、表情和自动接触在下次播放时生效。','Track switches take effect on the next play.') }}</p>
-    <h3>{{ t('界面语言','Interface language') }}</h3>
-    <div class="row choices">
-      <button :aria-pressed="p.settings.reff_language==='auto'" @click="send('global','auto','reff_language')">{{ t('跟随 REFF','Follow REFF') }}</button>
-      <button lang="zh-CN" :aria-pressed="p.settings.reff_language==='zh'" @click="send('global','zh','reff_language')">简体中文</button>
-      <button lang="en" :aria-pressed="p.settings.reff_language==='en'" @click="send('global','en','reff_language')">English</button>
-    </div>
-    <h3>{{ t('播放器主题','Player theme') }}</h3>
-    <div class="row choices">
-      <button :aria-pressed="!p.settings.midnight" @click="send('global',false,'midnight')">{{ t('跟随 REFF','Follow REFF') }}</button>
-      <button :aria-pressed="p.settings.midnight" @click="send('global',true,'midnight')">{{ t('午夜唱片','Midnight Vinyl') }}</button>
-    </div>
-    <button v-if="p.canClean" class="text-action" :disabled="p.importing || p.busy || !!p.playing" @click="send('clean')">{{ t('清理未使用的动作缓存','Clean unused motion caches') }}</button>
-    <p v-for="message in p.errors" :key="message">{{ message }}</p>
+    <section>
+      <h2>{{ t('播放设置','Playback settings') }}</h2>
+      <div class="row choices">
+        <span>{{ t('速度','Speed') }}</span>
+        <button v-for="n in [.25,.5,.75,1,1.25,1.5,2]" :key="n" :aria-pressed="p.settings.speed===n" @click="send('global',n,'speed')">{{ n }}×</button>
+      </div>
+      <div class="fields">
+        <button v-for="(label,k) in switches" :key="k" role="switch" :aria-checked="!!p.settings[k]" @click="send('global',!p.settings[k],k)">{{ label }}<i/></button>
+      </div>
+      <p v-if="p.settings.shortcuts">Ctrl + F6 / F7 / F8　·　L3 + ↑ / ↓ / →　·　{{ t('暂停 / 停止 / 下一首','Pause / Stop / Next') }}</p>
+      <p v-if="p.playing">{{ t('音乐、镜头、表情和自动接触在下次播放时生效。','Track switches take effect on the next play.') }}</p>
+    </section>
+    <section>
+      <h2>{{ t('界面语言','Interface language') }}</h2>
+      <div class="row choices">
+        <button :aria-pressed="p.settings.reff_language==='auto'" @click="send('global','auto','reff_language')">{{ t('跟随 REFF','Follow REFF') }}</button>
+        <button lang="zh-CN" :aria-pressed="p.settings.reff_language==='zh'" @click="send('global','zh','reff_language')">简体中文</button>
+        <button lang="en" :aria-pressed="p.settings.reff_language==='en'" @click="send('global','en','reff_language')">English</button>
+      </div>
+      <h3>{{ t('播放器主题','Player theme') }}</h3>
+      <div class="themes">
+        <button v-for="night in [false,true]" :key="String(night)" :aria-pressed="p.settings.midnight===night"
+          @click="send('global',night,'midnight')">
+          <svg class="art swatch" :class="{midnight:night}" viewBox="0 0 204 110" aria-hidden="true">
+            <rect width="88" height="110" fill="var(--surface)"/>
+            <circle cx="40" cy="54" r="32" fill="#0b0b0e" stroke="#ffffff35"/>
+            <circle v-for="r in [21,24,27,30]" :key="r" cx="40" cy="54" :r="r" fill="none" stroke="#ffffff14"/>
+            <circle cx="40" cy="54" r="12" fill="currentColor"/>
+            <circle cx="40" cy="54" r="2" fill="var(--bg)"/>
+            <path d="M78 26V58L67 72" fill="none" stroke="#dedee3" stroke-width="2"/>
+            <path d="M103 20H144M103 36H180M103 68H189M103 84H172" stroke="#ffffff45" stroke-width="4"/>
+            <path d="M103 52H157" stroke="currentColor" stroke-width="4"/>
+            <circle cx="184" cy="20" r="5" fill="currentColor"/>
+          </svg>
+          <span class="row">{{ night ? t('午夜唱片','Midnight Vinyl') : t('跟随 REFF','Follow REFF') }}<Check v-if="p.settings.midnight===night"/></span>
+        </button>
+      </div>
+      <button v-if="p.canClean" class="text-action" :disabled="p.importing || p.busy || !!p.playing" @click="send('clean')">{{ t('清理未使用的动作缓存','Clean unused motion caches') }}</button>
+      <p v-for="message in p.errors" :key="message">{{ message }}</p>
+    </section>
   </template>
   <template v-else-if="p.track && p.song">
     <Credits :credits="p.track.credits"/>

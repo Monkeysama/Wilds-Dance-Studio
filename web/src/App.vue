@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AudioLines, Users, Music, Eclipse, Settings2, Radio, Palette, Languages, ArrowLeft, Check, X } from 'lucide-vue-next'
+import { Palette, Languages, ArrowLeft, Check, X, RotateCcw } from 'lucide-vue-next'
 import { useStudio, t, title, language } from './player'
 import Library from './Library.vue'
+import StageArt from './StageArt.vue'
 import Transport from './Transport.vue'
 import Settings from './Settings.vue'
 import Dancers from './Dancers.vue'
@@ -11,11 +12,11 @@ import Slider from './Slider.vue'
 
 const { state:p, tab, virtual, send, error } = useStudio()
 const nav = computed(() => [
-  { id:'library', icon:Music, label:t('曲库','Library') },
-  { id:'stage', icon:Eclipse, label:t('舞台','Stages') },
-  { id:'dancers', icon:Users, label:t('舞者','Dancers') },
-  ...(p.value?.link ? [{ id:'link', icon:Radio, label:t('联机','Link') }] : []),
-  { id:'settings', icon:Settings2, label:t('设置','Settings') }
+  { id:'library', label:t('曲库','Library') },
+  { id:'stage', label:t('舞台','Stages') },
+  { id:'dancers', label:t('舞者','Dancers') },
+  ...(p.value?.link ? [{ id:'link', label:t('联机','Link') }] : []),
+  { id:'settings', label:t('设置','Settings') }
 ])
 const lights = computed(() => ({stage_brightness:t('场景亮度','Scene'),effect_brightness:t('灯效亮度','Effects'),dancer_light:t('舞者补光','Dancers')}))
 const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('高度','Height')}))
@@ -24,10 +25,13 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
 <template>
   <main v-if="p" :class="{midnight:p.settings.midnight}" :lang="language==='zh' ? 'zh-CN' : 'en-US'">
     <header>
-      <div class="row brand"><AudioLines/><span>{{ t('荒野舞蹈室','Wilds Dance Studio') }}</span></div>
+      <div class="row brand"><svg class="art logomark" viewBox="0 0 50 31" aria-hidden="true">
+        <path fill="currentColor" d="M0 4h8l4 16 6-16h8l4 16L38 0h9L33 30h-8l-4-15-6 15H7Z"/>
+        <circle cx="44.5" cy="25.5" r="4.5" fill="var(--text)"/>
+      </svg><span>{{ t('荒野舞蹈室','Wilds Dance Studio') }}</span></div>
       <nav>
         <button v-for="n in nav" :key="n.id" :aria-pressed="n.id===(tab==='song'?'library':tab)" @click="tab=n.id">
-          <component :is="n.icon"/>{{ n.label }}
+          {{ n.label }}
         </button>
       </nav>
       <div class="row preferences">
@@ -48,33 +52,29 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
       <button @click="send('position',0,'reset')">{{ t('重置位置','Reset position') }}</button>
     </div>
     <Library v-if="tab==='library'" :p="p" :send="send" @open="tab=$event"/>
-    <div v-else :key="tab" class="workspace scroll">
+    <div v-else :key="tab" :class="['workspace',tab,{scroll:tab!=='stage'}]">
       <template v-if="tab==='stage'">
-        <div class="row headline">
-          <h2>{{ p.stages[p.stage-1]?.name }}</h2>
-          <span>{{ p.playing ? t('停止播放后可切换舞台','Stop playback to change stage') : p.stages[p.stage-1]?.description }}</span>
-        </div>
-        <div v-if="p.stage>2" class="row axes">
-          <Slider v-for="(label,k) in lights" :key="k" :label="label" :min="0" :max="200" unit="%" :value="+p.settings[k]" @set="send('global',$event,k)"/>
-          <button @click="send('global',100,'lights')">{{ t('重置灯光','Reset lights') }}</button>
-        </div>
-        <div class="gallery">
-          <button v-for="(stage,i) in p.stages" :key="i" :disabled="p.busy || !!p.playing" :aria-pressed="p.stage===i+1" @click="send('stage',i+1)">
-            <svg v-if="i===0" class="art location" viewBox="0 0 320 160" aria-hidden="true">
-              <g fill="none" stroke="currentColor">
-                <path v-for="n in 22" :key="n" :transform="'translate(0 '+(n*8-84)+')'"
-                  d="M-10 70C63 5 55 120 152 76S254 23 330 91" opacity=".18"/>
-                <path d="M110 55V40h15m70 0h15v15m0 50v15h-15m-70 0h-15v-15" stroke-width="2"/>
-                <ellipse cx="160" cy="102" rx="14" ry="4" opacity=".55"/>
-                <path d="M160 98C154 91 144 82 144 73a16 16 0 0 1 32 0c0 9-10 18-16 25Z"
-                  stroke-width="2.6" fill="var(--bg)"/>
-                <circle cx="160" cy="73" r="5.5" stroke-width="2.6"/>
-              </g>
-            </svg>
-            <img v-else class="art" :src="'./covers/stage-'+(i+1)+'.jpg'" alt="">
-            <span>{{ stage.name }}<Check v-if="p.stage===i+1"/></span>
-          </button>
-        </div>
+        <section class="preview scroll">
+          <StageArt :key="p.stage" :stage="p.stage"/>
+          <div class="headline">
+            <h2>{{ p.stages[p.stage-1]?.name }}</h2>
+            <p>{{ p.stages[p.stage-1]?.description }}</p>
+          </div>
+          <p v-if="p.playing">{{ t('停止播放后可切换舞台','Stop playback to change stage') }}</p>
+          <div v-if="p.stage>2" class="lighting">
+            <Slider v-for="(label,k) in lights" :key="k" :label="label" :min="0" :max="200" unit="%" :value="+p.settings[k]" @set="send('global',$event,k)"/>
+            <button class="text-action" @click="send('global',100,'lights')"><RotateCcw/>{{ t('重置灯光','Reset lights') }}</button>
+          </div>
+        </section>
+        <section class="options">
+          <h2>{{ t('舞台','Stages') }}<small>{{ p.stages.length }}</small></h2>
+          <div class="gallery scroll">
+            <button v-for="(stage,i) in p.stages" :key="i" :disabled="p.busy || !!p.playing" :aria-pressed="p.stage===i+1" @click="send('stage',i+1)">
+              <StageArt :stage="i+1"/>
+              <span>{{ stage.name }}<Check v-if="p.stage===i+1"/></span>
+            </button>
+          </div>
+        </section>
       </template>
       <Dancers v-else-if="tab==='dancers'" :p="p" :send="send" v-model:virtual="virtual"/>
       <Lobby v-else-if="tab==='link'" :p="p" :send="send"/>
