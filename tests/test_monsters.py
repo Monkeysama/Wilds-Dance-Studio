@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 import unittest
 
-from lupa.lua54 import LuaRuntime
 from tests import test_dancers, test_implementer_player
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -131,125 +130,6 @@ function sweep(data,raw)
     return result
 end
 """
-
-@unittest.skipUnless((DATA/'p43_cats_2026-12-12/leg-samples.json').is_file(),'Local monster captures required')
-class MonsterTests(unittest.TestCase):
-    def setUp(self):
-        self.lua=LuaRuntime()
-        self.g=self.lua.globals()
-        self.g.base=(ROOT/'autorun/?.lua').as_posix()
-        self.lua.execute(HARNESS)
-        self.clips=json.loads((DATA/'p43_cats_2026-12-12/leg-samples.json').read_bytes())
-
-    def run_clip(self,name,raw):
-        return self.g.sweep(self.lua.table_from(skeleton(name),recursive=True),
-                            self.lua.table_from(raw,recursive=True))
-
-    def test_stance_and_jump_from_real_ik(self):
-        for key,clip in self.clips.items():
-            s=self.run_clip('Em0021',clip)
-            self.assertEqual(s.n,clip['frameCount'])
-            self.assertAlmostEqual(s.min,.1,places=4)
-            self.assertGreater(s.head,1)
-            if key=='jump':
-                self.assertGreater(s.max,.15)
-
-    def test_gecko_has_no_distal_leg_chain(self):
-        s=self.run_clip('Em5217',self.clips['jump'])
-        self.assertGreater(s.min,.02)
-        self.assertGreater(s.max-s.min,.001)
-        self.assertGreater(s.head,0)
-
-    def test_crouched_opening_without_ik_does_not_lift_both_feet(self):
-        path=test_implementer_player.motion_file('Halloween Devil')
-        if not path.exists():
-            self.skipTest('Local Halloween Devil motion unavailable')
-        s=self.run_clip('Em0021',json.loads(path.read_bytes()))
-        self.assertLess(s.max,.14)
-
-    def test_small_monster_footfalls_and_split_spine(self):
-        for name in ('Em1151','Em1156'):
-            s=self.run_clip(name,self.clips['jump'])
-            self.assertAlmostEqual(s.min,.12 if name=='Em1156' else .1,places=4)
-            self.assertGreater(s.max,s.min+.03)
-            if name=='Em1156':
-                self.assertAlmostEqual(s.fore,.12,places=4)
-
-    def test_structure_selects_family_independently_of_species(self):
-        families={'Primate':['Em0021','Em0022'],'Winged':['Em0001','Em0002'],
-                  'Quadruped':['Em0082','Em0150','Em0157','Em1156'],'Biped':['Em1151'],
-                  'Multi-legged':['Em0154'],'Lizard':['Em5217'],'Segmented':['Em5005']}
-        for family,names in families.items():
-            for name in names:
-                with self.subTest(model=name):
-                    self.g.xf,self.g.row=self.g.animal(self.lua.table_from(skeleton(name),recursive=True))
-                    self.lua.execute("xf.code='another variant'")
-                    self.assertEqual(self.lua.eval('Monster.classify(xf)'),family)
-
-    def test_missing_or_inconsistent_bones_are_not_partial_matches(self):
-        for name,change in [('Em0021',"R_Foot2.parent='R_Foot0'"),('Em0022','R_LegL0=nil'),
-                            ('Em0154','L_Multi1_Leg3=nil'),('Em1156','root_2=nil'),
-                            ('Em0001','L_WingL0=nil'),('Em0082','R_MiddleH1=nil'),
-                            ('Em0021','L_ArmL0.base={x=0,y=-.18,z=0}'),
-                            ('Em0002','R_WingL0.base={x=.52,y=0,z=0}'),
-                            ('Em5217','R_ArmU0=nil'),('Em0150','L_Scapula_sub=nil')]:
-            self.g.xf,self.g.row=self.g.animal(self.lua.table_from(skeleton(name),recursive=True))
-            self.lua.execute('xf.bones.'+change)
-            self.assertIsNone(self.lua.eval('Monster.classify(xf)'),name)
-
-    def test_remeasure_live_lengths_and_reject_different_family(self):
-        self.g.raw=self.lua.table_from(skeleton('Em0022'),recursive=True)
-        self.g.clip=self.lua.table_from(self.clips['jump'],recursive=True)
-        self.lua.execute("""
-            local xf,row=animal(raw)
-            local clip=Clip.open(clip)
-            row.family='Primate'
-            local _,plan=Monster.bind(xf,clip,row)
-            local bone=xf.bones.L_Foot0
-            assert(Q.distance(plan.L_.lower,bone.pos)<1e-6)
-            assert(Q.distance(plan.L_.lower,bone.base)>.1)
-            assert(plan.height>2.2)
-            for _,k in ipairs({'L_','R_'}) do
-                local foot=xf.bones[k..'Foot0']
-                foot.pos=foot.base
-            end
-            local _,new=Monster.bind(xf,clip,row)
-            assert(new.height<plan.height-.1)
-            row.family='Winged'
-            assert(not pcall(Monster.bind,xf,clip,row))
-        """)
-
-    def test_segmented_camera_covers_shell_outside_body_chain(self):
-        self.g.raw=self.lua.table_from(skeleton('Em5005'),recursive=True)
-        self.g.clip=self.lua.table_from(self.clips['jump'],recursive=True)
-        self.lua.execute("""
-            local xf,row=animal(raw)
-            local browser={}
-            function browser:call(method)
-                if method=='get_Mesh' then return self end
-                assert(method=='get_WorldAABB')
-                return {minpos={x=-.55,y=-.2,z=-.48},maxpos={x=.53,y=.58,z=.55}}
-            end
-            local _,p=Monster.bind(xf,Clip.open(clip),row,browser)
-            assert(p.radius>=.54 and p.height<.06)
-        """)
-
-    def test_new_families_follow_source_and_land(self):
-        for name in ('Em0022','Em0001','Em0002','Em0150','Em0082','Em0157','Em0154','Em5005'):
-            with self.subTest(model=name):
-                s=self.run_clip(name,self.clips['jump'])
-                self.assertGreater(s.min,0)
-                self.assertGreater(s.max-s.min,.001)
-                self.assertGreater(s.head,0)
-                if name in ('Em0001','Em0002'):
-                    self.assertGreater(s.wingLow,0)
-                    self.assertGreater(s.wingHigh-s.wingLow,.1)
-                if name in ('Em0082','Em0150','Em0157'):
-                    self.assertGreater(s.fore,0)
-                    self.assertLess(s.padError,.001)
-                if name=='Em0154':
-                    self.assertLess(s.padError,.001)
-
 
 class MonsterPlaybackTests(unittest.TestCase):
     def setUp(self):

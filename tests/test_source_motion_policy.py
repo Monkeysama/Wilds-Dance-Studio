@@ -7,7 +7,6 @@ from pathlib import Path
 from lupa.lua54 import LuaRuntime
 from tools.source_motion_policy import audit, dependency_closure, validate_binary, track_statistics
 from tools.source_pose import SourcePose
-from tests.test_motion_binding_sidecar import as_lua
 
 ROOT = Path(__file__).resolve().parents[1]
 
