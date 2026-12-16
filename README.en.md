@@ -17,7 +17,7 @@ The base package includes 11 stages, 85 Kawaii poses, *Kawaikute Gomen - Full*, 
 
 > The [original terms for *Kawaikute Gomen - Full*](release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute%20Gomen%20-%20Full/ReadMe.txt) prohibit redistribution. Do not share packages containing this track.
 
-Animating your hunter's **facial shape keys** requires [ShapeKeySystem (SKS)](https://github.com/Dimcirui/ShapeKeySystem). Download and install the plugin separately from the [SKS releases page](https://github.com/Dimcirui/ShapeKeySystem/releases), then enable **Settings → Expression** before starting a track. Dance motions, music, and camera tracks work without SKS.
+**Both native facial expressions and facial shape keys on your hunter require [ShapeKeySystem (SKS)](https://github.com/Dimcirui/ShapeKeySystem).** Download the plugin from the [SKS releases page](https://github.com/Dimcirui/ShapeKeySystem/releases) and install it separately, including its `reframework/data` folder. Enable **Settings → Expression** before starting a track. Dance motions, music, and camera tracks work without SKS.
 
 ### Use the REFF panel
 
@@ -156,7 +156,7 @@ Link does not transfer motion, audio, or stage files. See the [detailed Link gui
 - **No sound** — Check **Settings → Music**, song volume, and the audio file. Install `reframework/plugins/REFAudio.dll` and `reframework/data/REFAudio/REFAudio_BASS.dll` together. Restart after replacing DLLs. Other mods may still need these files if you uninstall the player.
 - **Stage fails to load** — Enable loose file loading for `natives` and keep the entire `natives/STM/Art/WildsDanceStudio/` directory. Stages share meshes and textures.
 - **Camera blocked or out of sync** — Enable **Camera collision** under **Song settings**, or adjust height, distance, and dancer facing. If the motion and camera durations differ by more than one second, check that the files belong to the same version before adjusting delays.
-- **No facial animation** — Check that the song includes an expression track, enable **Settings → Expression**, and restart playback. For shape key animation, check that SKS is loaded and that your model has matching shape keys. Some native hunter faces, NPCs, and Palicoes can blink, move their brows, and mouth vowels through the game's own facial animation system.
+- **No facial animation** — Check that the song includes an expression track, enable **Settings → Expression**, and restart playback. Native hunter expressions use the `reframework/data/ShapeKeySystem/builtin/mhwilds/recording_catalog.json` file supplied by SKS. For shape key animation, check that SKS is loaded and that your model has matching shape keys. Supported NPCs and Palicoes use facial mappings bundled with the player and work without SKS.
 - **Hands or shoes clip** — **Auto contacts** can reduce hand clipping. Turn it off if the choreography intentionally overlaps the hands. Foot placement depends on the skeleton and shoe calibration. Wide clothing, long skirts, and slopes may still cause clipping.
 
 Additional documentation in Chinese · [Releases](docs/releasing.md) · [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
