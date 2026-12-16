@@ -149,7 +149,7 @@ local function lighting(y)
         local top=y+46+(stacked and 36*i or 0)
         W.text(x,top+(stacked and 8 or 0),L(label),W.muted,15,stacked and 137 or col)
         local value=W.slider(label,stacked and 162 or x,top+(stacked and 0 or 22),
-            stacked and w-182 or col,reset and 100 or g[key],0,200,'%.0f%%')
+            stacked and w-182 or col,reset and 100 or g[key],0,C.light_max,'%.0f%%')
         value=math.floor(value+.5)
         if value~=g[key] then g[key]=value;defer_save(g) end
     end
@@ -219,7 +219,7 @@ local function player(s,y)
     if s.loops>0 then desc=desc..'     '..L('Loop')..'  '..s.loops end
     W.text(20,y+64,desc,W.muted,15,w-40)
     y=y+100
-    if s.studio and s.studio.night then y=lighting(y) end
+    if s.studio then y=lighting(y) end
     local function detail(label,value)
         if value then
             W.box(0,y,w,25,W.slate)
@@ -680,14 +680,14 @@ local function stage(v,y)
     W.text(20,y+57,L(descriptions[i]),W.peach,16,w-40)
     if cast.studio then W.text(20,y+84,L('Studio camera'),W.muted,14,w-40) end
     y=y+119
-    if i>2 then y=lighting(y) end
+    if i>1 then y=lighting(y) end
     return y
 end
 
 local function dancers(v,y)
     local w,cast=W.width,v.cast
     if v.current then
-        if v.current.studio and v.current.studio.night then y=lighting(y) end
+        if v.current.studio then y=lighting(y) end
         W.box(0,y,w,54+32*#v.current.actors,W.slate)
         heading(y+16,L('Stop to change dancers'),'')
         for i,a in ipairs(v.current.actors) do

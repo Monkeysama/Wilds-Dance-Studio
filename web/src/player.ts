@@ -32,7 +32,7 @@ interface Stage {name: string; description: string}
 export interface Player {
   lang: Language
   revision: number; total: number; query: string; index: number; group: number
-  track?: Track; stage: number; stages: Stage[]; rows: Row[]
+  track?: Track; stage: number; stages: Stage[]; lightMax: number; rows: Row[]
   busy: boolean; importing: boolean; status: string; audio: boolean; canClean: boolean
   playing?: {time:number; first:number; last:number; frame:number; frames:number; duration:number
     paused:boolean; recovery:boolean; follow:boolean; room:boolean}

@@ -55,7 +55,7 @@ local function snapshot(v,p)
     local entry=s and s.entry or v.entries[v.index]
     local busy=v.pending or v.queued
     local out={index=v.index,total=v.total,group=v.group,query=v.query,track=track(entry),
-        importing=not not v.importing,busy=not not busy,settings=C.global,
+        importing=not not v.importing,busy=not not busy,settings=C.global,lightMax=C.light_max,
         song=entry and (s and s.options or v.options),seat=cast.index,seats={},layout=cast.layout,
         spacing=cast.spacing,unison=not not cast.unison,stage=Formation.stage_index(cast.studio),
         lang=lang,status=L(Library.error or v.status,lang),link=not not v.link,
@@ -98,7 +98,7 @@ end
 
 local ranges={volume={0,100},height={-.8,1.2},distance={.65,1.8},first={0,36000},last={0,36000},
     music_delay={-30,30},camera_delay={-30,30},expression_delay={-30,30},
-    stage_brightness={0,200},effect_brightness={0,200},dancer_light={0,200}}
+    stage_brightness={0,C.light_max},effect_brightness={0,C.light_max},dancer_light={0,C.light_max}}
 local function valid(key,value,options)
     if type(options[key])=='boolean' then return type(value)=='boolean' end
     if key=='speed' then

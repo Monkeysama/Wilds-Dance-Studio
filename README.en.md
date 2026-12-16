@@ -138,7 +138,7 @@ Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stag
 
 On raised stages, the floor supports your hunter's hair, skirts, and tails when the outfit has compatible collision settings. Parts fixed to the skeleton can still clip through the floor. Stopping playback restores the original ground collision. Your hunter stays at the same position on the map throughout the performance.
 
-On stages with lighting controls, **Scene brightness** adjusts the set and floor, **Effect brightness** controls animated lights and footstep effects, and **Dancer light** adjusts front and rim lighting. Each slider ranges from 0% to 200% and works while playing or paused. **Reset lights** restores all three to 100%. Reflections depend on the game's graphics settings and camera angle.
+All 11 stages share three sliders ranging from 0% to 250%. You can adjust them while playing or paused. **Scene brightness** adjusts the set and floor. **Effect brightness** controls the pendant lights and their glow in White Studio and the animated lights and footstep effects on other stages. **Dancer light** adjusts front lighting and any rim lights. **Reset lights** restores all three to 100%. Reflections depend on the game's graphics settings and camera angle.
 
 On **Nocturne**, **Music spectrum** follows audio delay, seeking, speed, and looping. Lowering volume to zero preserves the spectrum. If music is off or audio analysis is unavailable, **Timed lights** follows the motion timeline. Footstep ripples work independently of music.
 

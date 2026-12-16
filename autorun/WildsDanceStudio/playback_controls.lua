@@ -1,4 +1,5 @@
 local M={}
+M.light_max=250
 local file='WildsDanceStudio/song_settings.json'
 local prefs='WildsDanceStudio/settings.json'
 M.speeds={.25,.5,.75,1,1.25,1.5,2}
@@ -23,7 +24,7 @@ for k,v in pairs(M.global) do
     if type(config[k])==type(v) then M.global[k]=config[k] end
 end
 for _,key in ipairs({'stage_brightness','effect_brightness','dancer_light'}) do
-    M.global[key]=math.max(0,math.min(200,M.global[key]))
+    M.global[key]=math.max(0,math.min(M.light_max,M.global[key]))
 end
 local library=require('WildsDanceStudio.implementer_library')
 if not library.modes[M.global.order] then M.global.order=1 end

@@ -59,8 +59,8 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
             <p>{{ p.stages[p.stage-1]?.description }}</p>
           </div>
           <p v-if="p.playing">{{ t('停止播放后可切换舞台','Stop playback to change stage') }}</p>
-          <div v-if="p.stage>2" class="lighting">
-            <Slider v-for="(label,k) in lights" :key="k" :label="label" :min="0" :max="200" unit="%" :value="+p.settings[k]" :commit="value => send('global',value,k)"/>
+          <div v-if="p.stage>1" class="lighting">
+            <Slider v-for="(label,k) in lights" :key="k" :label="label" :min="0" :max="p.lightMax" unit="%" :value="+p.settings[k]" :commit="value => send('global',value,k)"/>
             <button class="text-action" @click="send('global',100,'lights')"><RotateCcw/>{{ t('重置灯光','Reset lights') }}</button>
           </div>
         </section>

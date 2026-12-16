@@ -407,6 +407,27 @@ class WhiteStudioTests(unittest.TestCase):
             callbacks.reset();returned();assert(not next(objects) and requests==releases)
         """)
 
+    def test_white_studio_pendants_are_independent_of_the_gallery_and_fill(self):
+        self.enable_lights()
+        self.lua.execute("""
+            local edits={['##Scene brightness']=60,['##Effect brightness']=250,['##Dancer light']=0}
+            function imgui.slider_float(k,v,lo,hi)
+                if edits[k] then assert(lo==0 and hi==250);return true,edits[k] end
+                return false,v
+            end
+            click('Stage setup');click('Library');click('Play');warmup()
+            click('Pause');tick(time+.1)
+            local mesh=objects[name].mesh
+            local lamp=objects['WDS Studio Fill 1']
+            assert(mesh[0]==.6 and mesh[1]==.6 and mesh[2]==.6)
+            assert(mesh[3]==2.5 and mesh[4]==2.5 and lamp.power==0)
+            edits={}
+            click('Reset lights');callbacks.LockScene()
+            for i=0,4 do assert(mesh[i]==1) end
+            assert(lamp.power>0)
+            callbacks.reset();returned()
+        """)
+
     def test_live_brightness_on_pause_and_reset(self):
         self.lua.execute("""
             local g=require('WildsDanceStudio.playback_controls').global
@@ -834,9 +855,11 @@ class WhiteStudioTests(unittest.TestCase):
             click('Back to hunter');click('Play');warmup()
             local a=group()[1]
             local lamp=objects['WDS Studio Fill 1']
-            assert(lamp and lamp.power>0 and a.studio.model.exposure.fixed_ev==14.75)
+            assert(lamp and lamp.power==0 and a.studio.model.exposure.fixed_ev==14.75)
+            g.dancer_light=250
             for _,sign in ipairs({-1,1}) do
                 V.show_studio(a.studio,a.formation,{x=9,y=64,z=-6+sign*3},{x=0,y=0,z=0})
+                assert(lamp.power==a.studio.model.slots[1].light.base*2.5)
                 assert((lamp.p.z+6)*sign>0 and lamp.p.y>63)
                 local Q=require('WildsDanceStudio.body_foot_orientation')
                 local axis=Q.rotate(lamp.heading,{x=0,y=0,z=-1})
@@ -844,6 +867,7 @@ class WhiteStudioTests(unittest.TestCase):
                 assert(d>0 and math.abs(lamp.p.x+axis.x*d-9)<1e-5 and math.abs(lamp.p.z+axis.z*d+6)<1e-5)
             end
             callbacks.reset();returned();assert(not next(objects) and releases==requests)
+            g.dancer_light=0
             night();click('Play');warmup()
             assert(objects['WDS Studio Rim 1'] and objects['WDS Studio Fill 1'])
             local a=group()[1]

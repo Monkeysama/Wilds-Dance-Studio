@@ -301,7 +301,18 @@ function M.studio_ready(row)
         local name=part.slot_name or row.theme and 'Ground' or part.effect=='vault' and 'Firmament' or part.effect and 'Electric' or night and 'Nocturne' or 'WhiteStudio'
         assert(mesh:call('getMaterialName',0)==name,'Studio unavailable')
         if night then row.banks=Nocturne.bind(mesh) end
-        if row.night then Nocturne.bind_light(mesh,part) end
+        if row.night then
+            Nocturne.bind_light(mesh,part)
+        elseif part==m then
+            -- The gallery and its pendants share one mesh, with separate material slots.
+            row.gallery={}
+            for i=0,mesh:call('get_MaterialNum')-1 do
+                local material=mesh:call('getMaterialName',i)
+                local bank={slot=i,pendant=material=='Opal' or material=='Halo'}
+                Nocturne.bind_light(mesh,bank)
+                row.gallery[#row.gallery+1]=bank
+            end
+        end
         Background.display_only(mesh)
         part.ready=true
         return true
@@ -362,7 +373,7 @@ local function studio_light(m,slot,i,output,kind,power,theme)
     local ev=m.exposure.fixed_ev
     if m.effects and m.exposure.auto~=m.exposure.mode then ev=ev-.85 end
     lamp.base=2.0^ev*d*d*power
-    lamp.brightness=m.effects and prefs.dancer_light or 100
+    lamp.brightness=prefs.dancer_light
     light:call('set_Intensity',lamp.base*(lamp.brightness/100))
     if output then light:call('set_RenderOutputID',output:call('get_RenderOutputID')) end
 end
@@ -386,7 +397,7 @@ local function aim_light(lights,slot,eye,p,time,theme)
         light:call('set_Position',Vector3f.new(p.x+d*dx,y,p.z+d*dz))
         local q=IK.rotation_between({x=0,y=0,z=-1},{x=-dx,y=-.62,z=-dz})
         light:call('set_Rotation',Quaternion.new(q.w,q.x,q.y,q.z))
-        if lights.rim and source.brightness~=prefs.dancer_light then
+        if source.brightness~=prefs.dancer_light then
             local spot=light:call('get_GameObject'):call('getComponent(System.Type)',sdk.typeof('via.render.SpotLight'))
             spot:call('set_Intensity',source.base*(prefs.dancer_light/100))
             source.brightness=prefs.dancer_light
@@ -487,7 +498,15 @@ function M.show_studio(row,group,eye,offset,time,levels)
         xf:call('set_LocalScale',Vector3f.new(row.size,row.size,row.size))
     end
     if row.theme then Sets.draw(row,go,group,time,levels,resolve,prefs,eye)
-    elseif row.night then Nocturne.draw(row,go,group,time,levels,resolve,prefs) end
+    elseif row.night then Nocturne.draw(row,go,group,time,levels,resolve,prefs)
+    elseif row.model.brightness~=prefs.stage_brightness or row.effects_level~=prefs.effect_brightness then
+        local mesh=go:call('getComponent(System.Type)',sdk.typeof('via.render.Mesh'))
+        assert(mesh and mesh:get_address()==row.model.renderer,'Studio unavailable')
+        for _,bank in ipairs(row.gallery) do
+            Nocturne.brightness(mesh,bank,bank.pendant and prefs.effect_brightness or prefs.stage_brightness)
+        end
+        row.model.brightness,row.effects_level=prefs.stage_brightness,prefs.effect_brightness
+    end
 end
 
 -- All parts stay hidden until the rig and their materials are ready.

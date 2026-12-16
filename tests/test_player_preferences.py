@@ -101,8 +101,9 @@ class PreferencesTest(unittest.TestCase):
             assert(c.select(second).dancer_light==175 and c.select(first).volume==22)
             saved[global].stage_brightness=-1
             saved[global].effect_brightness=240
+            saved[global].dancer_light=300
             c=reload()
-            assert(c.global.stage_brightness==0 and c.global.effect_brightness==200)
+            assert(c.global.stage_brightness==0 and c.global.effect_brightness==240 and c.global.dancer_light==250)
         """)
 
     def test_failed_write_does_not_claim_success(self):

@@ -92,7 +92,7 @@ function create(name)
                 end
                 if m=='get_MaterialLinked' then return not unlinked end
                 if m=='get_Material' then return mesh.set_Material end
-                if effect or name=='WDS Nocturne' or name:match('Studio Shade') then
+                if effect or name=='WDS Nocturne' or name=='WDS White Studio' or name:match('Studio Shade') then
                     if m=='getMaterialVariableNum' then return 3 end
                     if m=='getMaterialVariableName' then
                         if y==2 then return 'Emissive_Intensity' end
@@ -100,7 +100,8 @@ function create(name)
                     end
                     if m=='getMaterialFloat' then assert(y==2);return name:match('sweep') and 13 or 1 end
                     if m=='setMaterialFloat' and y==2 then
-                        if x==0 then mesh.gain=z else mesh.bank_gain=z end
+                        if name=='WDS White Studio' then mesh[x]=z
+                        elseif x==0 then mesh.gain=z else mesh.bank_gain=z end
                         return
                     end
                 end
@@ -131,7 +132,11 @@ function create(name)
                     if m:match('^set_') then assert(x==false);return end
                 end
                 if name=='WDS White Studio' or name:match('Studio Shade') then
-                    if m=='getMaterialName' then return mesh.set_Material:call('get_ResourcePath'):find('/Shared/shade.mdf2') and 'Ambient' or 'WhiteStudio' end
+                    if m=='get_MaterialNum' then return cold and 0 or 5 end
+                    if m=='getMaterialName' then
+                        if name:match('Studio Shade') then return 'Ambient' end
+                        return ({'WhiteStudio','Arcade','Arch','Opal','Halo'})[x+1]
+                    end
                     if m:match('^set_') then assert(x==false);return end
                 end
                 if m=='get_MaterialNum' then return cold and 0 or 8 end
