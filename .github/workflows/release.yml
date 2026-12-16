@@ -5,17 +5,48 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
-    uses: ./.github/workflows/checks.yml
-  release:
-    needs: build
+  lookup:
     runs-on: ubuntu-latest
     permissions:
+      actions: read
+    outputs:
+      run_id: ${{ steps.base.outputs.run_id }}
+    steps:
+      - name: Find the tested main package for this commit
+        id: base
+        # A lookup failure must still allow a complete build and test run.
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $api = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $runs = Invoke-RestMethod -TimeoutSec 15 -Headers $headers -Uri "$api/workflows/checks.yml/runs?event=push&branch=main&head_sha=$env:GITHUB_SHA&status=success&per_page=1"
+          if ($runs.workflow_runs.Count) {
+              $id = $runs.workflow_runs[0].id
+              $result = Invoke-RestMethod -TimeoutSec 15 -Headers $headers -Uri "$api/runs/$id/artifacts?name=player-base"
+              if ($result.artifacts | Where-Object { !$_.expired }) {
+                  "run_id=$id" >> $env:GITHUB_OUTPUT
+              }
+          }
+  build:
+    needs: lookup
+    if: needs.lookup.outputs.run_id == ''
+    uses: ./.github/workflows/checks.yml
+  release:
+    needs: [lookup, build]
+    if: ${{ !cancelled() && (needs.lookup.outputs.run_id != '' || needs.build.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: player-base
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.lookup.outputs.run_id || github.run_id }}
       - name: Check version and publish the base package
         env:
           GH_TOKEN: ${{ github.token }}

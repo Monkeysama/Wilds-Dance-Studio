@@ -9,7 +9,9 @@
 
 基础包从 [MHWS-Voice-Controller 发布页](https://github.com/Monkeysama/MHWS-Voice-Controller/releases) 下载指定版本，校验 SHA-256 后仅取 `reframework/plugins/REFAudio.dll` 和 `reframework/data/REFAudio/REFAudio_BASS.dll`。更新依赖时一起修改 `tools/package_player.py` 的 `VOICE_VERSION` 和 `VOICE_SHA256`。下载或校验失败会中止打包。
 
-在私有仓库发布前同步 `player_panel.lua` 中的版本号，确认 main 上的检查通过。推送匹配的 `v主版本.次版本.修订号` 标签会触发 **Tag release**，只发布版本匹配的基础包。不要移动已发布的标签。《Kawaikute Gomen - Full》原始 ReadMe 禁止再分发，未经授权请勿公开仓库或转发安装包。
+在私有仓库发布前同步 `player_panel.lua` 中的版本号，确认 main 上的检查通过。给同一提交推送匹配的 `v主版本.次版本.修订号` 标签会触发 **Tag release**。发布流程优先使用 main 推送检查成功后生成的 `player-base`，只接受与标签指向同一提交且未过期的包。找不到匹配的包时会重新运行 **Player checks**。两条路径都会核对包名中的版本号，只发布基础包。
+
+不要移动已发布的标签。《Kawaikute Gomen - Full》原始 ReadMe 禁止再分发，未经授权请勿公开仓库或转发安装包。
 
 ## 本机打包
 
