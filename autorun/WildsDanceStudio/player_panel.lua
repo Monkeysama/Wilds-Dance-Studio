@@ -136,6 +136,7 @@ local function transport(s,y)
     return y+52
 end
 
+local advanced_lights=false
 local function lighting(y)
     local w=W.width
     local stacked=w<600
@@ -143,21 +144,38 @@ local function lighting(y)
     W.box(0,y,w,stacked and 162 or 112,W.slate)
     W.box(20,y,w-40,1,W.field)
     W.text(20,y+14,L('Stage lighting'),W.paper,18,w-186)
-    local reset=W.button('Reset lights',w-152,y+7,132,32)
-    local function level(i,label,key)
-        local x=stacked and 20 or 20+i*(col+12)
-        local top=y+46+(stacked and 36*i or 0)
+    if W.button('Reset lights',w-152,y+7,132,32) then C.reset_lights();defer_save(g) end
+    local function level(i,label,key,angle)
+        local range=C.lights[key]
+        local x=stacked and 20 or 20+i%3*(col+12)
+        local top=y+46+(stacked and 36*i or 64*(i//3))
         W.text(x,top+(stacked and 8 or 0),L(label),W.muted,15,stacked and 137 or col)
         local value=W.slider(label,stacked and 162 or x,top+(stacked and 0 or 22),
-            stacked and w-182 or col,reset and 100 or g[key],0,C.light_max,'%.0f%%')
+            stacked and w-182 or col,g[key],range[1],range[2],angle and '%.0f°' or '%.0f%%')
         value=math.floor(value+.5)
         if value~=g[key] then g[key]=value;defer_save(g) end
     end
     level(0,'Scene brightness','stage_brightness')
     level(1,'Effect brightness','effect_brightness')
     level(2,'Dancer light','dancer_light')
+    y=y+(stacked and 162 or 112)
+    W.box(0,y,w,44,W.slate)
+    if W.button('Advanced lighting',20,y+2,w-40,34,nil,
+        advanced_lights and L('Hide lighting controls') or L('Advanced lighting')) then
+        advanced_lights=not advanced_lights
+    end
+    if advanced_lights then
+        local height=stacked and 188 or 132
+        W.box(0,y+44,w,height,W.slate)
+        level(0,'Key light','key_light')
+        level(1,'Fill light','fill_light')
+        level(2,'Rim light','rim_light')
+        level(3,'Key direction','key_angle',true)
+        level(4,'Key elevation','key_height',true)
+        y=y+height
+    end
     if not W.dragging then M.flush(true) end
-    return y+(stacked and 162 or 112)
+    return y+44
 end
 
 local function pose_position(s,y)

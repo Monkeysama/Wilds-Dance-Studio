@@ -95,15 +95,24 @@ class PreferencesTest(unittest.TestCase):
             c.global.stage_brightness=40
             c.global.effect_brightness=0
             c.global.dancer_light=175
+            c.global.fill_light=125
+            c.global.key_angle=37
+            c.global.key_height=0
             assert(c.save_global() and writes==1)
             c=reload()
             assert(c.select(first).stage_brightness==40 and c.select(second).effect_brightness==0)
             assert(c.select(second).dancer_light==175 and c.select(first).volume==22)
+            assert(c.global.fill_light==125 and c.global.key_angle==37 and c.global.key_height==0)
             saved[global].stage_brightness=-1
             saved[global].effect_brightness=240
             saved[global].dancer_light=300
+            saved[global].key_angle=-110
+            saved[global].key_height=82
             c=reload()
             assert(c.global.stage_brightness==0 and c.global.effect_brightness==240 and c.global.dancer_light==250)
+            assert(c.global.key_angle==-90 and c.global.key_height==75)
+            c.reset_lights()
+            assert(c.global.key_angle==-30 and c.global.key_height==25 and c.global.fill_light==100)
         """)
 
     def test_failed_write_does_not_claim_success(self):

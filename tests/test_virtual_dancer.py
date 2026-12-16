@@ -68,7 +68,7 @@ function create(name)
         if k=='set_Position' then self.p=v;return end
         if k=='set_LocalScale' then self.scale=v;return end
         if k=='set_Rotation' and (effect or name=='WDS Nocturne' or name=='WDS White Studio'
-            or name:match('Studio Fill') or name:match('Studio Rim')) then self.heading=v;return end
+            or name:match('Studio Key') or name:match('Studio Fill') or name:match('Studio Rim')) then self.heading=v;return end
         if k=='get_Rotation' then return {w=1,x=0,y=0,z=0} end
         if secondary and v and (k=='createComponent(System.Type)' or k=='getComponent(System.Type)')
             and secondary[v] then

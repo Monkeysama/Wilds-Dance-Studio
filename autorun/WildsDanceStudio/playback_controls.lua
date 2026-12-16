@@ -1,12 +1,19 @@
 local M={}
 M.light_max=250
+local intensity={0,M.light_max,100}
+M.lights={stage_brightness=intensity,effect_brightness=intensity,dancer_light=intensity,
+    key_light=intensity,fill_light=intensity,rim_light=intensity,
+    key_angle={-90,90,-30},key_height={0,75,25}}
 local file='WildsDanceStudio/song_settings.json'
 local prefs='WildsDanceStudio/settings.json'
 M.speeds={.25,.5,.75,1,1.25,1.5,2}
 M.rates={'0.25x','0.5x','0.75x','1x','1.25x','1.5x','2x'}
 M.global={language='zh',reff_language='auto',midnight=false,music=true,camera=true,expression=true,contacts=true,speed=1,loop=false,
-    hide_ui=true,hide_pose_ui=false,pose_orbit=true,hide_equipment=true,shortcuts=false,order=1,npc_at_hunter=false,
-    stage_brightness=100,effect_brightness=100,dancer_light=100}
+    hide_ui=true,hide_pose_ui=false,pose_orbit=true,hide_equipment=true,shortcuts=false,order=1,npc_at_hunter=false}
+function M.reset_lights()
+    for key,range in pairs(M.lights) do M.global[key]=range[3] end
+end
+M.reset_lights()
 local defaults={background=true,height=0,distance=1,volume=100,avoid=false,first=0,last=0,
     music_delay=0,camera_delay=0,expression_delay=0,pitch=false,outro=false}
 local store={songs={}}
@@ -23,8 +30,8 @@ local config=read(prefs)
 for k,v in pairs(M.global) do
     if type(config[k])==type(v) then M.global[k]=config[k] end
 end
-for _,key in ipairs({'stage_brightness','effect_brightness','dancer_light'}) do
-    M.global[key]=math.max(0,math.min(M.light_max,M.global[key]))
+for key,range in pairs(M.lights) do
+    M.global[key]=math.max(range[1],math.min(range[2],M.global[key]))
 end
 local library=require('WildsDanceStudio.implementer_library')
 if not library.modes[M.global.order] then M.global.order=1 end

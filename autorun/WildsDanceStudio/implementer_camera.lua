@@ -11,7 +11,7 @@ local function dot(a,b) return a.x*b.x+a.y*b.y+a.z*b.z end
 
 function M.open(raw,step)
     assert(raw and raw.frames and #raw.frames>0,'Camera has no frames')
-    local frames={}
+    local frames,shot={},1
     for i,source in ipairs(raw.frames) do
         if step then step(i) end
         local p=assert(vector(source.pos),'Invalid camera position')
@@ -20,7 +20,8 @@ function M.open(raw,step)
         assert(source.fov>0 and source.fov<180,'Camera field of view out of range')
         assert(source.time>=0 and (i==1 or source.time>frames[i-1].time),'Invalid camera time')
         p.x=-p.x
-        frames[i]={time=source.time,p=p,q=Q.mul(q,yaw_back),fov=source.fov,cut=source.cut}
+        if source.cut then shot=i end
+        frames[i]={time=source.time,p=p,q=Q.mul(q,yaw_back),fov=source.fov,cut=source.cut,shot=shot}
     end
     return frames
 end
@@ -40,7 +41,7 @@ function M.sample(frames,time)
     return {p={x=lerp(a.p.x,b.p.x),y=lerp(a.p.y,b.p.y),z=lerp(a.p.z,b.p.z)},
         q=Q.slerp(a.q,b.q,f),fov=lerp(a.fov,b.fov),lift=a.lift and lerp(a.lift,b.lift),
         dolly=a.dolly and lerp(a.dolly,b.dolly),
-        subject_depth=a.subject_depth and lerp(a.subject_depth,b.subject_depth)}
+        subject_depth=a.subject_depth and lerp(a.subject_depth,b.subject_depth),shot=a.shot}
 end
 
 local function camera()
@@ -155,6 +156,7 @@ local function reframe(frames,body,clip,plant,reference,step)
         local last=frames[i-1]
         key.reset=key.cut or (last and key.time-last.time<.06 and (Q.distance(key.p,last.p)>.6
             or Q.angle(key.q,last.q)>20 or math.abs(key.fov-last.fov)>8))
+        key.shot=key.reset and i or last and last.shot or 1
     end
     -- Filter only the compensation, in both directions within a shot. Seeking,
     -- pausing and playing at a different frame rate sample the same curve.
@@ -536,6 +538,7 @@ end
 function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move)
     local cam,xf=observe(plan)
     local key=M.sample(plan.frames,time)
+    local shot=key.shot
     local group=plan.followers or plan.formation
     if group then key=M.frame_group(group,key,offset or zero,plan.aspect) end
     local p=key.p
@@ -592,7 +595,7 @@ function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move
         p.y=math.max(p.y,floor+clearance)
     else plan.pull=nil end
     plan.last={p=p,q=q,fov=fov,floor=floor,terrain=hit,clearance=clearance,unclamped=unclamped,
-        scale=1,lift=key.lift or 0,dolly=key.dolly}
+        scale=1,lift=key.lift or 0,dolly=key.dolly,shot=shot}
     write(cam,xf,plan.last)
 end
 

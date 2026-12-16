@@ -97,14 +97,13 @@ local function snapshot(v,p)
 end
 
 local ranges={volume={0,100},height={-.8,1.2},distance={.65,1.8},first={0,36000},last={0,36000},
-    music_delay={-30,30},camera_delay={-30,30},expression_delay={-30,30},
-    stage_brightness={0,C.light_max},effect_brightness={0,C.light_max},dancer_light={0,C.light_max}}
+    music_delay={-30,30},camera_delay={-30,30},expression_delay={-30,30}}
 local function valid(key,value,options)
     if type(options[key])=='boolean' then return type(value)=='boolean' end
     if key=='speed' then
         for _,speed in ipairs(C.speeds) do if value==speed then return true end end
     elseif key=='order' then return Library.modes[value]~=nil end
-    local bounds=ranges[key]
+    local bounds=ranges[key] or C.lights[key]
     return bounds and type(value)=='number' and value>=bounds[1] and value<=bounds[2]
 end
 
@@ -171,7 +170,7 @@ local function act(v,p,dispatch)
     if s and (s.follow or s.recovery or s.end_rendered) then return end
     if cmd=='global' then
         if k=='lights' then
-            C.global.stage_brightness,C.global.effect_brightness,C.global.dancer_light=100,100,100
+            C.reset_lights()
             if not C.save_global() then return 'Save failed' end
         elseif C.global[k]~=nil and valid(k,x,C.global) and not C.set_global(k,x) then return 'Save failed' end
     elseif cmd=='song' and entry and not v.importing then

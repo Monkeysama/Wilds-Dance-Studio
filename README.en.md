@@ -138,7 +138,9 @@ Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stag
 
 On raised stages, the floor supports your hunter's hair, skirts, and tails when the outfit has compatible collision settings. Parts fixed to the skeleton can still clip through the floor. Stopping playback restores the original ground collision. Your hunter stays at the same position on the map throughout the performance.
 
-All 11 stages share three sliders ranging from 0% to 250%. You can adjust them while playing or paused. **Scene brightness** adjusts the set and floor. **Effect brightness** controls the pendant lights and their glow in White Studio and the animated lights and footstep effects on other stages. **Dancer light** adjusts front lighting and any rim lights. **Reset lights** restores all three to 100%. Reflections depend on the game's graphics settings and camera angle.
+All 11 stages share lighting settings. Adjust them while playing or paused. **Scene brightness** adjusts the set and floor. **Effect brightness** controls the pendant lights and their glow in White Studio and the animated lights and footstep effects on other stages. **Dancer light** scales each dancer's key, fill and rim lights together. Brightness sliders range from 0% to 250%. Reflections depend on the game's graphics settings and camera angle.
+
+Expand **Advanced lighting** to adjust the three lights separately. The key starts 30° to camera left and 25° above the dancer. **Key direction** ranges from −90° on the left to 90° on the right. **Key elevation** ranges from 0° to 75°. Raise the fill to brighten shaded eyes, or increase the rim to separate hair and clothing from the background. The lights follow the camera horizontally and dim where they overlap as dancers move closer. **Reset lights** restores every brightness slider to 100% and both angles to their defaults.
 
 On **Nocturne**, **Music spectrum** follows audio delay, seeking, speed, and looping. Lowering volume to zero preserves the spectrum. If music is off or audio analysis is unavailable, **Timed lights** follows the motion timeline. Footstep ripples work independently of music.
 

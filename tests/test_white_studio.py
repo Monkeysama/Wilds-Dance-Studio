@@ -428,6 +428,47 @@ class WhiteStudioTests(unittest.TestCase):
             callbacks.reset();returned()
         """)
 
+    def test_advanced_lights_aim_independently_and_reset_when_collapsed(self):
+        self.enable_lights()
+        self.lua.execute("""
+            click('Play');warmup();click('Pause');tick(time+.1)
+            local a=group()[1]
+            local rig=a.studio.model.slots[1]
+            local key,fill,rim=objects['WDS Studio Key 1'],objects['WDS Studio Fill 1'],objects['WDS Studio Rim 1']
+            local edits={['##Key direction']=45,['##Key elevation']=0,['##Key light']=150,
+                ['##Fill light']=0,['##Rim light']=80,['##Dancer light']=50}
+            function imgui.slider_float(k,v)return edits[k]~=nil,edits[k] or v end
+            click('Stage setup');callbacks.LockScene()
+            assert(fill.power>0 and key.power==rig.key.base*.5)
+            click('Advanced lighting');callbacks.LockScene()
+            assert(fill.power==0 and key.power==rig.key.base*.75 and rim.power==rig.rim.base*.4)
+            assert(math.abs(key.p.y-rig.focus.y)<1e-5)
+            edits={}
+            click('Advanced lighting');click('Reset lights');callbacks.LockScene()
+            assert(key.power==rig.key.base and fill.power==rig.fill.base and rim.power==rig.rim.base)
+            assert(math.abs(key.p.y-rig.focus.y-rig.distance*math.sin(math.rad(25)))<1e-5)
+            callbacks.reset();returned();assert(not next(objects))
+        """)
+
+    def test_light_pan_smooths_within_a_shot_and_snaps_on_cut(self):
+        self.enable_lights()
+        self.lua.execute("""
+            click('Play');warmup()
+            local a=group()[1]
+            local V=require('WildsDanceStudio.virtual_dancer')
+            local function show(t,angle,shot)
+                local q={x=0,y=math.sin(angle/2),z=0,w=math.cos(angle/2)}
+                V.show_studio(a.studio,a.formation,eye,{x=0,y=0,z=0},t,nil,{q=q,shot=shot})
+                return a.studio.light_yaw
+            end
+            assert(math.abs(show(1,0,1))<1e-6)
+            local pan=show(1.02,.2,1)
+            assert(pan>0 and pan<.2)
+            assert(math.abs(show(1.04,.3,2)-.3)<1e-6)
+            assert(math.abs(show(.3,.4,2)-.4)<1e-6)
+            callbacks.reset();returned()
+        """)
+
     def test_live_brightness_on_pause_and_reset(self):
         self.lua.execute("""
             local g=require('WildsDanceStudio.playback_controls').global
@@ -742,7 +783,7 @@ class WhiteStudioTests(unittest.TestCase):
             local create_object=create
             function create(n)
                 local obj=create_object(n)
-                if not n:match('Studio Fill') and not n:match('Studio Rim') then return obj end
+                if not n:match('Studio Key') and not n:match('Studio Fill') and not n:match('Studio Rim') then return obj end
                 local light={call=function(_,k,v)if k=='set_Intensity' then obj.power=v end end}
                 local call=obj.call
                 function obj:call(k,v)
@@ -807,7 +848,7 @@ class WhiteStudioTests(unittest.TestCase):
             assert(npc_joints.COG.p.y>59 and joints.COG.p.y>60 and packet:sub(1,3)=='P8F')
             local function verify_lights()
                 for i,x in ipairs({9,5}) do
-                    for _,kind in ipairs({'Fill','Rim'}) do
+                    for _,kind in ipairs({'Key','Fill','Rim'}) do
                         local lamp=objects['WDS Studio '..kind..' '..i]
                         assert(lamp and lamp.power>0 and lamp.p.y>63)
                         local Q=require('WildsDanceStudio.body_foot_orientation')
@@ -840,7 +881,7 @@ class WhiteStudioTests(unittest.TestCase):
             verify_lights()
             view.close(v);link.views[8]=nil;p.play=nil
             tick(time+.01)
-            assert(not objects['WDS Studio Rim 2'] and not objects['WDS Studio Fill 2'])
+            assert(not objects['WDS Studio Rim 2'] and not objects['WDS Studio Fill 2'] and not objects['WDS Studio Key 2'])
             assert(objects['WDS Studio Fill 1'] and not a.camera.followers)
             click('Stop');tick(time+.01);returned()
             assert(not next(objects) and requests==releases and eye.y==4)
@@ -859,7 +900,7 @@ class WhiteStudioTests(unittest.TestCase):
             g.dancer_light=250
             for _,sign in ipairs({-1,1}) do
                 V.show_studio(a.studio,a.formation,{x=9,y=64,z=-6+sign*3},{x=0,y=0,z=0})
-                assert(lamp.power==a.studio.model.slots[1].light.base*2.5)
+                assert(lamp.power==a.studio.model.slots[1].fill.base*2.5)
                 assert((lamp.p.z+6)*sign>0 and lamp.p.y>63)
                 local Q=require('WildsDanceStudio.body_foot_orientation')
                 local axis=Q.rotate(lamp.heading,{x=0,y=0,z=-1})
@@ -873,7 +914,7 @@ class WhiteStudioTests(unittest.TestCase):
             local a=group()[1]
             V.show_studio(a.studio,a.formation,{x=9,y=64,z=-3},{x=0,y=0,z=0},1.4)
             local rim=objects['WDS Studio Rim 1']
-            local key=objects['WDS Studio Fill 1']
+            local key=objects['WDS Studio Key 1']
             assert(rim.power==0 and key.power==0)
             g.dancer_light=100
             V.show_studio(a.studio,a.formation,{x=9,y=64,z=-3},{x=0,y=0,z=0},1.4)

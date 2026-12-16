@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Palette, Languages, ArrowLeft, Check, X, RotateCcw } from 'lucide-vue-next'
+import { Palette, Languages, ArrowLeft, Check, X, RotateCcw, ChevronDown } from 'lucide-vue-next'
 import { useStudio, t, title, language } from './player'
 import Library from './Library.vue'
 import StageArt from './StageArt.vue'
@@ -20,6 +20,7 @@ const nav = computed(() => [
   { id:'settings', label:t('设置','Settings') }
 ])
 const lights = computed(() => ({stage_brightness:t('场景亮度','Scene'),effect_brightness:t('灯效亮度','Effects'),dancer_light:t('舞者补光','Dancers')}))
+const portrait = computed(() => ({key_light:t('主光强度','Key light'),fill_light:t('柔光强度','Fill light'),rim_light:t('轮廓光强度','Rim light')}))
 const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('高度','Height')}))
 </script>
 
@@ -61,6 +62,12 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
           <p v-if="p.playing">{{ t('停止播放后可切换舞台','Stop playback to change stage') }}</p>
           <div v-if="p.stage>1" class="lighting">
             <Slider v-for="(label,k) in lights" :key="k" :label="label" :min="0" :max="p.lightMax" unit="%" :value="+p.settings[k]" :commit="value => send('global',value,k)"/>
+            <details>
+              <summary>{{ t('高级人物布光','Advanced lighting') }}<ChevronDown/></summary>
+              <Slider v-for="(label,k) in portrait" :key="k" :label="label" :min="0" :max="p.lightMax" unit="%" :value="+p.settings[k]" :commit="value => send('global',value,k)"/>
+              <Slider :label="t('主光方向','Key direction')" :min="-90" :max="90" unit="°" :value="+p.settings.key_angle" :commit="value => send('global',value,'key_angle')"/>
+              <Slider :label="t('主光高度','Key elevation')" :min="0" :max="75" unit="°" :value="+p.settings.key_height" :commit="value => send('global',value,'key_height')"/>
+            </details>
             <button class="text-action" @click="send('global',100,'lights')"><RotateCcw/>{{ t('重置灯光','Reset lights') }}</button>
           </div>
         </section>

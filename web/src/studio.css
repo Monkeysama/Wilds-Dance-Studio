@@ -209,6 +209,9 @@ input[type=range]:hover::-webkit-slider-thumb { background:var(--accent) }
 .lighting { border-top:1px solid var(--line); padding-top:.75em }
 .lighting .slider { min-height:3.2em }
 .lighting .slider span { min-width:6em }
+.lighting summary { cursor:pointer; padding:.85em 0; font-weight:600 }
+.lighting details[open] summary svg { transform:rotate(180deg) }
+.lighting details[open] { border-bottom:1px solid var(--line); padding-bottom:.5em }
 .lighting button { margin-top:.5em }
 .options { gap:1.6em }
 .gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.35em 1.15em; padding:2px 10px 1.3em 2px; align-content:start }

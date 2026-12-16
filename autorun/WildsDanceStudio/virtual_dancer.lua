@@ -158,8 +158,9 @@ local function destroy(m)
 end
 
 local function release_slot(slot)
+    if slot.key then destroy(slot.key) end
+    if slot.fill then destroy(slot.fill) end
     if slot.rim then destroy(slot.rim) end
-    if slot.light then destroy(slot.light) end
     if slot.shade then destroy(slot.shade) end
 end
 
@@ -333,108 +334,134 @@ function M.studio_ready(row)
     return true
 end
 
--- Keep the fill local to the set. Match the studio exposure and leave
--- the original ground outside the radius even for large groups.
-local function studio_light(m,slot,i,output,kind,power,theme)
+-- Linear RGB tints. Keep the two face lights close to white; the set
+-- supplies the stronger colour along the silhouette.
+local rims={
+    Veranda={1,.50,.28},Garden={1,.56,.22},Rooftop={.33,.53,1},
+    Dollhouse={.86,.55,1},Castle={1,.36,.09},Sundown={1,.62,.34},
+    Moonlit={.38,.62,1},Festival={1,.39,.22},Dock={.16,.66,1},
+    Nocturne={.50,.32,1},['White studio']={.82,.91,1},
+}
+local lamps={
+    {id='key',name='Key',gain=1,cone=65,spread=42,radius=.19,specular=.26},
+    {id='fill',name='Fill',gain=.5,cone=76,spread=56,radius=.28,specular=.06},
+    {id='rim',name='Rim',gain=.85,cone=48,spread=30,radius=.06,specular=.42},
+}
+local function studio_lights(row,slot,i,output)
+    local m=row.model
     if not m.exposure then return end
-    local rim=kind=='rim'
-    local lamp={scene=m.scene,name=(rim and 'WDS Studio Rim ' or 'WDS Studio Fill ')..i}
-    assert(not scene():call('findGameObject(System.String)',lamp.name),'Studio unavailable')
-    local go=assert(sdk.find_type_definition('via.GameObject'):get_method('create(System.String)'):call(nil,lamp.name))
-    lamp.id=go:get_address()
-    m.slots[i][kind]=lamp
-    -- The short key above a large dancer can light the face but miss the limbs.
-    local wide=not rim and slot.r>2.5 and (theme=='Dock' or theme=='Festival')
+    local theme=row.theme
+    local cool=theme=='Rooftop' or theme=='Dock' or theme=='Moonlit' or row.night and not theme
+    local warm=theme=='Garden' or theme=='Veranda' or theme=='Sundown' or theme=='Castle'
+    local colors={
+        key=warm and {1,.88,.78} or {1,.94,.88},
+        fill=cool and {.77,.87,1} or theme=='Dollhouse' and {1,.86,.95} or {.93,.96,1},
+        rim=rims[theme or row.name],
+    }
+    local wide=slot.r>2.5 and (theme=='Dock' or theme=='Festival')
     local d=math.max(1.5,math.min(wide and 6.5 or 4,slot.h*1.37))
-    lamp.distance=d
-    -- The key can be between the dancer and a long lens. A point source
-    -- there leaves a white flare over the sky. Aim its cone at the body.
-    local light=assert(go:call('createComponent(System.Type)',sdk.typeof('via.render.SpotLight')))
-    light:call('set_Cone',rim and 44.0 or wide and 72.0 or 65.0)
-    light:call('set_Spread',rim and 28.0 or wide and 54.0 or 42.0)
-    light:call('set_Falloff',1.0)
-    light:call('set_ShadowEnable',false)
-    light:call('set_VolumetricScatteringIntensity',0.0)
-    if theme and not rim then
-        light:call('set_Color',theme=='Veranda' and Vector3f.new(1,.79,.68)
-            or theme=='Garden' and Vector3f.new(1,.87,.72)
-            or theme=='Rooftop' and Vector3f.new(.91,.92,1)
-            or theme=='Dollhouse' and Vector3f.new(1,.91,.98)
-            or theme=='Castle' and Vector3f.new(1,.82,.64)
-            or theme=='Sundown' and Vector3f.new(1,.87,.81)
-            or theme=='Moonlit' and Vector3f.new(.79,.87,1)
-            or theme=='Dock' and Vector3f.new(.79,.91,1) or Vector3f.new(1,.98,.93))
-    end
-    light:call('set_SpecularScale',.25)
-    light:call('set_Radius',(rim and 1.85 or 2.5)*d)
-    light:call('set_SourceRadius',(rim and .05 or .18)*math.min(d,3))
-    light:call('set_Unit',sdk.find_type_definition('via.render.LightPowerUnitType'):get_field('Candela'):get_data(nil))
-    -- Preserve calibrated key power when darkening Nocturne's ambient exposure.
     local ev=m.exposure.fixed_ev
     if m.effects and m.exposure.auto~=m.exposure.mode then ev=ev-.85 end
-    lamp.base=2.0^ev*d*d*power
-    lamp.brightness=prefs.dancer_light
-    light:call('set_Intensity',lamp.base*(lamp.brightness/100))
-    if output then light:call('set_RenderOutputID',output:call('get_RenderOutputID')) end
-end
-
--- Some songs shoot from the opposite side of the set. Keep the key light
--- on the lens side as the camera turns, even with a moving song backdrop.
-local function aim_light(lights,slot,eye,p,time,theme)
-    local lamp=lights.light
-    local xf=assert(resolve(lamp),'Studio unavailable')
-    local x,z=eye.x-p.x,eye.z-p.z
-    local len=math.sqrt(x*x+z*z)
-    if len<.1 then
-        local forward=Q.rotate(slot.yaw,{x=0,y=0,z=1})
-        x,z=forward.x,forward.z
-    else x,z=x/len,z/len end
-    local side=theme=='Veranda' and .56 or theme=='Dock' and slot.r<=2.5 and -.48 or .32
-    -- Aim both cones at the torso so the moving rim misses the mirror.
-    local function aim(light,source,dx,dz)
-        local d=source.distance
-        local y=p.y+slot.h*.48+d*.62
-        light:call('set_Position',Vector3f.new(p.x+d*dx,y,p.z+d*dz))
-        local q=IK.rotation_between({x=0,y=0,z=-1},{x=-dx,y=-.62,z=-dz})
-        light:call('set_Rotation',Quaternion.new(q.w,q.x,q.y,q.z))
-        if source.brightness~=prefs.dancer_light then
-            local spot=light:call('get_GameObject'):call('getComponent(System.Type)',sdk.typeof('via.render.SpotLight'))
-            spot:call('set_Intensity',source.base*(prefs.dancer_light/100))
-            source.brightness=prefs.dancer_light
-        end
-    end
-    aim(xf,lamp,x+side*z,z-side*x)
-    if lights.rim then
-        local rim=assert(resolve(lights.rim),'Studio unavailable')
-        local phase=math.sin(time*1.13)
-        local side=-.87+.12*phase
-        aim(rim,lights.rim,side*z-.52*x,-side*x-.52*z)
-        if lights.rim.time~=time then
-            local light=rim:call('get_GameObject'):call('getComponent(System.Type)',sdk.typeof('via.render.SpotLight'))
-            local color=theme=='Veranda' and Vector3f.new(1,.48+.075*phase,.24)
-                or theme=='Garden' and Vector3f.new(1,.56+.05*phase,.19)
-                or theme=='Rooftop' and Vector3f.new(.33+.12*phase,.53,1)
-                or theme=='Dollhouse' and Vector3f.new(.83+.12*phase,.55,1)
-                or theme=='Castle' and Vector3f.new(1,.36+.07*phase,.08)
-                or theme=='Sundown' and Vector3f.new(1,.62,.34)
-                or theme=='Moonlit' and Vector3f.new(.34,.56,1)
-                or theme=='Festival' and Vector3f.new(1,.36+.08*phase,.15)
-                or theme=='Dock' and Vector3f.new(.1,.52+.22*phase,1)
-                or Vector3f.new(.44+.38*phase,.32-.21*phase,1.0)
-            light:call('set_Color',color)
-            lights.rim.time=time
-        end
+    local power=slot.r>2.5 and 1.85 or 1.12
+    if theme then power=power*(theme=='Veranda' and 1.72 or theme=='Dock' and 1.61 or 1.56) end
+    -- Use the actual lamp-to-torso distance so changing elevation does not
+    -- also change exposure. Split the old frontal illumination across two lights.
+    local base=2.0^ev*d*d*power*(row.night and 1.55 or 1)*.52
+    local lights=m.slots[i]
+    lights.distance=d
+    for _,spec in ipairs(lamps) do
+        local kind=spec.id
+        local cone=spec.cone+(wide and 8.0 or 0.0)
+        local lamp={scene=m.scene,name='WDS Studio '..spec.name..' '..i,width=d*math.tan(math.rad(cone*.5)),
+            base=base*(kind=='rim' and not row.night and .42 or spec.gain)}
+        assert(not scene():call('findGameObject(System.String)',lamp.name),'Studio unavailable')
+        local go=assert(sdk.find_type_definition('via.GameObject'):get_method('create(System.String)'):call(nil,lamp.name))
+        lamp.id=go:get_address()
+        lights[kind]=lamp
+        local light=assert(go:call('createComponent(System.Type)',sdk.typeof('via.render.SpotLight')))
+        light:call('set_Cone',cone)
+        light:call('set_Spread',spec.spread+(wide and 10.0 or 0.0))
+        light:call('set_Falloff',1.0)
+        light:call('set_ShadowEnable',false)
+        light:call('set_VolumetricScatteringIntensity',0.0)
+        light:call('set_Color',Vector3f.new(table.unpack(colors[kind])))
+        light:call('set_SpecularScale',spec.specular)
+        light:call('set_Radius',(kind=='rim' and 1.85 or 2.5)*d)
+        light:call('set_SourceRadius',spec.radius*math.min(d,3))
+        light:call('set_Unit',sdk.find_type_definition('via.render.LightPowerUnitType'):get_field('Candela'):get_data(nil))
+        if output then light:call('set_RenderOutputID',output:call('get_RenderOutputID')) end
     end
 end
 
-function M.show_studio(row,group,eye,offset,time,levels)
+-- Project the optical axis onto the stage. A vertical shot has no useful
+-- azimuth, so keep the last one instead of swinging the rig overhead.
+local function light_heading(row,group,eye,time,camera)
+    local back=camera and Q.rotate(camera.q,{x=0,y=0,z=1}) or Q.sub(eye,group.origin)
+    local last=row.light_yaw
+    if back.x^2+back.z^2<.01 then
+        if last then return last end
+        back=Q.rotate(group.yaw,{x=0,y=0,z=1})
+    end
+    local yaw=math.atan(back.x,back.z)
+    local dt=time and row.light_clock and time-row.light_clock
+    if last and camera and camera.shot==row.shot and dt and dt>0 and dt<.15 then
+        local delta=math.atan(math.sin(yaw-last),math.cos(yaw-last))
+        if math.abs(delta)<math.rad(35) then yaw=yaw-delta*math.exp(-dt/.065) end
+    end
+    row.light_yaw,row.light_clock,row.shot=yaw,time,camera and camera.shot
+    return yaw
+end
+
+local function direction(yaw,angle,elevation)
+    local a,h=yaw+math.rad(angle),math.rad(elevation)
+    return {x=math.sin(a)*math.cos(h),y=math.sin(h),z=math.cos(a)*math.cos(h)}
+end
+
+local function aim_lights(slots,yaw)
+    -- Mirror the other lights continuously when the key crosses the lens.
+    local side=math.max(-1,math.min(1,-prefs.key_angle/30))
+    local directions={key=direction(yaw,prefs.key_angle,prefs.key_height),
+        fill=direction(yaw,10*side,8),rim=direction(yaw,180-40*side,35)}
+    for _,spec in ipairs(lamps) do
+        local kind=spec.id
+        local v=directions[kind]
+        local q=IK.rotation_between({x=0,y=0,z=-1},{x=-v.x,y=-v.y,z=-v.z})
+        local gain=prefs.dancer_light*prefs[kind..'_light']/10000
+        for _,lights in ipairs(slots) do
+            local p,d=lights.focus,lights.distance
+            local lamp=lights[kind]
+            local xf=assert(resolve(lamp),'Studio unavailable')
+            xf:call('set_Position',Vector3f.new(p.x+d*v.x,p.y+d*v.y,p.z+d*v.z))
+            xf:call('set_Rotation',Quaternion.new(q.w,q.x,q.y,q.z))
+            -- Fade overlapping pools continuously. Coincident dancers share
+            -- one lamp's worth of light, distant dancers keep their full key.
+            local overlap=1
+            for _,other in ipairs(slots) do
+                if other~=lights then
+                    local dx,dy,dz=other.focus.x-p.x,other.focus.y-p.y,other.focus.z-p.z
+                    local along=dx*v.x+dy*v.y+dz*v.z
+                    local width=other[kind].width
+                    overlap=overlap+math.max(0,1-(dx*dx+dy*dy+dz*dz-.65*along*along)/(width*width))^2
+                end
+            end
+            local brightness=gain/overlap
+            if lamp.brightness~=brightness then
+                local spot=xf:call('get_GameObject'):call('getComponent(System.Type)',sdk.typeof('via.render.SpotLight'))
+                spot:call('set_Intensity',lamp.base*brightness)
+                lamp.brightness=brightness
+            end
+        end
+    end
+end
+
+function M.show_studio(row,group,eye,offset,time,levels,camera_pose)
     local xf=assert(resolve(row.model),'Studio unavailable')
     local go=xf:call('get_GameObject')
     local camera=sdk.get_primary_camera():call('get_GameObject')
     Background.apply_exposure(row.model,camera)
     local clearance=row.clearance or (row.night and 14 or 26)
     -- Free followers arrive after the stage has loaded. Give each visible
-    -- dancer a separate key and rim without reloading the set or the song.
+    -- dancer a separate light rig without reloading the set or the song.
     local slots=row.model.slots
     for i=#slots,#group.points+1,-1 do
         release_slot(slots[i])
@@ -446,11 +473,7 @@ function M.show_studio(row,group,eye,offset,time,levels)
         output=camera:call('getComponent(System.Type)',sdk.typeof('via.render.RenderOutput'))
         for i=row.size and #slots+1 or 1,#group.points do
             slots[i]=slots[i] or {}
-            local slot=group.points[i]
-            local power=slot.r>2.5 and 1.85 or 1.12
-            if row.theme then power=power*(row.theme=='Veranda' and 1.72 or row.theme=='Dock' and 1.61 or 1.56) end
-            studio_light(row.model,slot,i,output,'light',row.night and power*1.55 or power,row.theme)
-            if row.night then studio_light(row.model,slot,i,output,'rim',power*1.6) end
+            studio_lights(row,group.points[i],i,output)
         end
     end
     if not row.size then
@@ -478,7 +501,8 @@ function M.show_studio(row,group,eye,offset,time,levels)
         local move=Q.rotate(slot.yaw,slot.offset or offset)
         local p={x=slot.origin.x+move.x*slot.scale,y=slot.origin.y,z=slot.origin.z+move.z*slot.scale}
         if group.pose_delta then p=Q.add(p,group.pose_delta) end
-        if lights.light then aim_light(lights,slot,eye,p,time,row.theme) end
+        p.y=p.y+slot.h*.48
+        lights.focus=p
         local shade=lights.shade
         if shade then
             local part=assert(resolve(shade),'Studio unavailable')
@@ -491,6 +515,7 @@ function M.show_studio(row,group,eye,offset,time,levels)
             end
         end
     end
+    if slots[1] and slots[1].key then aim_lights(slots,light_heading(row,group,eye,time,camera_pose)) end
     -- Leave clearance for the near plane even on a very wide camera cut.
     local depth=Q.distance(eye,group.origin)
     if depth>row.size*(row.clearance or row.night and 15 or 30) then

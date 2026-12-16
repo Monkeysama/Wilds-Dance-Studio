@@ -1031,7 +1031,7 @@ re.on_pre_application_entry('LockScene',function()
                     end
                     s.lighting=levels and 'Music spectrum' or 'Timed lights'
                 end
-                Virtual.show_studio(s.studio,s.camera.followers or s.formation,s.camera.last.p,s.camera_offset,time,levels)
+                Virtual.show_studio(s.studio,s.camera.followers or s.formation,s.camera.last.p,s.camera_offset,time,levels,s.camera.last)
             end
         end)
         if not ok then
