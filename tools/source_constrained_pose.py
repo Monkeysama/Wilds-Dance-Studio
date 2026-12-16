@@ -119,7 +119,7 @@ class ConstrainedSourcePose(SourcePose):
         super().__init__(pmx, motion, reader)
         from lupa.lua54 import LuaRuntime
         self._axis_lua = LuaRuntime(encoding=None)
-        raw = (Path(__file__).resolve().parents[1] / "autorun/MHWS_VMD_Player/vmd_reader.lua").read_bytes()
+        raw = (Path(__file__).resolve().parents[1] / "autorun/WildsDanceStudio/vmd_reader.lua").read_bytes()
         self._axis_reader = self._axis_lua.execute(raw)
         self._axis_tracks = {}
         self._local_rotations = {}

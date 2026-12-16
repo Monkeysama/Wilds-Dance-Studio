@@ -17,7 +17,7 @@ import sys
 import numpy as np
 from tools.build_nocturne import SKILL,ROOT,glow,save
 
-ART=ROOT/'natives/STM/Art/MHWS_VMD_Player/Scenes'
+ART=ROOT/'natives/STM/Art/WildsDanceStudio/Scenes'
 SETS=('Veranda','Festival','Dock')
 FLOATS=[(-3.65,-6.4),(-3.05,-6.93),(-1.73,-9.43),(-2.04,-10.26),(.56,-12.31),
         (2.28,-7.13),(3.1,-7.66),(4.02,-5.87),(6.52,-2.65),(7.09,-2.25),(8.23,.82),
@@ -564,7 +564,7 @@ def material(out,slot,name,texture):
     m=mdf.add(slot)
     m.flags[0]|=5
     m.props.update(Emissive_Power=[1],CounterExposureEmit_Blend=[1])
-    root='Art/MHWS_VMD_Player/'
+    root='Art/WildsDanceStudio/'
     paths={'EmissiveMap':out.name+'/'+texture,'NormalRoughnessOcclusionMap':'WhiteStudio/nrro180',
            'AlphaTranslucentOcclusionSSSMap':'WhiteStudio/atos'}
     if translucent:

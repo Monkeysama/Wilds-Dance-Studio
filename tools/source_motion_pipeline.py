@@ -37,7 +37,7 @@ def load_inputs(pmx_path, vmd_path):
     pmx = PmxReader(pmx_raw).parse()
     from lupa.lua54 import LuaRuntime
     lua = LuaRuntime(encoding=None)
-    reader_raw = (ROOT / "autorun/MHWS_VMD_Player/vmd_reader.lua").read_bytes()
+    reader_raw = (ROOT / "autorun/WildsDanceStudio/vmd_reader.lua").read_bytes()
     reader = lua.execute(reader_raw)
     motion = reader[b"parse"](vmd_raw)
     return pmx, motion, reader, dict(pmx_sha256=digest(pmx_raw), vmd_sha256=digest(vmd_raw),

@@ -133,7 +133,7 @@ def load_vmd(path: Path):
     from lupa import LuaRuntime
 
     lua = LuaRuntime(encoding=None)
-    reader_path = Path(__file__).resolve().parents[1] / "autorun/MHWS_VMD_Player/vmd_reader.lua"
+    reader_path = Path(__file__).resolve().parents[1] / "autorun/WildsDanceStudio/vmd_reader.lua"
     reader = lua.execute(reader_path.read_bytes())
     return reader[b"parse"](Path(path).read_bytes()), reader
 

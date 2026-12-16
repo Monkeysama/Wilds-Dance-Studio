@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'natives/STM/Art/MHWS_VMD_Player/Nocturne'
+OUT=ROOT/'natives/STM/Art/WildsDanceStudio/Nocturne'
 SKILL=Path.home()/'.codex/skills/re-engine-modding'
 TAU=math.tau
 
@@ -434,9 +434,9 @@ def transparent(template,name,low,high):
                      UseCounterExposureEmit=[1],CounterExposureEmit_Blend=[1],Emissive_Intensity=[13],
                      BB_Min=low,BB_Max=high)
     paths={'BaseDielectricMap':'systems/rendering/NullBlack.tex',
-           'NormalRoughnessOcclusionMap':'Art/MHWS_VMD_Player/WhiteStudio/nrro180.tex',
-           'AlphaTranslucentOcclusionSSSMap':f'Art/MHWS_VMD_Player/Nocturne/{name}_atos.tex',
-           'EmissiveMap':f'Art/MHWS_VMD_Player/Nocturne/{name}_em.tex'}
+           'NormalRoughnessOcclusionMap':'Art/WildsDanceStudio/WhiteStudio/nrro180.tex',
+           'AlphaTranslucentOcclusionSSSMap':f'Art/WildsDanceStudio/Nocturne/{name}_atos.tex',
+           'EmissiveMap':f'Art/WildsDanceStudio/Nocturne/{name}_em.tex'}
     for texture in mat.textures:
         if texture[0] in paths:texture[1]=paths[texture[0]]
     mdf.write(OUT/(name+'.mdf2.45'))
@@ -459,7 +459,7 @@ def write_material(names,file,out=OUT):
             paths.update(BaseDielectricMap='Nocturne/glass_albd',NormalRoughnessOcclusionMap='Nocturne/glass_nrro')
         for texture in mat.textures:
             if texture[0] in paths:
-                texture[1]='Art/MHWS_VMD_Player/'+paths[texture[0]]+'.tex'
+                texture[1]='Art/WildsDanceStudio/'+paths[texture[0]]+'.tex'
     mdf.write(out/file)
 
 

@@ -7,7 +7,7 @@ class WhiteStudioTests(unittest.TestCase):
     def setUp(self):
         test_formation.ModelGroupTests.setUp(self)
         self.lua.execute("""
-            name='MHWS VMD White Studio'
+            name='WDS White Studio'
             function warmup()
                 for i=1,36 do
                     tick(time+.15)
@@ -28,7 +28,7 @@ class WhiteStudioTests(unittest.TestCase):
                 if k=='set_Rotation' then q=v end
             end
             sdk.get_primary_camera=function()return camera end
-            require('MHWS_VMD_Player.playback_controls').global.camera=false
+            require('WildsDanceStudio.playback_controls').global.camera=false
             imgui.combo=function(k,i)
                 if k=='##Stage' then assert(i==1);return true,2 end
                 return false,1
@@ -47,12 +47,12 @@ class WhiteStudioTests(unittest.TestCase):
 
     def test_online_room_uses_the_host_stage_for_both_seats(self):
         self.lua.execute("""
-            mhws_vmd_link={now=function()return time end}
-            package.loaded['MHWS_VMD_Player.implementer_player']=nil
-            read_player=require('MHWS_VMD_Player.implementer_player')
-            local link=require('MHWS_VMD_Player.link_client')
-            local room=require('MHWS_VMD_Player.link_room')
-            local roster=require('MHWS_VMD_Player.link_roster')
+            wds_link={now=function()return time end}
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            read_player=require('WildsDanceStudio.implementer_player')
+            local link=require('WildsDanceStudio.link_client')
+            local room=require('WildsDanceStudio.link_room')
+            local roster=require('WildsDanceStudio.link_roster')
             local id1,id2='2-'..string.rep('1',64),'2-'..string.rep('2',64)
             local entry={name='dance',source=2,path='song',tracks={{path='song',motionId=id1},{path='song2',motionId=id2}}}
             online=true
@@ -83,7 +83,7 @@ class WhiteStudioTests(unittest.TestCase):
             assert(not next(objects) and requests==releases and not link.room)
             -- In the original scene there is no studio formation. The room's
             -- two seats still determine the camera, without re-placing the hunter.
-            local prefs=require('MHWS_VMD_Player.playback_controls').global
+            local prefs=require('WildsDanceStudio.playback_controls').global
             prefs.camera=true
             entry.camera=true
             data.camera={frames={{time=0,pos={0,1,3},rot={0,1,0,0},fov=58}}}
@@ -123,7 +123,7 @@ class WhiteStudioTests(unittest.TestCase):
     def test_nocturne_lights_follow_pose_time_and_freeze_on_pause(self):
         self.lua.execute("""
             click('Back to hunter');night();click('Play');warmup()
-            local obj=objects['MHWS VMD Nocturne']
+            local obj=objects['WDS Nocturne']
             assert(obj.draw and obj.heading and not objects[name] and requests==19)
             local mesh=obj.mesh
             local a=group()[1]
@@ -135,7 +135,7 @@ class WhiteStudioTests(unittest.TestCase):
             click('Pause');tick(time+.1);tick(time+.1)
             local count=mesh.updates
             tick(time+.25);assert(mesh.updates==count)
-            local V=require('MHWS_VMD_Player.virtual_dancer')
+            local V=require('WildsDanceStudio.virtual_dancer')
             V.show_studio(a.studio,a.formation,eye,a.camera_offset,first)
             assert(mesh[8]==value and mesh.updates==count+8)
             callbacks.reset();returned();assert(not next(objects) and requests==releases)
@@ -154,59 +154,59 @@ class WhiteStudioTests(unittest.TestCase):
                 click('Play');warmup()
                 local a=group()[1]
                 assert(a.studio.theme==theme)
-                local V=require('MHWS_VMD_Player.virtual_dancer')
+                local V=require('WildsDanceStudio.virtual_dancer')
                 local function sample(t)
                     V.show_studio(a.studio,a.formation,eye,a.camera_offset,t)
-                    local detail=objects['MHWS VMD '..({'gust 2','wish 1','packet 1','flight 1','motes 1','glitter 1','pumpkin 1','dust 1','dust 1'})[index]]
-                    local landmark=objects['MHWS VMD '..({'lamp 1','pendant 1','debris 1','flight 2','vines 1','ribbon 1','chandelier 1','aura 1','flurry 2'})[index]]
-                    assert(not objects['MHWS VMD orbit 1'] and not objects['MHWS VMD Nocturne'])
+                    local detail=objects['WDS '..({'gust 2','wish 1','packet 1','flight 1','motes 1','glitter 1','pumpkin 1','dust 1','dust 1'})[index]]
+                    local landmark=objects['WDS '..({'lamp 1','pendant 1','debris 1','flight 2','vines 1','ribbon 1','chandelier 1','aura 1','flurry 2'})[index]]
+                    assert(not objects['WDS orbit 1'] and not objects['WDS Nocturne'])
                     local spin
                     if theme=='Veranda' then
-                        local sprays=objects['MHWS VMD sprays 1']
+                        local sprays=objects['WDS sprays 1']
                         for _,kind in ipairs({'bloom','blossoms','crown','boughs'}) do
-                            local flowers=objects['MHWS VMD '..kind..' 1']
+                            local flowers=objects['WDS '..kind..' 1']
                             assert(flowers.draw and flowers.p.x==sprays.p.x and flowers.p.y==sprays.p.y)
                         end
-                        assert(objects['MHWS VMD screens 1'].draw and objects['MHWS VMD village 1'].draw)
-                        local lake=objects['MHWS VMD lake 1']
-                        assert(lake.draw and objects['MHWS VMD shore 1'].draw and landmark.p.z>a.formation.origin.z+7)
+                        assert(objects['WDS screens 1'].draw and objects['WDS village 1'].draw)
+                        local lake=objects['WDS lake 1']
+                        assert(lake.draw and objects['WDS shore 1'].draw and landmark.p.z>a.formation.origin.z+7)
                         spin=lake.p.z
                     elseif theme=='Festival' then
-                        local body,tail=objects['MHWS VMD carp 1'],objects['MHWS VMD fins 1']
+                        local body,tail=objects['WDS carp 1'],objects['WDS fins 1']
                         assert(body.p.x==tail.p.x and body.p.y==tail.p.y and body.p.z==tail.p.z)
                         assert(body.heading.y~=tail.heading.y)
                     elseif theme=='Dock' then
-                        local rotor=objects['MHWS VMD rotor 10']
-                        local beacon=objects['MHWS VMD service 1']
+                        local rotor=objects['WDS rotor 10']
+                        local beacon=objects['WDS service 1']
                         assert(beacon.mesh.level==1 and beacon.draw)
                         spin=rotor.heading.z
                     elseif theme=='Rooftop' then
-                        assert(objects['MHWS VMD skyline 1'].draw and objects['MHWS VMD festoon 1'].draw)
-                        assert(objects['MHWS VMD glimmers 3'].draw and objects['MHWS VMD aura 1'].draw)
-                        assert(objects['MHWS VMD offices 1'].draw)
+                        assert(objects['WDS skyline 1'].draw and objects['WDS festoon 1'].draw)
+                        assert(objects['WDS glimmers 3'].draw and objects['WDS aura 1'].draw)
+                        assert(objects['WDS offices 1'].draw)
                         spin=landmark.p.z
                     elseif theme=='Garden' then
-                        assert(objects['MHWS VMD arcade 1'].draw and objects['MHWS VMD canopy5 1'].draw)
-                        assert(objects['MHWS VMD drift 5'].draw and objects['MHWS VMD motes 4'].draw)
+                        assert(objects['WDS arcade 1'].draw and objects['WDS canopy5 1'].draw)
+                        assert(objects['WDS drift 5'].draw and objects['WDS motes 4'].draw)
                         spin=landmark.p.x
                     elseif theme=='Dollhouse' then
-                        assert(objects['MHWS VMD wall 1'].draw and objects['MHWS VMD house 1'].draw)
-                        assert(objects['MHWS VMD aura 1'].draw and objects['MHWS VMD bulbs 1'].draw)
-                        assert(objects['MHWS VMD bulbs 1'].mesh.level==1.5)
-                        assert(math.abs(objects['MHWS VMD aura 1'].mesh.level-2.62)<1e-6)
-                        spin=objects['MHWS VMD ribbon 2'].heading.z
+                        assert(objects['WDS wall 1'].draw and objects['WDS house 1'].draw)
+                        assert(objects['WDS aura 1'].draw and objects['WDS bulbs 1'].draw)
+                        assert(objects['WDS bulbs 1'].mesh.level==1.5)
+                        assert(math.abs(objects['WDS aura 1'].mesh.level-2.62)<1e-6)
+                        spin=objects['WDS ribbon 2'].heading.z
                     elseif theme=='Castle' then
-                        assert(objects['MHWS VMD wall 1'].draw and objects['MHWS VMD hall 1'].draw)
-                        assert(objects['MHWS VMD pumpkin 6'].draw and objects['MHWS VMD flames 1'].draw)
-                        spin=objects['MHWS VMD pumpkin 3'].p.y
+                        assert(objects['WDS wall 1'].draw and objects['WDS hall 1'].draw)
+                        assert(objects['WDS pumpkin 6'].draw and objects['WDS flames 1'].draw)
+                        spin=objects['WDS pumpkin 3'].p.y
                     elseif theme=='Sundown' or theme=='Moonlit' then
-                        local halo=objects['MHWS VMD aura 1']
+                        local halo=objects['WDS aura 1']
                         assert(detail.draw and halo.draw and detail.p.x==halo.p.x and detail.p.y==halo.p.y)
                         if theme=='Sundown' then
-                            assert(objects['MHWS VMD panes 1'].draw and objects['MHWS VMD strips 1'].mesh.level==2.42)
+                            assert(objects['WDS panes 1'].draw and objects['WDS strips 1'].mesh.level==2.42)
                         else
-                            assert(objects['MHWS VMD wreath 2'].draw and objects['MHWS VMD roses 4'].draw)
-                            assert(objects['MHWS VMD field 4'].heading.y==objects['MHWS VMD hedge 4'].heading.y)
+                            assert(objects['WDS wreath 2'].draw and objects['WDS roses 4'].draw)
+                            assert(objects['WDS field 4'].heading.y==objects['WDS hedge 4'].heading.y)
                         end
                         spin=landmark.p.y
                     end
@@ -231,10 +231,10 @@ class WhiteStudioTests(unittest.TestCase):
             imgui.combo=function()return false,1 end
             click('Play');warmup()
             local a=group()[1]
-            local V=require('MHWS_VMD_Player.virtual_dancer')
+            local V=require('WildsDanceStudio.virtual_dancer')
             local o=a.formation.origin
-            local ceiling=objects['MHWS VMD strips 1']
-            local panes=objects['MHWS VMD panes 1']
+            local ceiling=objects['WDS strips 1']
+            local panes=objects['WDS panes 1']
             local function view(h)
                 V.show_studio(a.studio,a.formation,{x=o.x,y=o.y+h,z=o.z},a.camera_offset,2)
             end
@@ -256,18 +256,18 @@ class WhiteStudioTests(unittest.TestCase):
             imgui.combo=function()return false,1 end
             click('Play');warmup()
             local a=group()[1]
-            local V=require('MHWS_VMD_Player.virtual_dancer')
-            local prefs=require('MHWS_VMD_Player.playback_controls').global
+            local V=require('WildsDanceStudio.virtual_dancer')
+            local prefs=require('WildsDanceStudio.playback_controls').global
             local function show(t,h)
                 a.plant.contacts[1]={contact={x=.1,y=h,z=.3}}
                 V.show_studio(a.studio,a.formation,eye,a.camera_offset,t)
             end
-            local lamp=objects['MHWS VMD toroa 1']
-            local wake=objects['MHWS VMD wake 1']
-            local fly=objects['MHWS VMD firefly 1']
+            local lamp=objects['WDS toroa 1']
+            local wake=objects['WDS wake 1']
+            local fly=objects['WDS firefly 1']
             show(1,0)
             local y,r,gain=lamp.p.y,wake.scale.x,fly.mesh.gain
-            assert(wake.draw and fly.draw and y~=objects['MHWS VMD torob 1'].p.y)
+            assert(wake.draw and fly.draw and y~=objects['WDS torob 1'].p.y)
             assert(math.abs(wake.p.x-lamp.p.x+3.65*a.studio.size)<1e-5)
             show(1.1,0);assert(lamp.p.y~=y and wake.scale.x>r)
             show(.9,.13);show(1,0)
@@ -289,13 +289,13 @@ class WhiteStudioTests(unittest.TestCase):
             imgui.combo=function()return false,1 end
             click('Play');warmup()
             local a=group()[1]
-            local V=require('MHWS_VMD_Player.virtual_dancer')
-            local prefs=require('MHWS_VMD_Player.playback_controls').global
+            local V=require('WildsDanceStudio.virtual_dancer')
+            local prefs=require('WildsDanceStudio.playback_controls').global
             local function show(t) V.show_studio(a.studio,a.formation,eye,a.camera_offset,t) end
-            local wave=objects['MHWS VMD wave 1']
-            local glint=objects['MHWS VMD glint 1']
-            local spray=objects['MHWS VMD splash 1']
-            local ring=objects['MHWS VMD ring 1']
+            local wave=objects['WDS wave 1']
+            local glint=objects['WDS glint 1']
+            local spray=objects['WDS splash 1']
+            local ring=objects['WDS ring 1']
             show(0)
             assert(wave.draw and glint.draw and spray.draw and ring.draw)
             assert(spray.p.x==ring.p.x and spray.p.z==ring.p.z)
@@ -325,11 +325,11 @@ class WhiteStudioTests(unittest.TestCase):
         self.lua.execute("""
             click('Back to hunter');night();click('Play');warmup()
             local a=group()[1]
-            local V=require('MHWS_VMD_Player.virtual_dancer')
+            local V=require('WildsDanceStudio.virtual_dancer')
             local function show(t)
                 V.show_studio(a.studio,a.formation,eye,a.camera_offset,t)
             end
-            local function part(s)return objects['MHWS VMD '..s] end
+            local function part(s)return objects['WDS '..s] end
             show(.2)
             local angle=part('stars 2').heading.y
             local disk=part('galaxy 1').heading.z
@@ -356,12 +356,12 @@ class WhiteStudioTests(unittest.TestCase):
         self.lua.execute("""
             click('Back to hunter');night();click('Play');warmup()
             local a=group()[1]
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
-            local V=require('MHWS_VMD_Player.virtual_dancer')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
+            local V=require('WildsDanceStudio.virtual_dancer')
             local function show(t,bass)
                 V.show_studio(a.studio,a.formation,eye,a.camera_offset,t,{bass,0,0,0,0,0,0,0})
             end
-            local fan=objects['MHWS VMD sweep 1']
+            local fan=objects['WDS sweep 1']
             local function aim(obj)return Q.rotate(obj.heading,{x=0,y=1,z=0}) end
             show(.3,0)
             local base,axis,width=fan.p,aim(fan),fan.scale.x
@@ -369,7 +369,7 @@ class WhiteStudioTests(unittest.TestCase):
             show(1.2,1)
             assert(fan.scale.x>width and Q.distance(aim(fan),axis)>.05)
             assert(Q.distance(base,fan.p)<1e-5)
-            local other=objects['MHWS VMD sweep 8']
+            local other=objects['WDS sweep 8']
             assert(math.abs(aim(fan).x+aim(other).x)<1e-5)
             show(.3,0)
             assert(Q.distance(aim(fan),axis)<1e-5 and fan.scale.x==width)
@@ -382,9 +382,9 @@ class WhiteStudioTests(unittest.TestCase):
         self.lua.execute("""
             click('Back to hunter');night();click('Play');warmup()
             local a=group()[1]
-            local orbit=objects['MHWS VMD orbit 1']
-            local meter=objects['MHWS VMD meter 8']
-            local sweep=objects['MHWS VMD sweep 2']
+            local orbit=objects['WDS orbit 1']
+            local meter=objects['WDS meter 8']
+            local sweep=objects['WDS sweep 2']
             local old=sweep.heading
             assert(orbit.draw and meter.draw and sweep.draw)
             local t
@@ -409,14 +409,14 @@ class WhiteStudioTests(unittest.TestCase):
 
     def test_live_brightness_on_pause_and_reset(self):
         self.lua.execute("""
-            local g=require('MHWS_VMD_Player.playback_controls').global
+            local g=require('WildsDanceStudio.playback_controls').global
             local edits,seen,saves={},{},0
             function imgui.slider_float(k,v)
                 seen[k]=true
                 return edits[k]~=nil,edits[k] or v
             end
             function json.dump_file(k,v)
-                if k=='MHWS_VMD_Player/settings.json' then saves=saves+1;assert(v==g) end
+                if k=='WildsDanceStudio/settings.json' then saves=saves+1;assert(v==g) end
                 return true
             end
             click('Back to hunter')
@@ -424,9 +424,9 @@ class WhiteStudioTests(unittest.TestCase):
             night()
             assert(seen['##Scene brightness'] and seen['##Effect brightness'] and seen['##Dancer light'])
             click('Play');warmup();click('Pause');tick(time+.1);tick(time+.1)
-            local fan=objects['MHWS VMD sweep 1']
-            local sky=objects['MHWS VMD vault 1']
-            local base=objects['MHWS VMD Nocturne']
+            local fan=objects['WDS sweep 1']
+            local sky=objects['WDS vault 1']
+            local base=objects['WDS Nocturne']
             local t=group()[1].studio.light_time
             local power=fan.mesh.level
             edits={['##Scene brightness']=40,['##Effect brightness']=150,['##Dancer light']=75}
@@ -450,9 +450,9 @@ class WhiteStudioTests(unittest.TestCase):
         self.lua.execute("""
             click('Back to hunter');night();click('Play');warmup()
             local a=group()[1]
-            local V=require('MHWS_VMD_Player.virtual_dancer')
-            local ring=assert(objects['MHWS VMD ripple 1'])
-            local other=assert(objects['MHWS VMD ripple 2'])
+            local V=require('WildsDanceStudio.virtual_dancer')
+            local ring=assert(objects['WDS ripple 1'])
+            local other=assert(objects['WDS ripple 2'])
             local slot=a.formation.points[1]
             slot.yaw={x=0,y=math.sin(math.pi/4),z=0,w=math.cos(math.pi/4)}
             local function show(t,x,lift)
@@ -468,7 +468,7 @@ class WhiteStudioTests(unittest.TestCase):
             show(1.3,.21,.05);assert(ring.scale.x>r and ring.p.x==x and ring.p.z==z)
             local frozen=ring.scale
             show(1.3,.21,.05);assert(ring.scale==frozen)
-            local prefs=require('MHWS_VMD_Player.playback_controls').global
+            local prefs=require('WildsDanceStudio.playback_controls').global
             prefs.effect_brightness=0;show(1.3,.21,.05);assert(not ring.draw)
             prefs.effect_brightness=100;show(1.3,.21,.05)
             assert(ring.draw and ring.scale.x==frozen.x)
@@ -482,7 +482,7 @@ class WhiteStudioTests(unittest.TestCase):
 
     def test_multi_leg_ripples_use_individual_pads_and_model_scale(self):
         self.lua.execute("""
-            local steps=require('MHWS_VMD_Player.step_lights')
+            local steps=require('WildsDanceStudio.step_lights')
             local plan={multi=true,height=2,ratio=2,contacts={},ground={scale=.4}}
             local slot={plant=plan,origin={x=3,y=60,z=9},yaw={x=0,y=0,z=0,w=1}}
             local a,b={foot=1},{foot=2}
@@ -497,11 +497,11 @@ class WhiteStudioTests(unittest.TestCase):
 
     def test_free_stage_steps_use_remote_position_and_reset_when_seat_changes(self):
         self.lua.execute("""
-            mhws_vmd_link={now=function()return time end}
-            package.loaded['MHWS_VMD_Player.implementer_player']=nil
-            read_player=require('MHWS_VMD_Player.implementer_player')
-            local link=require('MHWS_VMD_Player.link_client')
-            local V=require('MHWS_VMD_Player.virtual_dancer')
+            wds_link={now=function()return time end}
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            read_player=require('WildsDanceStudio.implementer_player')
+            local link=require('WildsDanceStudio.link_client')
+            local V=require('WildsDanceStudio.virtual_dancer')
             link.session={peers={}}
             link.publish=function()end
             link.poll=function()end
@@ -513,7 +513,7 @@ class WhiteStudioTests(unittest.TestCase):
                 click('Play');warmup()
                 local a=group()[1]
                 local g=a.formation
-                local function part(k)return objects['MHWS VMD '..kind..' '..k] end
+                local function part(k)return objects['WDS '..kind..' '..k] end
                 local fx=assert(part(4),'no remote right-foot effect for '..kind)
                 assert(#a.studio.model.slots==1 and part(12) and not part(13) and not fx.draw)
                 local function step(t,h)
@@ -550,8 +550,8 @@ class WhiteStudioTests(unittest.TestCase):
     def test_cancel_during_light_loading_keeps_hunter_visible(self):
         self.lua.execute("""
             click('Back to hunter');night();click('Play')
-            for i=1,20 do tick(time+.2);if objects['MHWS VMD sweep 2'] then break end end
-            assert(objects['MHWS VMD sweep 2'] and not objects['MHWS VMD orbit 1'].draw)
+            for i=1,20 do tick(time+.2);if objects['WDS sweep 2'] then break end end
+            assert(objects['WDS sweep 2'] and not objects['WDS orbit 1'].draw)
             assert(viewer.draw and not group() and writes==0)
             click('Stop');tick(time+.15)
             assert(not next(objects) and requests==releases and viewer.draw)
@@ -561,8 +561,8 @@ class WhiteStudioTests(unittest.TestCase):
         self.lua.execute("""
             night();click('Member 2');click('Back to hunter')
             click('Play');warmup()
-            assert(group()[1].studio.night and objects[first].draw and objects['MHWS VMD Nocturne'].draw)
-            assert(not objects['MHWS VMD Studio Shade 1'] and not objects['MHWS VMD Studio Shade 2'],
+            assert(group()[1].studio.night and objects[first].draw and objects['WDS Nocturne'].draw)
+            assert(not objects['WDS Studio Shade 1'] and not objects['WDS Studio Shade 2'],
                 'Opaque contact disks cover the mirror in Nocturne')
             click('Stop');tick(time+.1);returned()
             assert(requests==releases and not next(objects))
@@ -573,8 +573,8 @@ class WhiteStudioTests(unittest.TestCase):
             end
             click('Stage setup');click('Dancers');imgui.combo=function()return false,1 end
             click('Play');warmup()
-            assert(objects[name].draw and not objects['MHWS VMD Nocturne'])
-            assert(objects['MHWS VMD Studio Shade 1'].draw)
+            assert(objects[name].draw and not objects['WDS Nocturne'])
+            assert(objects['WDS Studio Shade 1'].draw)
             callbacks.reset();returned()
         """)
 
@@ -587,7 +587,7 @@ class WhiteStudioTests(unittest.TestCase):
             local a=group()[1]
             assert(viewer.pos.y==3 and objects[name].p.y==63 and a.stage.origin.y==63)
             assert(objects[name].heading.y==a.formation.yaw.y)
-            local shade=objects['MHWS VMD Studio Shade 1']
+            local shade=objects['WDS Studio Shade 1']
             assert(shade.mesh.set_Material:call('get_ResourcePath'):find('/Shared/shade.mdf2'))
             assert(shade.draw and shade.p.y>63 and shade.p.y<63.01)
             assert(a.camera.base_floor==63 and not a.camera.trace and eye.y>63)
@@ -600,13 +600,13 @@ class WhiteStudioTests(unittest.TestCase):
 
     def test_pose_orbit_keeps_framing_when_turned_and_camera_still_when_translated(self):
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=4,name='pose',path='pose',pose=true}} end
-            require('MHWS_VMD_Player.foot_plant').pose=function()end
+            require('WildsDanceStudio.foot_plant').pose=function()end
             data.frames[2].bones=data.frames[1].bones
             click('Member 2');click('Back to hunter')
             click('Library');click('Refresh');click('Play');warmup()
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             local a=group()[1]
             local m=a.placement
             local function center()
@@ -633,15 +633,15 @@ class WhiteStudioTests(unittest.TestCase):
 
     def test_static_pose_moves_actor_model_and_shadows_without_reframing(self):
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=4,name='pose',path='pose',pose=true}} end
-            require('MHWS_VMD_Player.foot_plant').pose=function()end
+            require('WildsDanceStudio.foot_plant').pose=function()end
             data.frames[2].bones=data.frames[1].bones
             click('Member 2');click('Back to hunter')
             click('Library');click('Refresh');click('Play');warmup()
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             local a=group()[1]
-            local shade=objects['MHWS VMD Studio Shade 1']
+            local shade=objects['WDS Studio Shade 1']
             local cam,floor,model,hunter,shadow=eye,objects[name].p,a.position,joints.COG.p,shade.p
             -- LockScene can see the normal game camera before the stage camera is written.
             local lens=sdk.get_primary_camera()
@@ -684,11 +684,11 @@ class WhiteStudioTests(unittest.TestCase):
             assert(group() and objects[name].draw and objects[first].draw,last_error or report)
             assert(group()[2].stage.origin.y==63 and objects[first].p.y==63 and viewer.pos.y==3)
             local a=group()[1]
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             for _,slot in ipairs(a.formation.points) do
                 assert(Q.distance(slot.origin,a.formation.origin)+slot.r+slot.h<=5.9*objects[name].scale.x+.0001)
             end
-            local V=require('MHWS_VMD_Player.virtual_dancer')
+            local V=require('WildsDanceStudio.virtual_dancer')
             local far=Q.add(a.formation.origin,{x=0,y=1,z=16})
             V.show_studio(a.studio,a.formation,far,a.camera_offset,.3)
             assert(5.9*objects[name].scale.x>=16)
@@ -707,7 +707,7 @@ class WhiteStudioTests(unittest.TestCase):
 
     def test_empty_establishing_shot_is_reframed_but_not_portrait(self):
         self.lua.execute("""
-            local camera=require('MHWS_VMD_Player.implementer_camera')
+            local camera=require('WildsDanceStudio.implementer_camera')
             local q={w=1,x=0,y=0,z=0}
             local focus={x=0,y=61,z=0}
             local p=camera.studio_eye({x=8,y=66,z=12},q,.268,focus,1)
@@ -736,7 +736,7 @@ class WhiteStudioTests(unittest.TestCase):
                 if n~='via.render.LightPowerUnitType' then return type_def(n) end
                 return {get_field=function()return {get_data=function()return 0 end} end}
             end
-            local B=require('MHWS_VMD_Player.implementer_background')
+            local B=require('WildsDanceStudio.implementer_background')
             B.capture_exposure=function(m,_,ev)m.exposure={fixed_ev=ev}end
             B.apply_exposure=function()end
         """)
@@ -746,8 +746,8 @@ class WhiteStudioTests(unittest.TestCase):
         self.lua.execute("""
             local id='2-'..string.rep('a',64)
             local packet
-            mhws_vmd_link={now=function()return time end,send=function(_,data)packet=data;return true end}
-            mhws_vmd_import={refresh=function()end,poll=function()
+            wds_link={now=function()return time end,send=function(_,data)packet=data;return true end}
+            wds_import={refresh=function()end,poll=function()
                 return {{name='Dance',path='song',motionId=id,camera=true}}
             end}
             local hip=joints.Hip.call
@@ -756,17 +756,17 @@ class WhiteStudioTests(unittest.TestCase):
                 return hip(self,m,k)
             end
             data.camera={frames={{time=0,pos={0,1,3},rot={0,1,0,0},fov=55}}}
-            require('MHWS_VMD_Player.playback_controls').global.camera=true
-            package.loaded['MHWS_VMD_Player.implementer_player']=nil
-            read_player=require('MHWS_VMD_Player.implementer_player')
-            local link=require('MHWS_VMD_Player.link_client')
-            local sync=require('MHWS_VMD_Player.link_sync')
-            local view=require('MHWS_VMD_Player.link_view')
+            require('WildsDanceStudio.playback_controls').global.camera=true
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            read_player=require('WildsDanceStudio.implementer_player')
+            local link=require('WildsDanceStudio.link_client')
+            local sync=require('WildsDanceStudio.link_sync')
+            local view=require('WildsDanceStudio.link_view')
             local remote={short='PEER'}
             npc.pos={x=5,y=3.25,z=-6}
-            require('MHWS_VMD_Player.link_roster').resolve=function(k)assert(k==remote);return npc end
+            require('WildsDanceStudio.link_roster').resolve=function(k)assert(k==remote);return npc end
             local p={key=remote,auth=true,handle=8,id=8,offset=0}
-            link.session={me={short='SELF'},peers={[8]=p},id=7,session=0,seq=0,api=mhws_vmd_link}
+            link.session={me={short='SELF'},peers={[8]=p},id=7,session=0,seq=0,api=wds_link}
             link.rows={me={},peers={},choices={},visible={},count=2}
             link.poll=function()end
             online=true
@@ -780,16 +780,16 @@ class WhiteStudioTests(unittest.TestCase):
             click('Link');click('Follow');warmup()
             local a=group()[1]
             assert(a.follow and not a.follow.invite and a.formation.studio=='Nocturne')
-            assert(objects['MHWS VMD ripple 4'] and not objects['MHWS VMD ripple 5'])
+            assert(objects['WDS ripple 4'] and not objects['WDS ripple 5'])
             assert(a.time==.25 and eye.y>63 and a.camera.last.fov==55 and #a.camera.followers.points==2)
             assert(v.free_point.origin.y==63 and v.free_point.lift==59.75)
             assert(npc_joints.COG.p.y>59 and joints.COG.p.y>60 and packet:sub(1,3)=='P8F')
             local function verify_lights()
                 for i,x in ipairs({9,5}) do
                     for _,kind in ipairs({'Fill','Rim'}) do
-                        local lamp=objects['MHWS VMD Studio '..kind..' '..i]
+                        local lamp=objects['WDS Studio '..kind..' '..i]
                         assert(lamp and lamp.power>0 and lamp.p.y>63)
-                        local Q=require('MHWS_VMD_Player.body_foot_orientation')
+                        local Q=require('WildsDanceStudio.body_foot_orientation')
                         local axis=Q.rotate(lamp.heading,{x=0,y=0,z=-1})
                         local d=(63+2.05*.48-lamp.p.y)/axis.y
                         local offset=i==1 and a.camera_offset or v.offset
@@ -819,8 +819,8 @@ class WhiteStudioTests(unittest.TestCase):
             verify_lights()
             view.close(v);link.views[8]=nil;p.play=nil
             tick(time+.01)
-            assert(not objects['MHWS VMD Studio Rim 2'] and not objects['MHWS VMD Studio Fill 2'])
-            assert(objects['MHWS VMD Studio Fill 1'] and not a.camera.followers)
+            assert(not objects['WDS Studio Rim 2'] and not objects['WDS Studio Fill 2'])
+            assert(objects['WDS Studio Fill 1'] and not a.camera.followers)
             click('Stop');tick(time+.01);returned()
             assert(not next(objects) and requests==releases and eye.y==4)
         """)
@@ -828,28 +828,28 @@ class WhiteStudioTests(unittest.TestCase):
     def test_lamp_stays_on_the_camera_side_and_releases_on_reset(self):
         self.enable_lights()
         self.lua.execute("""
-            local V=require('MHWS_VMD_Player.virtual_dancer')
-            local g=require('MHWS_VMD_Player.playback_controls').global
+            local V=require('WildsDanceStudio.virtual_dancer')
+            local g=require('WildsDanceStudio.playback_controls').global
             g.dancer_light=0
             click('Back to hunter');click('Play');warmup()
             local a=group()[1]
-            local lamp=objects['MHWS VMD Studio Fill 1']
+            local lamp=objects['WDS Studio Fill 1']
             assert(lamp and lamp.power>0 and a.studio.model.exposure.fixed_ev==14.75)
             for _,sign in ipairs({-1,1}) do
                 V.show_studio(a.studio,a.formation,{x=9,y=64,z=-6+sign*3},{x=0,y=0,z=0})
                 assert((lamp.p.z+6)*sign>0 and lamp.p.y>63)
-                local Q=require('MHWS_VMD_Player.body_foot_orientation')
+                local Q=require('WildsDanceStudio.body_foot_orientation')
                 local axis=Q.rotate(lamp.heading,{x=0,y=0,z=-1})
                 local d=(63+2.05*.48-lamp.p.y)/axis.y
                 assert(d>0 and math.abs(lamp.p.x+axis.x*d-9)<1e-5 and math.abs(lamp.p.z+axis.z*d+6)<1e-5)
             end
             callbacks.reset();returned();assert(not next(objects) and releases==requests)
             night();click('Play');warmup()
-            assert(objects['MHWS VMD Studio Rim 1'] and objects['MHWS VMD Studio Fill 1'])
+            assert(objects['WDS Studio Rim 1'] and objects['WDS Studio Fill 1'])
             local a=group()[1]
             V.show_studio(a.studio,a.formation,{x=9,y=64,z=-3},{x=0,y=0,z=0},1.4)
-            local rim=objects['MHWS VMD Studio Rim 1']
-            local key=objects['MHWS VMD Studio Fill 1']
+            local rim=objects['WDS Studio Rim 1']
+            local key=objects['WDS Studio Fill 1']
             assert(rim.power==0 and key.power==0)
             g.dancer_light=100
             V.show_studio(a.studio,a.formation,{x=9,y=64,z=-3},{x=0,y=0,z=0},1.4)
@@ -858,7 +858,7 @@ class WhiteStudioTests(unittest.TestCase):
             g.dancer_light=50
             V.show_studio(a.studio,a.formation,{x=9,y=64,z=-3},{x=0,y=0,z=0},1.4)
             assert(rim.power==power*.5)
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             local axis=Q.rotate(rim.heading,{x=0,y=0,z=-1})
             local d=(63+2.05*.48-rim.p.y)/axis.y
             assert(d>0 and math.abs(rim.p.x+axis.x*d-9)<1e-5 and math.abs(rim.p.z+axis.z*d+6)<1e-5)

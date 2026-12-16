@@ -19,7 +19,7 @@ bool rescan=false,cleanup=false;
 
 void launch() {
     task=std::async(std::launch::async,[clean=cleanup]{
-        try {return vmd::scan(L"reframework/data/MHWS_VMD_Player",clean);}
+        try {return vmd::scan(L"reframework/data/WildsDanceStudio",clean);}
         catch (const std::exception& err) {
             vmd::Entry report;
             report.name="Songs";report.error=err.what();
@@ -81,7 +81,7 @@ void bind(lua_State* L) {
     lua_pushcfunction(L,read_cache);lua_setfield(L,-2,"read_cache");
     lua_pushcfunction(L,make_leg);lua_setfield(L,-2,"make_leg");
     lua_pushboolean(L,1);lua_setfield(L,-2,"canClean");
-    lua_setglobal(L,"mhws_vmd_import");
+    lua_setglobal(L,"wds_import");
 }
 }
 extern "C" __declspec(dllexport) void reframework_plugin_required_version(REFrameworkPluginVersion* v) {

@@ -258,7 +258,7 @@ def build():
                         NormalRoughnessOcclusionMap=base+'_nrro')
         for texture in mat.textures:
             if texture[0] in maps:
-                texture[1] = 'Art/MHWS_VMD_Player/WhiteStudio/'+maps[texture[0]]+'.tex'
+                texture[1] = 'Art/WildsDanceStudio/WhiteStudio/'+maps[texture[0]]+'.tex'
         slots.append((material,mat))
     write_mixed(OUT/'studio.mdf2.45',slots)
 

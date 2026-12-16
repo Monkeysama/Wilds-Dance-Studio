@@ -9,8 +9,8 @@ class PreferencesTest(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("""
             package.path=base..';'..package.path
-            song='MHWS_VMD_Player/song_settings.json'
-            global='MHWS_VMD_Player/settings.json'
+            song='WildsDanceStudio/song_settings.json'
+            global='WildsDanceStudio/settings.json'
             writes=0
             saved={[song]={songs={['vmd/First']={volume=22,height=.1,camera=true,speed=2,loop=true}}}}
             fs={read=function(k) if saved[k] then return k end end}
@@ -22,7 +22,7 @@ class PreferencesTest(unittest.TestCase):
                     return true
                 end}
             function reload()
-                local module='MHWS_VMD_Player.playback_controls'
+                local module='WildsDanceStudio.playback_controls'
                 package.loaded[module]=nil
                 return require(module)
             end

@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
             GetProcAddress(bass,"BASS_Init")):nullptr;
         if(!init_bass || !init_bass(0,44100,0,nullptr,nullptr))return 5;
     }
-    auto dll = LoadLibraryW(L"MHWSVmdImport.dll");
+    auto dll = LoadLibraryW(L"WDSImport.dll");
     if (!dll) return 3;
     auto init = reinterpret_cast<REFPluginInitializeFn>(GetProcAddress(dll,"reframework_plugin_initialize"));
     REFrameworkPluginFunctions f{};

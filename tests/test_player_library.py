@@ -9,22 +9,22 @@ class UnifiedLibraryTests(unittest.TestCase):
     def test_assets_and_saved_ids_share_the_player_directory(self):
         lua=LuaRuntime()
         lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
-        files=[r'MHWS_VMD_Player\Songs\Unity\Example\motion.json',
-               r'MHWS_VMD_Player\Songs\Unity\Example\camera.json',
-               r'MHWS_VMD_Player\Songs\Unity\Example\expression.json',
-               r'MHWS_VMD_Player\Songs\Unity\Example\background.json',
-               r'MHWS_VMD_Player\Songs\Unity\Example\music.ogg',
-               r'MHWS_VMD_Player\Songs\Unity\Example\music.mp3',
-               r'MHWS_VMD_Player\Songs\VMD\Full\motion.vmd',
-               r'MHWS_VMD_Player\Songs\VMD\Full\music.ogg',
-               r'MHWS_VMD_Player\Songs\Unity\Example\backup\motion.json',
-               r'MHWS_VMD_Player\animation\Example_bones.json',
+        files=[r'WildsDanceStudio\Songs\Unity\Example\motion.json',
+               r'WildsDanceStudio\Songs\Unity\Example\camera.json',
+               r'WildsDanceStudio\Songs\Unity\Example\expression.json',
+               r'WildsDanceStudio\Songs\Unity\Example\background.json',
+               r'WildsDanceStudio\Songs\Unity\Example\music.ogg',
+               r'WildsDanceStudio\Songs\Unity\Example\music.mp3',
+               r'WildsDanceStudio\Songs\VMD\Full\motion.vmd',
+               r'WildsDanceStudio\Songs\VMD\Full\music.ogg',
+               r'WildsDanceStudio\Songs\Unity\Example\backup\motion.json',
+               r'WildsDanceStudio\animation\Example_bones.json',
                r'MMD Implementer\animation\Example_bones.json']
         lua.globals().glob=lambda regex: lua.table_from([p for p in files if re.fullmatch(regex,p)])
         lua.execute(r"""
             package.path=base..';'..package.path
-            local old=[[MHWS_VMD_Player\Songs\Unity\Example\motion.json]]
-            local raw={path='MHWS_VMD_Player/Cache/2-example.json',name='Full'}
+            local old=[[WildsDanceStudio\Songs\Unity\Example\motion.json]]
+            local raw={path='WildsDanceStudio/Cache/2-example.json',name='Full'}
             fs={glob=glob,read=function(path)return path end}
             json={load_string=function(path)
                 if path:find('song_settings') then
@@ -33,12 +33,12 @@ class UnifiedLibraryTests(unittest.TestCase):
                 return {Favorites={old},Recent={'[VMD] Full',old},
                     Playlist={old,'[VMD] Full'}}
             end}
-            local controls=require('MHWS_VMD_Player.playback_controls')
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local controls=require('WildsDanceStudio.playback_controls')
+            local lib=require('WildsDanceStudio.implementer_library')
             local entries=lib.scan({raw})
             assert(#entries==2)
             local entry=entries[2]
-            local dir='MHWS_VMD_Player/Songs/Unity/Example/'
+            local dir='WildsDanceStudio/Songs/Unity/Example/'
             assert(entry.path==dir..'motion.json',entry.path)
             assert(entry.camera==dir..'camera.json')
             assert(entry.expression==dir..'expression.json')
@@ -51,7 +51,7 @@ class UnifiedLibraryTests(unittest.TestCase):
         """)
         files[:9]=[]
         lua.execute("""
-            assert(#require('MHWS_VMD_Player.implementer_library').scan()==0)
+            assert(#require('WildsDanceStudio.implementer_library').scan()==0)
         """)
 
 
@@ -61,8 +61,8 @@ class LibraryTests(unittest.TestCase):
         self.player.setUp()
         self.lua=self.player.lua
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
-            local input=require('MHWS_VMD_Player.return_input')
+            local lib=require('WildsDanceStudio.implementer_library')
+            local input=require('WildsDanceStudio.return_input')
             input.poll=function()return false end
             lib.scan=function()return {{source=2,name='a',path='a'},{source=2,name='b',path='b'}}end
             click('Refresh');choose('Dance','a')
@@ -70,11 +70,11 @@ class LibraryTests(unittest.TestCase):
 
     def test_cache_follows_selected_song_while_footer_keeps_status_and_credit(self):
         self.lua.execute("""
-            local panel=require('MHWS_VMD_Player.player_panel')
-            local W=require('MHWS_VMD_Player.player_widgets')
-            local prefs=require('MHWS_VMD_Player.playback_controls').global
+            local panel=require('WildsDanceStudio.player_panel')
+            local W=require('WildsDanceStudio.player_widgets')
+            local prefs=require('WildsDanceStudio.playback_controls').global
             prefs.language='en'
-            mhws_vmd_import={}
+            wds_import={}
             local v={cast={{}},index=1,group=1,entries={{source=2,name='one',import={cached=true}},
                 {source=2,name='two',import={cached=false}},{source=2,name='three'}},
                 names={'one','two','three'},query='',options={},status='Ready',errors={}}
@@ -98,7 +98,7 @@ class LibraryTests(unittest.TestCase):
 
     def test_song_controls_are_inline_and_stay_on_the_current_track(self):
         self.lua.execute("""
-            local W=require('MHWS_VMD_Player.player_widgets')
+            local W=require('WildsDanceStudio.player_widgets')
             local old_tab,old_slider=W.tab,W.slider
             local tabs,volumes={},{}
             W.tab=function(id,...)
@@ -127,10 +127,10 @@ class LibraryTests(unittest.TestCase):
 
     def test_link_nav_and_full_width_background_across_room_states(self):
         self.lua.execute("""
-            mhws_vmd_link={now=function()return 3 end}
-            local link=require('MHWS_VMD_Player.link_client')
-            local panel=require('MHWS_VMD_Player.player_panel')
-            local W=require('MHWS_VMD_Player.player_widgets')
+            wds_link={now=function()return 3 end}
+            local link=require('WildsDanceStudio.link_client')
+            local panel=require('WildsDanceStudio.player_panel')
+            local W=require('WildsDanceStudio.player_widgets')
             local tab,box,finish=W.tab,W.box,W.finish
             local tabs,covered
             local draw_button=W.button
@@ -191,12 +191,12 @@ class LibraryTests(unittest.TestCase):
 
     def test_language_and_cleanup_are_available_without_any_songs(self):
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {}end
-            mhws_vmd_import={canClean=true,refresh=function(clean) cleaned=clean end,poll=function()return {}end}
+            wds_import={canClean=true,refresh=function(clean) cleaned=clean end,poll=function()return {}end}
             click('Refresh');tick(.2)
             click('Settings');click('Chinese')
-            local config=require('MHWS_VMD_Player.playback_controls').global
+            local config=require('WildsDanceStudio.playback_controls').global
             assert(config.language=='zh')
             click('Library');choose('Source','VMD')
             click('Clean unused cache')
@@ -222,9 +222,9 @@ class LibraryTests(unittest.TestCase):
         """)
     def test_pose_holds_indefinitely_and_never_advances_playlist(self):
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=4,name='pose',path='pose',pose=true},{source=3,name='next',path='next'}}end
-            local config=require('MHWS_VMD_Player.playback_controls').global
+            local config=require('WildsDanceStudio.playback_controls').global
             config.order=3;config.loop=true
             data.frames[2].bones=data.frames[1].bones
             click('Refresh');click('Play');tick(.1);tick(11);tick(3600)
@@ -235,7 +235,7 @@ class LibraryTests(unittest.TestCase):
 
     def test_shuffle_never_repeats_the_current_track(self):
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             assert(lib.next_index(1,1,4)==1)
             for i=1,10 do
                 local j=lib.next_index(i,10,4)
@@ -245,7 +245,7 @@ class LibraryTests(unittest.TestCase):
         """)
     def test_controller_shortcuts_fire_once(self):
         self.lua.execute("""
-            local keys=require('MHWS_VMD_Player.playback_controls')
+            local keys=require('WildsDanceStudio.playback_controls')
             local bits={LStickPush=8,LUp=4,LRight=2,LDown=1}
             local held,connected=12,true
             reframework={is_key_down=function()return false end}

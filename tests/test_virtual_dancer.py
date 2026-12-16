@@ -14,7 +14,7 @@ function sdk.get_managed_singleton(k)
     assert(k~='app.EnemyManager','Virtual playback entered the enemy manager')
     return singleton(k)
 end
-require('MHWS_VMD_Player.foot_terrain_probe').ground_reader=function()return function()return 3 end end
+require('WildsDanceStudio.foot_terrain_probe').ground_reader=function()return function()return 3 end end
 local scene={get_address=function()return 100 end}
 function scene:call(k,name)
     assert(k=='findGameObject(System.String)')
@@ -28,19 +28,19 @@ end
 created,destroyed,requests,releases=0,0,0,0
 function sdk.create_resource(kind,path)
     if kind:find('via.motion.',1,true) and not secondary then return end
-    local theme,item=path:match('^Art/MHWS_VMD_Player/Scenes/(%a+)/([^/]+)$')
+    local theme,item=path:match('^Art/WildsDanceStudio/Scenes/(%a+)/([^/]+)$')
     local sets={Veranda=true,Festival=true,Dock=true,Rooftop=true,Garden=true,Dollhouse=true,Castle=true,
         Sundown=true,Moonlit=true,Shared=true}
     assert(sets[theme] and item:match('^%l+%d*%.m') or path=='Art/Model/Character/ch90/021/0000/ch90_021_0000.mesh' or
         path=='Art/Model/Character/ch90/021/0000/ch90_021_0000.mdf2' or
-        path=='Art/MHWS_VMD_Player/WhiteStudio/studio.mesh' or
-        path=='Art/MHWS_VMD_Player/WhiteStudio/studio.mdf2' or
-        path=='Art/MHWS_VMD_Player/Nocturne/deck.mdf2' or
-        path=='Art/MHWS_VMD_Player/Nocturne/electric.mdf2' or
-        path=='Art/MHWS_VMD_Player/Nocturne/sweep.mdf2' or
-        path=='Art/MHWS_VMD_Player/Nocturne/ripple.mdf2' or
-        path=='Art/MHWS_VMD_Player/Nocturne/vault.mdf2' or
-        path:match('^Art/MHWS_VMD_Player/Nocturne/%l+%.mesh$') or
+        path=='Art/WildsDanceStudio/WhiteStudio/studio.mesh' or
+        path=='Art/WildsDanceStudio/WhiteStudio/studio.mdf2' or
+        path=='Art/WildsDanceStudio/Nocturne/deck.mdf2' or
+        path=='Art/WildsDanceStudio/Nocturne/electric.mdf2' or
+        path=='Art/WildsDanceStudio/Nocturne/sweep.mdf2' or
+        path=='Art/WildsDanceStudio/Nocturne/ripple.mdf2' or
+        path=='Art/WildsDanceStudio/Nocturne/vault.mdf2' or
+        path:match('^Art/WildsDanceStudio/Nocturne/%l+%.mesh$') or
         secondary and (path:match('%.chain2$') or path:match('%.jcns$')))
     requests=requests+1
     return {create_holder=function(_,t)
@@ -52,11 +52,11 @@ function sdk.create_resource(kind,path)
 end
 function create(name)
     created=created+1
-    local stage=name=='MHWS VMD Veranda' or name=='MHWS VMD Festival' or name=='MHWS VMD Dock'
-        or name=='MHWS VMD Rooftop' or name=='MHWS VMD Garden'
-        or name=='MHWS VMD Dollhouse' or name=='MHWS VMD Castle'
-        or name=='MHWS VMD Sundown' or name=='MHWS VMD Moonlit'
-    local effect=stage or name:match('^MHWS VMD %l+%d* %d+$')
+    local stage=name=='WDS Veranda' or name=='WDS Festival' or name=='WDS Dock'
+        or name=='WDS Rooftop' or name=='WDS Garden'
+        or name=='WDS Dollhouse' or name=='WDS Castle'
+        or name=='WDS Sundown' or name=='WDS Moonlit'
+    local effect=stage or name:match('^WDS %l+%d* %d+$')
     local a=animal(raw)
     a.code=name;a.id=800+created
     local call=a.call
@@ -66,7 +66,7 @@ function create(name)
         if k=='get_Position' then return self.p end
         if k=='set_Position' then self.p=v;return end
         if k=='set_LocalScale' then self.scale=v;return end
-        if k=='set_Rotation' and (effect or name=='MHWS VMD Nocturne' or name=='MHWS VMD White Studio'
+        if k=='set_Rotation' and (effect or name=='WDS Nocturne' or name=='WDS White Studio'
             or name:match('Studio Fill') or name:match('Studio Rim')) then self.heading=v;return end
         if k=='get_Rotation' then return {w=1,x=0,y=0,z=0} end
         if secondary and v and (k=='createComponent(System.Type)' or k=='getComponent(System.Type)')
@@ -91,7 +91,7 @@ function create(name)
                 end
                 if m=='get_MaterialLinked' then return not unlinked end
                 if m=='get_Material' then return mesh.set_Material end
-                if effect or name=='MHWS VMD Nocturne' or name:match('Studio Shade') then
+                if effect or name=='WDS Nocturne' or name:match('Studio Shade') then
                     if m=='getMaterialVariableNum' then return 3 end
                     if m=='getMaterialVariableName' then
                         if y==2 then return 'Emissive_Intensity' end
@@ -110,12 +110,12 @@ function create(name)
                         return path:find('/sky.mdf2') and 'Vista' or path:find('/hull.mdf2') and 'Hull'
                             or (path:find('/screens.mdf2') or path:find('/trunk.mdf2') or path:find('/lake.mdf2') or path:find('/wall.mdf2')) and 'Pigment'
                             or path:find('/offices.mdf2') and 'Pigment'
-                            or (path:find('/halo.mdf2') or path:find('/aura.mdf2')) and 'Warmth' or (path:find('/art.mdf2') or path:find('/trace.mdf2')) and 'Pigment' or name=='MHWS VMD vault 1' and 'Firmament' or 'Electric'
+                            or (path:find('/halo.mdf2') or path:find('/aura.mdf2')) and 'Warmth' or (path:find('/art.mdf2') or path:find('/trace.mdf2')) and 'Pigment' or name=='WDS vault 1' and 'Firmament' or 'Electric'
                     end
                     if m=='setMaterialFloat' then assert(x==0 and y==0);mesh.level=z;return end
                     if m:match('^set_') then assert(x==false);return end
                 end
-                if name=='MHWS VMD Nocturne' then
+                if name=='WDS Nocturne' then
                     if m=='get_MaterialNum' then return 9 end
                     if m=='setMaterialsEnable' then
                         assert(x>=1 and x<=8)
@@ -129,7 +129,7 @@ function create(name)
                     end
                     if m:match('^set_') then assert(x==false);return end
                 end
-                if name=='MHWS VMD White Studio' or name:match('Studio Shade') then
+                if name=='WDS White Studio' or name:match('Studio Shade') then
                     if m=='getMaterialName' then return mesh.set_Material:call('get_ResourcePath'):find('/Shared/shade.mdf2') and 'Ambient' or 'WhiteStudio' end
                     if m:match('^set_') then assert(x==false);return end
                 end
@@ -280,7 +280,7 @@ class VirtualDancerTest(unittest.TestCase):
 
     def test_virtual_mouth_and_wink_follow_the_embedded_track(self):
         self.lua.execute("""
-            mhws_vmd_import={refresh=function()end,poll=function()
+            wds_import={refresh=function()end,poll=function()
                 return {{name='Test',path='vmd.json',expression=true}}
             end}
             fs.glob=function()return {}end
@@ -312,7 +312,7 @@ class VirtualDancerTest(unittest.TestCase):
             tick(time+.42)
             assert(Q.angle(q,model.bones.Jaw.rot)>.1)
             click('Stop');tick(time+.01)
-            require('MHWS_VMD_Player.playback_controls').global.expression=false
+            require('WildsDanceStudio.playback_controls').global.expression=false
             dance()
             local fixed=model.bones.Jaw.rot
             tick(time+.42)
@@ -321,7 +321,7 @@ class VirtualDancerTest(unittest.TestCase):
 
     def test_blocked_models_and_absent_extension_do_not_request_resources(self):
         self.lua.execute("""
-            local V=require('MHWS_VMD_Player.virtual_dancer')
+            local V=require('WildsDanceStudio.virtual_dancer')
             local singleton=sdk.get_managed_singleton
             function sdk.get_managed_singleton(name)
                 if name~='app.EnemyManager' then return singleton(name) end
@@ -349,7 +349,7 @@ class VirtualDancerTest(unittest.TestCase):
 
     def test_lagiacrus_does_not_bind_material_on_a_different_skeleton(self):
         self.lua.execute("""
-            local V=require('MHWS_VMD_Player.virtual_dancer')
+            local V=require('WildsDanceStudio.virtual_dancer')
             local a=V.catalog[9]
             local row=V.selection(a,a.name)
             sdk.create_resource=function(kind,path)

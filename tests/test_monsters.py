@@ -21,9 +21,9 @@ def skeleton(name):
 HARNESS=r"""
 package.path=base..';'..package.path
 sdk=sdk or {typeof=function(s)return s end}
-Monster=require('MHWS_VMD_Player.monsters')
-Clip=require('MHWS_VMD_Player.implementer_clip')
-Q=require('MHWS_VMD_Player.body_foot_orientation')
+Monster=require('WildsDanceStudio.monsters')
+Clip=require('WildsDanceStudio.implementer_clip')
+Q=require('WildsDanceStudio.body_foot_orientation')
 function animal(raw)
     local bones={}
     local xf={bones=bones,id=777,code=raw.model..'_00_0_12_3'}
@@ -137,9 +137,9 @@ class MonsterPlaybackTests(unittest.TestCase):
         self.g.raw=self.lua.table_from(skeleton('Em0021'),recursive=True)
         self.lua.execute(test_dancers.SCENE+HARNESS+r"""
             staging=true
-            local D=require('MHWS_VMD_Player.dancers')
-            require('MHWS_VMD_Player.playback_controls').global.npc_at_hunter=true
-            require('MHWS_VMD_Player.foot_terrain_probe').ground_reader=function()return function()return 0 end end
+            local D=require('WildsDanceStudio.dancers')
+            require('WildsDanceStudio.playback_controls').global.npc_at_hunter=true
+            require('WildsDanceStudio.foot_terrain_probe').ground_reader=function()return function()return 0 end end
             local get=sdk.get_managed_singleton
             local items={}
             function items:get_element(i)return self[i+1]end

@@ -7,11 +7,11 @@ class PoseInputTests(unittest.TestCase):
     def setUp(self):
         test_formation.DuoPlaybackTests.setUp(self)
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=4,name='pose',path='pose',pose=true}} end
-            require('MHWS_VMD_Player.foot_plant').pose=function()end
+            require('WildsDanceStudio.foot_plant').pose=function()end
             data.frames[2].bones=data.frames[1].bones
-            local input=require('MHWS_VMD_Player.return_input')
+            local input=require('WildsDanceStudio.return_input')
             local pad={call=function(_,k)
                 if k=='get_RStickMagnitude' then return right_power or 0 end
                 if k=='get_RStick' then return right_stick end
@@ -102,7 +102,7 @@ class PoseInputTests(unittest.TestCase):
 
     def test_mouse_and_right_stick_orbit_respect_interface_and_setting(self):
         self.lua.execute("""
-            local input=require('MHWS_VMD_Player.pose_input')
+            local input=require('WildsDanceStudio.pose_input')
             local m=group()[1].placement
             local function step(enabled)
                 time=time+.02;input.step(m,time,enabled)

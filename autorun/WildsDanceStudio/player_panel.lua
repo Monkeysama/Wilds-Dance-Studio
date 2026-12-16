@@ -1,0 +1,785 @@
+local W=require('WildsDanceStudio.player_widgets')
+local C=require('WildsDanceStudio.playback_controls')
+local Library=require('WildsDanceStudio.implementer_library')
+local L=require('WildsDanceStudio.player_text')
+local Dancers=require('WildsDanceStudio.dancers')
+local Virtual=require('WildsDanceStudio.virtual_dancer')
+local Formation=require('WildsDanceStudio.formation')
+local M={}
+local g=C.global
+local version,author='v1.2.0','MK'
+local credits={
+    zh='版本：'..version..'  ·  作者：'..author,
+    en='Version: '..version..'  ·  Author: '..author,
+}
+local tab,details,song_open,timing='Library',false,false,false
+local notice,expires
+local function notify(msg)
+    notice,expires=msg,os.clock()+2.5
+end
+
+local function set(key,value)
+    notify(C.set_global(key,value) and 'Saved' or 'Save failed')
+end
+
+local unsaved,deadline
+function M.flush(force)
+    if unsaved and (force or os.clock()>=deadline) then
+        local write=unsaved==g and C.save_global or C.save_song
+        notify(write(unsaved) and 'Saved' or 'Save failed')
+        unsaved=nil
+    end
+end
+
+local function defer_save(values)
+    if values~=unsaved then M.flush(true) end
+    unsaved,deadline=values,os.clock()+.15
+end
+
+local function localized(items)
+    if g.language=='en' then return items end
+    local out={}
+    for i,v in ipairs(items) do out[i]=L(v) end
+    return out
+end
+
+local function heading(y,title,right)
+    W.text(20,y,title,W.paper,19,W.width-210)
+    W.text(W.width-184,y+3,right,W.muted,14,164,'right')
+end
+
+local solo_tabs={'Library','Dancers','Stage setup','Settings'}
+local link_tabs={'Library','Dancers','Stage setup','Link','Settings'}
+local function nav(playing,link)
+    local w=W.width
+    W.box(0,0,w,54,W.ink)
+    W.logo(20,27)
+    if w>=800 then W.text(59,15,'Wilds Dance Studio',W.paper,20,193)
+    elseif w>=550 then W.text(59,15,'WDS',W.paper,20,65) end
+    local tabs=link and link_tabs or solo_tabs
+    local size=math.min(130,(w-(w>=800 and 326 or w>=550 and 198 or 114))/#tabs)
+    for i,id in ipairs(tabs) do
+        local label=playing and id=='Library' and L('Transport') or id=='Stage setup' and L('Stage')
+        if W.tab(id,w-64-(#tabs+1-i)*size,5,size,tab==id,label) then tab=id end
+    end
+    local zh=g.language=='zh'
+    if W.button('Language',w-56,11,44,32,nil,zh and 'EN' or '中') then set('language',zh and 'en' or 'zh') end
+end
+
+local function header(v,s,entry)
+    local width=W.width
+    if not entry then return 54 end
+    W.sleeve(54,164,s and s.time*2 or -1.25)
+    local max=width-(width>=490 and math.min(width*.40,340) or 100)-36
+    local subtitle=L(Library.sources[entry.source])..'   /   '..string.format('%02d',v.index)..'  ·  '..#v.entries
+    if s then
+        local state=s.walk_elapsed and 'Returning' or (s.paused and 'Paused' or 'Playing')
+        subtitle=L(state)..'    /    '..string.format('%.2fx',g.speed)
+        if entry.pose then subtitle=L('Hold until stopped') end
+        if s.walk_elapsed then subtitle=subtitle..'    '..s.walk_step..' / '..#s.walk.steps end
+    end
+    if not s and entry.pose then subtitle=subtitle..'    /    '..L('Hold until stopped') end
+    if #v.cast>1 then subtitle=L(Formation.layouts[v.cast.layout])..'  × '..#v.cast..'    /    '..subtitle
+    elseif v.dancer then subtitle=v.dancer.name..'    /    '..subtitle end
+    local scene=v.cast.studio
+    if s and s.link_room then scene=Formation.stages[s.link_room.stage] end
+    if scene then subtitle=L(scene)..'    /    '..subtitle end
+    W.text(20,73,subtitle,W.peach,15,max)
+    W.text(19,97,entry.name:gsub('^%[VMD%] ',''),W.paper,W.compact and 25 or 32,max)
+    local x,y=20,153
+    local function control(id,size,kind)
+        if W.button(id,x,y,size,42,kind) then v.action=id end
+        x=x+size+8
+    end
+    if s and (s.end_rendered or s.recovery) then
+        control(s.recovery and 'Retry restore' or 'Stop',154)
+        return 218
+    end
+    if not s and v.importing and entry.import then
+        W.text(x,y+11,L('Importing...'),W.muted)
+        return 218
+    end
+    if s and entry.pose then
+        control('Stop',128)
+        return 218
+    end
+    if not s and #v.cast==0 then
+        local size=W.compact and 102 or 132
+        if W.button('Choose next dancer',x,y,size,42,'primaryLang') then tab='Dancers' end
+        x=x+size+8
+    else
+        control(s and (s.paused and 'Resume' or 'Pause') or 'Play',W.compact and 102 or 132,'primary')
+    end
+    if #v.entries>1 and not (s and s.link_room) then control('Previous',42,'icon');control('Next',42,'icon') end
+    if s then
+        control('Stop',96)
+    else
+        local fav=Library.index('Favorites',entry)
+        local listed=Library.index('Playlist',entry)
+        control(fav and 'Unfavorite' or 'Favorite',42,fav and 'selected' or 'icon')
+        control(listed and 'Remove from playlist' or 'Add to playlist',42,listed and 'selected' or 'icon')
+    end
+    return 218
+end
+
+local function clock(t)
+    return ('%02d:%02d'):format(math.floor(t/60),math.floor(t%60))
+end
+local function transport(s,y)
+    local w=W.width
+    W.box(0,y,w,52,W.ink)
+    W.text(18,y+17,clock(s.time),W.peach,16)
+    W.text(w-68,y+17,clock(s.last),W.muted,16)
+    local pos,active=W.slider('Position (s)',80,y+10,w-160,s.seek or s.time,s.first,s.last,'%.3f')
+    if pos~=(s.seek or s.time) then s.seek=pos end
+    s.drag_until=active and os.clock()+.15 or nil
+    return y+52
+end
+
+local function lighting(y)
+    local w=W.width
+    local stacked=w<600
+    local col=(w-64)/3
+    W.box(0,y,w,stacked and 162 or 112,W.slate)
+    W.box(20,y,w-40,1,W.field)
+    W.text(20,y+14,L('Stage lighting'),W.paper,18,w-186)
+    local reset=W.button('Reset lights',w-152,y+7,132,32)
+    local function level(i,label,key)
+        local x=stacked and 20 or 20+i*(col+12)
+        local top=y+46+(stacked and 36*i or 0)
+        W.text(x,top+(stacked and 8 or 0),L(label),W.muted,15,stacked and 137 or col)
+        local value=W.slider(label,stacked and 162 or x,top+(stacked and 0 or 22),
+            stacked and w-182 or col,reset and 100 or g[key],0,200,'%.0f%%')
+        value=math.floor(value+.5)
+        if value~=g[key] then g[key]=value;defer_save(g) end
+    end
+    level(0,'Scene brightness','stage_brightness')
+    level(1,'Effect brightness','effect_brightness')
+    level(2,'Dancer light','dancer_light')
+    if not W.dragging then M.flush(true) end
+    return y+(stacked and 162 or 112)
+end
+
+local function pose_position(s,y)
+    local w,move=W.width,s.placement
+    W.box(0,y,w,211,W.slate)
+    W.text(20,y+13,L(#s.actors>1 and 'Move group' or 'Pose position'),W.paper,19,w-180)
+    if W.button('Reset position',w-154,y+7,134,32) then
+        move.x,move.y,move.z,move.changed=0,0,0,true
+        move.dx,move.dz=nil,nil
+    end
+    local function axis(k,label,minus,plus)
+        local key=k:lower()
+        local step=w<500 and 54 or 68
+        local x=w<500 and 85 or 125
+        W.text(20,y+8,L(label),W.muted,15,x-24)
+        local value=W.slider('Pose '..k,x+step+8,y,w-x-step*2-36,move[key],-3,3,'%.2f')
+        if W.button('Pose '..minus,x,y,step,32,nil,L(minus)) then value=value-.01 end
+        if W.button('Pose '..plus,w-20-step,y,step,32,nil,L(plus)) then value=value+.01 end
+        if value~=move[key] then
+            move[key]=math.max(-3,math.min(3,math.floor(value*100+.5)/100))
+            move.changed=true
+        end
+        y=y+42
+    end
+    y=y+49
+    axis('X','Side (m)','left','right')
+    axis('Z','Depth (m)','farther','closer')
+    axis('Y','Vertical (m)','down','up')
+    local hint='Close REF · Move keys or left stick'
+    if g.pose_orbit then
+        hint=w<540 and 'Move: keys / LS · Look: mouse / RS'
+            or 'Close REF · Move: keys / L stick · Look: mouse / R stick'
+    end
+    W.text(20,y+6,L(hint),W.muted,14,w-115)
+    W.text(w-92,y+6,clock(s.time),W.muted,14,72,'right')
+    return y+36
+end
+
+local function player(s,y)
+    local w=W.width
+    if s.entry.pose then
+        if s.placement and not s.recovery then return pose_position(s,y) end
+        W.box(0,y,w,64,W.slate)
+        heading(y+20,L('Hold until stopped'),clock(s.time))
+        return y+64
+    end
+    W.box(0,y,w,108,W.slate)
+    local x=20
+    local function step(id,t)
+        local size=math.min(102,(w-72)/5)
+        if W.button(id,x,y+14,size,32) then s.seek=math.max(s.first,math.min(s.last,s.time+t)) end
+        x=x+size+8
+    end
+    step('-5 s',-5);step('+5 s',5)
+    if W.button('Restart',x,y+14,math.min(102,(w-72)/5),32) then s.seek=s.first end
+    x=x+math.min(102,(w-72)/5)+8
+    if s.paused then step('-1 frame',-1/s.clip.fps);step('+1 frame',1/s.clip.fps) end
+    local desc=('%s  %d / %d     %s  %d / %d'):format(L('Frame'),s.frame,#s.clip.frames,L('Bones'),s.rig.mapped,#s.clip.keys)
+    if s.loops>0 then desc=desc..'     '..L('Loop')..'  '..s.loops end
+    W.text(20,y+64,desc,W.muted,15,w-40)
+    y=y+100
+    if s.studio and s.studio.night then y=lighting(y) end
+    local function detail(label,value)
+        if value then
+            W.box(0,y,w,25,W.slate)
+            W.text(20,y,L(label)..'    '..L(value),W.muted,15,w-40)
+            y=y+25
+        end
+    end
+    if s.entry.music then
+        local audio=s.audio
+        local label=L(s.outro and 'Music tail' or s.audio_status)
+        if audio and audio.length then label=label..'   '..clock(audio.seconds)..' / '..clock(audio.length) end
+        detail('Music',label)
+    end
+    if s.entry.camera or s.formation then detail('Camera',s.camera_status) end
+    if s.entry.expression or s.virtual_face then detail('Expression',s.expression_status) end
+    detail('Background',s.background_status)
+    detail('Lights',s.lighting)
+    detail('Contact',s.proximity)
+    if s.hands then detail('Matched contact',s.matched_contact) end
+    if s.camera and s.camera.tail and math.abs(s.camera.tail-s.duration)>1 then
+        detail('Check camera version',clock(s.camera.tail)..' / '..clock(s.duration))
+    end
+    return y
+end
+
+local function settings(y,s)
+    local w=W.width
+    local col=(w-56)/2
+    local right=36+col
+    W.box(0,y,w,472,W.slate)
+    heading(y+19,L('All songs'),L('Saved automatically'))
+    local zh=g.language=='zh'
+    if W.button('Chinese',20,y+55,col,34,zh and 'primaryLang' or nil,(zh and '●  ' or '')..'简体中文') then set('language','zh') end
+    if W.button('English',right,y+55,col,34,not zh and 'primaryLang' or nil,(not zh and '●  ' or '')..'English') then set('language','en') end
+    local function switch(id,key,offset,x)
+        if W.switch(id,x or 20,y+offset,x and col or w-40,g[key]) then set(key,not g[key]) end
+    end
+    switch('Music','music',100,20)
+    switch('Camera','camera',100,right)
+    switch('Expression','expression',140,20)
+    switch('Auto contacts','contacts',140,right)
+    switch('Loop','loop',180,20)
+    local i=4
+    for k,n in ipairs(C.speeds) do if n==g.speed then i=k end end
+    W.text(right+6,y+191,L('Speed'),W.paper,16,col-102)
+    local width=math.min(116,col-78)
+    local changed,next_rate=W.combo('Speed',right+col-width-6,y+183,width,i,C.rates)
+    if changed then set('speed',C.speeds[next_rate]) end
+    W.box(20,y+229,w-40,1,W.field)
+    switch('Hide UI during dances','hide_ui',237)
+    switch('Hide UI during poses','hide_pose_ui',277)
+    switch('Rotate camera during poses','pose_orbit',317)
+    switch('Hide weapons during playback','hide_equipment',357)
+    switch('Playback shortcuts','shortcuts',397)
+    local row=y+441
+    if g.shortcuts then
+        W.text(24,row,'Ctrl + F6 / F7 / F8     ·     L3 + ↑ / ↓ / →     ·     '..L('Pause / Stop / Next'),W.muted,14,w-44)
+        row=row+25
+    end
+    if s then
+        W.box(0,row,w,30,W.slate)
+        W.text(24,row,L('Track switches take effect on next play.'),W.peach,14,w-44)
+        row=row+25
+    end
+    return row+8
+end
+
+local function song(o,entry,s,y,multi)
+    if not entry or (entry.pose and not entry.camera and not multi) then return y end
+    if W.song_header(y,song_open) then song_open=not song_open end
+    y=y+48
+    if not song_open then return y end
+    local w=W.width
+    W.box(0,y,w,12,W.slate)
+    y=y+12
+    local col=(w-56)/2
+    local right=36+col
+    local function change(key,value)
+        if o[key]~=value then o[key]=value;o.dirty=true end
+    end
+    local function switch(id,key,x)
+        if W.switch(id,x,y,col,o[key]) then change(key,not o[key]) end
+    end
+    local function slider(id,key,x,width,a,b,format)
+        W.text(x,y,L(id),W.muted,15,width)
+        local value=W.slider(id,x,y+22,width,o[key],a,b,format)
+        change(key,value)
+    end
+    if not entry.pose then
+        W.box(0,y,w,70,W.slate)
+        slider('Volume (%)','volume',20,w-40,0,100,'%.0f%%')
+        y=y+65
+    end
+    if entry.camera or multi then
+        W.box(0,y,w,116,W.slate)
+        slider('Camera height (m)','height',20,col,-.8,1.2,'%.2f')
+        slider('Camera distance (x)','distance',right,col,.65,1.8,'%.2f')
+        y=y+62
+        switch('Camera collision','avoid',20)
+        if W.button('Reset camera adjustments',right,y+3,col,32) then change('height',0);change('distance',1) end
+        y=y+44
+    end
+    if entry.pose then
+        if o.dirty then defer_save(o);o.dirty=nil end
+        W.box(0,y,w,44,W.slate)
+        W.text(20,y+12,L('Hold until stopped'),W.peach,16,w-40)
+        return y+44
+    end
+    if not s then
+        W.box(0,y,w,50,W.slate)
+        switch('Keep pitch','pitch',20)
+        switch('Music outro','outro',right)
+        y=y+42
+        if entry.background then
+            W.box(0,y,w,48,W.slate)
+            switch('Background','background',20)
+            y=y+42
+        end
+    end
+    W.box(0,y,w,52,W.slate)
+    if W.button(timing and 'Hide timing' or 'Timing and range',20,y+4,w-40,34) then timing=not timing end
+    y=y+50
+    if timing then
+        local max=s and s.duration or math.max(600,o.first,o.last)
+        W.box(0,y,w,72,W.slate)
+        W.text(20,y,L('Start (s)'),W.muted)
+        W.text(right,y,L('End (s)'),W.muted)
+        local first=W.slider('Start (s)',20,y+23,col,o.first,0,max,'%.3f')
+        local last=W.slider('End (s)',right,y+23,col,o.last,0,max,'%.3f')
+        y=y+67
+        if s then
+            W.box(0,y,w,45,W.slate)
+            if W.button('Set start here',20,y,col,32) then first=s.time end
+            if W.button('Set end here',right,y,col,32) then last=s.time end
+            y=y+42
+        end
+        local stacked=w<560
+        W.box(0,y,w,stacked and 278 or 151,W.slate)
+        W.text(20,y,L('End 0 plays to the end. Positive delays start later.'),W.muted,14,w-40)
+        y=y+28
+        local third=stacked and w-40 or (w-64)/3
+        for i,label in ipairs({'Music','Camera','Expression'}) do
+            if stacked and i>1 then y=y+64 end
+            slider(label..' delay (s)',label:lower()..'_delay',stacked and 20 or 20+(i-1)*(third+12),third,-30,30,'%.3f')
+        end
+        y=y+68
+        if W.button('Reset timing',20,y,w-40,32) then
+            first,last=0,0
+            change('music_delay',0);change('camera_delay',0);change('expression_delay',0)
+        end
+        if first~=o.first or last~=o.last then
+            if C.set_range(o,s,first,last) then o.dirty=true else notify('Start must be before end') end
+        end
+        y=y+44
+    end
+    if o.dirty then
+        defer_save(o)
+        o.dirty=nil
+    end
+    if not W.dragging then M.flush(true) end
+    return y
+end
+local function cache_button(v,y)
+    local api=rawget(_G,'wds_import')
+    if v.group<=4 and not v.importing and api and api.canClean then
+        W.box(0,y,W.width,49,W.slate)
+        if W.button('Clean unused cache',20,y+7,W.width-40,33) then v.action='clean' end
+        y=y+49
+    end
+    return y
+end
+
+local function library(v,entry,y)
+    local w=W.width
+    local small=W.compact
+    local col=math.min(210,(w-40)*.34)
+    local refresh=small and 78 or 102
+    W.box(0,y,w,142,W.slate)
+    W.text(20,y+9,L('Source'),W.muted,14)
+    W.text(32+col,y+9,L('Search'),W.muted,14)
+    local changed,value=W.combo('Source',20,y+30,col,v.group,localized(Library.sources))
+    if changed then v.action='source';v.value=value end
+    local edited,query=W.search(32+col,y+30,w-col-refresh-64,v.query)
+    if edited then v.action='search';v.value=query end
+    if not v.importing and W.button('Refresh',w-refresh-20,y+30,refresh,32) then v.action='refresh' end
+    local pose=entry and entry.pose
+    local span=pose and w-40 or w-col-52
+    W.text(20,y+78,L('Dance'),W.muted,14)
+    if entry and entry.import then
+        local offset=g.language=='zh' and 86 or 60
+        W.text(20+offset,y+78,L(entry.import.cached and 'Cached' or 'Imported'),W.peach,14,span-offset)
+    end
+    if not pose then W.text(32+span,y+78,L('Playback order'),W.muted,14,col) end
+    if entry then
+        local selected,i=W.combo('Dance',20,y+99,span,v.index,v.names)
+        if selected then v.action='select';v.value=i end
+    else
+        W.text(20,y+108,L(v.total==0 and 'Add actions to Songs and refresh' or 'No matching dances'),W.muted,15,span)
+    end
+    if not pose then
+        local order,mode=W.combo('Playback order',32+span,y+99,col,g.order,localized(Library.modes))
+        if order then set('order',mode) end
+    end
+    y=y+142
+    if not entry then return cache_button(v,y) end
+    if entry.tracks then
+        local n=#entry.tracks
+        W.box(0,y,w,78,W.slate)
+        W.text(20,y+10,L('Motion tracks')..'   × '..n,W.peach,16,w*.47)
+        local changed,i=W.combo('Track mode',w*.51,y+3,w*.49-20,v.cast.unison and 2 or 1,localized({'Track per seat','Unison'}))
+        if changed then v.cast.unison=i==2 end
+        local hint=#v.cast<n and not v.cast.unison and L('Add dancers for all tracks')
+        local names={}
+        for j,slot in ipairs(v.cast) do
+            names[j]=slot.seat..' / '..entry.tracks[v.cast.unison and 1 or (slot.seat-1)%n+1].file
+        end
+        W.text(20,y+46,hint or table.concat(names,'     '),W.muted,14,w-40)
+        y=y+78
+    end
+    if v.group==7 then
+        W.box(0,y,w,44,W.slate)
+        if W.button('Move up',20,y,span/2-4,32) then v.action='up' end
+        if W.button('Move down',24+span/2,y,span/2-4,32) then v.action='down' end
+        y=y+44
+    end
+    W.box(0,y,w,54,W.slate)
+    local x=20
+    local function tag(label,available,enabled)
+        local c=available and (enabled and W.peach or W.muted) or W.line
+        W.box(x,y+22,7,7,c,4)
+        W.text(x+14,y+18,L(label),available and W.paper or W.muted,14)
+        x=x+(g.language=='zh' and 68 or (label=='Expression' and 112 or 85))
+    end
+    if not pose then tag('Music',entry.music,g.music) end
+    tag('Camera',entry.camera or #v.cast>1 or v.cast.studio,g.camera or v.cast.studio)
+    if not pose then tag('Expression',entry.expression,g.expression) end
+    if entry.background and not small then tag('Background',true,v.options.background) end
+    local more=details and 'Hide details' or 'Track details'
+    if x+140>w then
+        W.box(0,y+54,w,44,W.slate)
+        y=y+42
+    end
+    if W.button(more,w-150,y+9,130,32) then details=not details end
+    y=y+54
+    if details then
+        local function row(label,value)
+            if type(value)~='string' then return end
+            W.box(0,y,w,26,W.slate)
+            W.text(20,y+4,L(label),W.muted,14,110)
+            W.text(135,y+4,value,W.paper,14,w-155)
+            y=y+26
+        end
+        local unity=entry.import and entry.source~=2
+        if not entry.import then row('Motion',entry.path) end
+        row('Music',entry.music)
+        row('Camera',v.cast.studio and not (entry.camera and g.camera) and L('Auto framing') or unity and entry.camera and 'camera.json' or entry.camera or #v.cast>1 and L('Group camera'))
+        row('Expression',unity and entry.expression and 'expression.json' or entry.expression)
+        row('Background',unity and entry.background and 'background.json' or entry.background)
+        if entry.import then
+            row('Reference',L(entry.import.reference))
+            if entry.tracks then
+                for i,t in ipairs(entry.tracks) do row(L('Seat')..' '..i,t.file) end
+            else row('Motion',entry.import.motion) end
+            row('Camera',entry.import.cameraFile)
+        end
+        if entry.music and not v.audio_ready then row('Music',L('REFAudio unavailable')) end
+        if entry.expression then row('Expression',L(v.expression)) end
+        y=cache_button(v,y)
+    end
+    return y
+end
+
+local category,radius,search,page=1,4,'',1
+local group,query=1,''
+local groups={'All','Large monster','Small monster','Wildlife','Fish'}
+local radii={5,10,20,30,50,100,math.huge}
+local angles={'-150°','-120°','-90°','-60°','-30°','0°','+30°','+60°','+90°','+120°','+150°','180°'}
+local adjust,previous=false,nil
+
+local function lineup(v,y)
+    local w,cast=W.width,v.cast
+    W.box(0,y,w,54,W.slate)
+    W.text(20,y+16,L('Lineup')..'   '..#cast..' / '..Formation.limit,W.paper,19,w-170)
+    if Formation.slot(cast,cast.index) then
+        if W.button('Remove dancer',w-164,y+9,144,34) then v.action='remove' end
+    elseif previous and W.button('Cancel add',w-148,y+9,128,34) then
+        cast.index,previous=previous,nil
+    end
+    y=y+54
+    local cols=W.compact and 2 or 3
+    local width=(w-40+8)/cols
+    for i=1,Formation.limit do
+        local col=(i-1)%cols
+        if col==0 then W.box(0,y,w,50,W.slate) end
+        local slot=Formation.slot(cast,i)
+        local name=slot and (slot.dancer and slot.dancer.name or L('Hunter'))
+        if W.seat(i,20+col*width,y,width-8,name,i==cast.index) then
+            if Formation.slot(cast,cast.index) then previous=cast.index end
+            cast.index=i
+        end
+        if col==cols-1 then y=y+50 end
+    end
+    local slot=Formation.slot(cast,cast.index)
+    if slot then previous=nil end
+    if #cast>1 then
+        W.box(0,y,w,44,W.slate)
+        local controls=W.compact and 0 or 284
+        local col=math.min(150,(w-controls)*.34)
+        local picked,n=W.combo('Formation',20,y,col,cast.layout,localized(Formation.layouts))
+        if picked then cast.layout=n end
+        W.text(32+col,y+8,L('Spacing'),W.muted,14,60)
+        cast.spacing=W.slider('Spacing',94+col,y,w-controls-114-col,cast.spacing,.6,2.5,'%.2fx')
+        if W.compact and slot then
+            y=y+44
+            W.box(0,y,w,44,W.slate)
+        end
+        if slot then
+            local x=W.compact and 20 or w-292
+            local size=(w-x-54)/2
+            if W.button('Adjust',x,y,size,32,nil,L(adjust and 'Close offsets' or 'Adjust')) then adjust=not adjust end
+            if W.button('Solo',x+size+8,y,size+26,32) then v.action='solo' end
+        end
+        y=y+44
+    end
+    if adjust and #cast>1 and slot then
+        W.box(0,y,w,138,W.slate)
+        W.text(20,y+8,L('Facing'),W.muted,15,95)
+        local turned,index=W.combo('Stage rotation',118,y,105,6+(slot.angle or 0)//30,angles)
+        if turned then slot.angle=(index-6)*30 end
+        if W.button('Reset slot',w-128,y,108,32) then slot.x,slot.z,slot.angle=nil,nil,nil end
+        W.text(20,y+51,L('Side (m)'),W.muted,15,95)
+        W.text(20,y+93,L('Depth (m)'),W.muted,15,95)
+        slot.x=W.slider('Side (m)',118,y+43,w-138,slot.x or 0,-12,12,'%.2f')
+        slot.z=W.slider('Depth (m)',118,y+85,w-138,slot.z or 0,-12,12,'%.2f')
+        y=y+130
+    end
+    return y
+end
+
+local function catalog(v,y)
+    local w,cast=W.width,v.cast
+    local col=math.min(152,(w-140)*.32)
+    W.box(0,y,w,W.compact and 100 or 56,W.slate)
+    W.box(20,y,w-40,1,W.line)
+    W.text(20,y+18,L('Summon'),W.paper,17,88)
+    local changed,i=W.combo('Model category',116,y+12,col,group,localized(groups))
+    if changed then group=i end
+    local width=W.compact and w-146-col or math.min(190,(w-146-col)*.38)
+    local edited,value=W.search(126+col,y+12,width,query,'Search by name or ID','Model search')
+    if edited then query=value end
+    local rows=Virtual.filter(groups[group],query)
+    local prompt=L('Choose for seat')..' '..cast.index
+    local labels={#rows==0 and L('No matching model') or prompt}
+    for j,row in ipairs(rows) do
+        local label=('%03d   %s   /   %s'):format(row.id,row.name,row.code)
+        if row.addon then label=label..'   ·   '..L('Add-on') end
+        if row.reason then label=L(row.reason)..'   ·   '..label
+        elseif row.family then label=label..'   ·   '..L(row.family)
+        else label=label..'   ·   '..L('Simple')..L(row.motion) end
+        labels[j+1]=label
+    end
+    local x=W.compact and 20 or 136+col+width
+    if W.compact then y=y+44 end
+    local picked,n=W.combo('Catalog',x,y+12,w-x-20,1,labels)
+    local row=picked and rows[n-1]
+    if row then
+        if row.reason then notify(row.reason)
+        else v.action,v.value='dancer',Virtual.selection(row,row.name..L(' (virtual)')) end
+    end
+    return y+56
+end
+
+local function nearby(v,y,selected)
+    local w,cast=W.width,v.cast
+    local col=math.min(152,(w-140)*.55)
+    W.box(0,y,w,W.compact and 100 or 56,W.slate)
+    W.box(20,y,w-40,1,W.line)
+    W.text(20,y+18,L('Nearby'),W.paper,17,88)
+    local changed,next_kind=W.combo('Category',116,y+12,col,category,localized(Dancers.kinds))
+    if changed then category,page=next_kind,1 end
+    local distance=W.compact and w-146-col or 102
+    local resized,next_radius=W.combo('Radius',126+col,y+12,distance,radius,{'5 m','10 m','20 m','30 m','50 m','100 m',L('All')})
+    if resized then radius,page=next_radius,1 end
+    local x=W.compact and 20 or 136+col+distance
+    if W.compact then y=y+44 end
+    local edited,value=W.search(x,y+12,w-x-110,search,'Search by name or ID','Nearby search')
+    if edited then search,page=value,1 end
+    Dancers.request(W.button('Refresh',w-100,y+12,80,32))
+    y=y+56
+    local rows=Dancers.filter(Dancers.rows or {},Dancers.kinds[category],radii[radius],search)
+    local pages=math.max(1,math.ceil(#rows/5))
+    page=math.min(page,pages)
+    if #rows==0 then
+        W.box(0,y,w,54,W.slate)
+        W.text(20,y+14,L(Dancers.error or (Dancers.rows and 'No dancers nearby' or 'Scanning...')),W.muted)
+        return y+54
+    end
+    for i=(page-1)*5+1,math.min(page*5,#rows) do
+        local row=rows[i]
+        local used=Formation.occupied(cast,row.kind~='Hunter' and row or nil)
+        local active=used==cast.index and (row.kind=='Hunter' or selected and row.context==selected.context and row.unique==selected.unique)
+        local taken=used and used~=cast.index
+        W.box(0,y,w,54,W.slate)
+        W.box(20,y,w-40,1,W.field)
+        if active then W.box(8,y+9,3,36,W.peach) end
+        W.text(20,y+7,row.name,active and W.peach or W.paper,17,w-226)
+        local sub=L(row.kind)
+        if row.family then sub=sub..'   ·   '..L(row.family) end
+        if row.low then sub=sub..'   ·   '..L('Low stance') end
+        if row.name~=row.code and row.kind~='Hunter' and row.kind~='Palico' then sub=sub..'   /   '..row.code end
+        W.text(20,y+31,sub,row.low and W.peach or W.muted,13,w-156)
+        W.text(w-216,y+9,('%.1f m'):format(row.distance),W.muted,15,76,'right')
+        if active or taken or row.reason then
+            W.text(w-136,y+18,taken and L('In group')..' '..used or L(row.reason or 'Selected'),active and W.peach or W.muted,14,116,'right')
+        elseif W.button('Choose '..row.code,w-118,y+10,98,34,nil,L(Formation.slot(cast,cast.index) and 'Replace' or 'Add')..' '..cast.index) then
+            v.action=row.kind=='Hunter' and 'hunter' or 'dancer'
+            v.value=row
+        end
+        y=y+54
+    end
+    W.box(0,y,w,50,W.slate)
+    if page>1 and W.button('Previous page',20,y+6,96,32) then page=page-1 end
+    if page<pages and W.button('Next page',w-116,y+6,96,32) then page=page+1 end
+    if pages>1 then
+        local labels={}
+        for i=1,pages do labels[i]=i..' / '..pages end
+        local picked,n=W.combo('Page',w/2-52,y+6,104,page,labels)
+        if picked then page=n end
+    end
+    return y+50
+end
+
+local stages=Formation.stages
+M.themes={Sakura='Veranda',Jade='Festival',Eclipse='Dock',Rooftop='Rooftop',Garden='Garden',
+    Dollhouse='Dollhouse',['Pumpkin Castle']='Castle',['Sunset Studio']='Sundown',['Moonlit Garden']='Moonlit'}
+local descriptions={'Original location','Soft shadows and neutral light','Mirror floor and music spectrum',
+    'Cherry boughs above a moonlit lake','Lantern festival above the city','Orbital dock and a rising planet',
+    'Cafe lights above the city skyline','Sunset through the conservatory arches',
+    'A lavender dollhouse with soft lights','Floating pumpkins and a moonlit iron gate',
+    'Sunset clouds and suspended lights','White roses and moonlight on wet stone'}
+local function stage(v,y)
+    local w,cast=W.width,v.cast
+    local i=1
+    for j,id in ipairs(stages) do if id==cast.studio then i=j end end
+    W.box(0,y,w,119,W.slate)
+    if v.current then
+        heading(y+18,L(stages[i]),L('Stop to change stage'))
+    else
+        W.text(20,y+20,L('Stage preview'),W.paper,17,w*.4)
+        local changed,choice=W.combo('Stage',w*.42,y+11,w*.58-20,i,localized(stages))
+        if changed then i=choice;cast.studio=choice>1 and stages[choice] or nil end
+    end
+    W.text(20,y+57,L(descriptions[i]),W.peach,16,w-40)
+    if cast.studio then W.text(20,y+84,L('Studio camera'),W.muted,14,w-40) end
+    y=y+119
+    if i>2 then y=lighting(y) end
+    return y
+end
+
+local function dancers(v,y)
+    local w,cast=W.width,v.cast
+    if v.current then
+        if v.current.studio and v.current.studio.night then y=lighting(y) end
+        W.box(0,y,w,54+32*#v.current.actors,W.slate)
+        heading(y+16,L('Stop to change dancers'),'')
+        for i,a in ipairs(v.current.actors) do
+            local name=a.dancer and a.dancer.name or L('Hunter')
+            W.text(20,y+16+32*i,(a.seat or i)..'    '..name,W.paper,15,w*.55-24)
+            W.text(w*.55,y+16+32*i,L(a.expression_status),W.muted,14,w*.45-20,'right')
+        end
+        return y+54+32*#v.current.actors
+    end
+    y=lineup(v,y)
+    local slot=Formation.slot(cast,cast.index)
+    local selected=slot and slot.dancer
+    local hunter=not Formation.occupied(cast,nil)
+    local right=hunter and 134 or 0
+    W.box(0,y,w,46,W.slate)
+    if cast.studio or #cast>1 or not slot or selected and selected.virtual then
+        local hint=cast.studio and 'Studio camera' or (#cast>1 or not slot) and 'Group at hunter' or 'Summon at hunter on Play'
+        W.text(20,y+9,L(hint),W.muted,15,w-40-right)
+    elseif W.switch('NPC at hunter',20,y-3,w-40-right,g.npc_at_hunter) then set('npc_at_hunter',not g.npc_at_hunter) end
+    if hunter and W.button('Back to hunter',w-144,y,124,32,nil,L(slot and 'Back to hunter' or 'Add hunter')) then v.action='hunter' end
+    y=y+46
+    if selected and #cast==1 then
+        W.box(0,y,w,44,W.slate)
+        W.text(26,y+7,L('Stage rotation'),W.paper,16,w-182)
+        local turned,i=W.combo('Stage rotation',w-144,y,124,6+(slot.angle or 0)//30,angles)
+        if turned then slot.angle=(i-6)*30 end
+        y=y+44
+    end
+    y=catalog(v,y)
+    return nearby(v,y,selected)
+end
+
+local function body(v)
+    nav(v.current,v.link)
+    local s=v.current
+    local entry=s and s.entry or v.entries[v.index]
+    local y=54
+    if v.queued or v.pending then
+        W.box(0,y,W.width,70,W.slate)
+        local label=v.queued and L('Up next')..'   '..v.names[v.queued.index] or L('Loading')
+        if v.pending and v.pending.loading_slot then
+            local i=v.pending.loading_slot
+            label=label..'  '..i..' / '..#v.pending.members..'    '..v.pending.members[i].dancer.name
+        end
+        W.text(20,y+23,label,W.paper,18,W.width-155)
+        if (v.queued or v.pending and not v.pending.stop) and W.button('Stop',W.width-120,y+18,100,34) then v.action='cancel' end
+        return y+70
+    end
+    if s and s.follow and not s.recovery and not (v.link and tab=='Link') then
+        W.box(0,y,W.width,84,W.slate)
+        W.text(20,y+18,L('Following')..'   '..s.entry.name,W.paper,18,W.width-172)
+        W.text(20,y+49,string.format('%.2f s    ·    %.2fx',s.time,s.speed),W.peach,15,W.width-172)
+        if W.button('Leave dance',W.width-142,y+18,122,38) then v.action='Stop' end
+        return y+84
+    end
+    if v.link and tab=='Link' and not (s and s.recovery) then return v.link.draw(v,y) end
+    y=header(v,s,entry)
+    local playing=s and not s.end_rendered and not s.recovery
+    if playing and not entry.pose then y=transport(s,y) end
+    if tab=='Settings' then y=settings(y,s)
+    elseif tab=='Stage setup' then y=stage(v,y)
+    elseif tab=='Dancers' then y=dancers(v,y)
+    else
+        if s then y=player(s,y) else y=library(v,entry,y) end
+        if tab=='Library' and (not s or (playing and not s.link_room)) then
+            y=song(s and s.options or v.options,entry,s,y,#v.cast>1 or v.cast.studio)
+        end
+    end
+
+    local status=v.status
+    if notice and os.clock()<expires then status=notice
+    elseif Library.error then status=Library.error
+    elseif v.importing then status='Importing...'
+    elseif s and s.paused then status='Paused'
+    elseif not s and v.group<=4 and not rawget(_G,'wds_import') then status='Import requires WDSImport.dll and game restart'
+    end
+    if entry and entry.import and entry.import.warning then status=entry.import.warning end
+    local w=W.width
+    W.box(0,y,w,40,W.ink)
+    local width=g.language=='en' and 268 or 246
+    W.text(20,y+12,L(status),W.muted,14,w-width-52)
+    W.text(w-width-20,y+12,credits[g.language] or credits.zh,W.muted,14,width,'right')
+    y=y+40
+    for _,err in ipairs(v.errors) do
+        W.box(0,y,w,29,W.slate)
+        W.text(18,y+6,L('Import failed')..'   '..err.name..'  ·  '..L(err.error),W.peach,14,w-36)
+        y=y+29
+    end
+    return y
+end
+
+function M.draw(v)
+    W.dragging=false
+    W.begin()
+    local ok,height=pcall(body,v)
+    W.finish(ok and height or 30)
+    if not ok then error(height) end
+    return v.action,v.value
+end
+return M

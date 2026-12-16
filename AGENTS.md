@@ -1,8 +1,8 @@
-# MHWS-Vmd-Player
+# Wilds Dance Studio
 
-2026-12-10
+2026-12-15
 
-- `autorun/` 是 REFramework Lua 插件，入口为 `MHWS_VMD_Player.lua`。离线转换和诊断在 `tools/`，Python 测试在 `tests/`。未发现统一包管理器。
+- `autorun/` 是 REFramework Lua 插件，入口为 `WildsDanceStudio.lua`。两个 C++ 插件在 `native/`，使用 CMake 构建。离线转换和打包在 `tools/`，Python 测试在 `tests/`。
 - `profiles/` 存放配置，`fixtures/` 保存样本和历史实机记录，`probes/` 存放探针，`docs/` 和 `.learnings/` 记录历史决策。
 - 按改动范围选择测试，可用 `python -m unittest discover -s tests -p "test_<模块>.py"`。区分离线数值、游戏内读回与视觉验收。
 - 工作区与游戏安装目录分开。分析时保留原始报告，部署时核对脚本及其输入所属版本。

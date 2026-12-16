@@ -1,4 +1,4 @@
-# MHWS VMD Player 自动加载与动作转换
+# Wilds Dance Studio 自动加载与动作转换
 
 ## 安装和升级
 
@@ -8,9 +8,18 @@
 
 本地完整包预装 85 个 Kawaii 姿势、Unity 舞蹈《Halloween Devil》和 VMD 舞蹈《Kawaikute Gomen - Full》。后者的原始 ReadMe 标有禁止再分发，公开上传前需确认另有授权。
 
+### 旧版迁移
+
+已经使用 WildsDanceStudio 目录时跳过本节。迁移前退出游戏，备份旧的播放器文件。
+
+1. 把 `reframework/data/MHWS_VMD_Player` 更名为 `WildsDanceStudio`。如果新目录已经存在，先分开备份并核对同名文件。保留 `Songs`、`Cache`、`settings.json`、`library.json` 和已有的单曲配置。
+2. 把 `library.json`、`song_settings.json` 以及自定义 `background.json` 内路径前缀中的 `MHWS_VMD_Player` 改为 `WildsDanceStudio`。音频和动作内容保持原样，缓存按内容复用。
+3. 将旧的 `autorun/MHWS_VMD_Player.lua`、同名模块目录和 `plugins` 下的 `MHWSVmdImport.dll`、`MHWSVmdLink.dll` 移出 `reframework`。保留其他插件共用的 REFAudio。
+4. 安装新版播放器及配套舞台。旧材质记录了贴图路径，仅给美术资源目录改名会丢贴图。验证新版正常后再归档旧的 `natives/STM/Art/MHWS_VMD_Player`。
+
 ### 统一曲库目录
 
-进入单人模式，在平地站稳，打开 **Script Generated UI → MHWS VMD Player**。将动作放入 `reframework/data/MHWS_VMD_Player/Songs/` 下的对应目录，点击 **曲库 → 刷新**。选择歌曲或姿势，再点 **播放**。启动或重载脚本也会扫描。插件不自行搬移旧曲库，升级时按下表移动自己的曲目目录，保留其中的音乐、镜头和其他文件。
+进入单人模式，在平地站稳，打开 **Script Generated UI → Wilds Dance Studio**。将动作放入 `reframework/data/WildsDanceStudio/Songs/` 下的对应目录，点击 **曲库 → 刷新**。选择歌曲或姿势，再点 **播放**。启动或重载脚本也会扫描。插件不自行搬移旧曲库，升级时按下表移动自己的曲目目录，保留其中的音乐、镜头和其他文件。
 
 | 动作分类 | 直接投放 | 一曲一目录 |
 |---|---|---|
@@ -47,11 +56,11 @@
 | 联机 / Link | 联机测试版提供同厅配对、跟跳和组舞功能，详见[联机使用说明](link.md) |
 | 设置 / Settings | 音乐、镜头、表情、自动接触、播放速度、单曲循环、舞蹈和姿势的 UI 显隐、姿势视角、界面语言和快捷键 |
 
-设置页的更改直接写入 `MHWS_VMD_Player/settings.json`，曲库中的播放顺序也保存在此处。新安装时镜头默认开启，快捷键默认关闭。已有设置保留。播放速度和循环可在播放时调整，音乐、镜头、表情及自动接触从下次开播生效。旧版单曲配置中的同名全局字段不再参与选曲。
+设置页的更改直接写入 `WildsDanceStudio/settings.json`，曲库中的播放顺序也保存在此处。新安装时镜头默认开启，快捷键默认关闭。已有设置保留。播放速度和循环可在播放时调整，音乐、镜头、表情及自动接触从下次开播生效。旧版单曲配置中的同名全局字段不再参与选曲。
 
 **曲库 → 单曲设置** 位于选曲区下方，点击展开后可调整音量、镜头位置与避障、播放区间、三轨延迟、变速保调、音乐尾声和背景。普通播放中可在 **播放 → 单曲设置** 继续调整可用项。房间开播前请先调好单曲设置。
 
-单曲调整自动写入 `MHWS_VMD_Player/song_settings.json`。拖动滑块时会合并连续写入，松开后保存。无需手动点保存。保调、尾声和背景在开播前设置。
+单曲调整自动写入 `WildsDanceStudio/song_settings.json`。拖动滑块时会合并连续写入，松开后保存。无需手动点保存。保调、尾声和背景在开播前设置。
 
 ### 选择舞者
 
@@ -75,7 +84,7 @@
 
 这九座布景位于开场位置上方 96 米，物件随舞者体型和远景净空扩展。**场景亮度** 控制布景与地面，**灯效亮度** 调节各自的动态光效和落脚反馈，**舞者补光** 调节人物正面和轮廓。场景里的自然日照和游戏反射设置仍会影响明暗及倒影。画面过亮时可先下调场景亮度。舞者与镜头停止后交还游戏。
 
-新版资产在 `natives/STM/Art/MHWS_VMD_Player/Scenes/`。更新时一并覆盖 Lua 与 natives，保留 Veranda、Festival、Dock、Rooftop、Garden、Dollhouse、Castle、Sundown、Moonlit、Shared 目录和共享的 WhiteStudio 纹理。旧版的 Sakura、Jade、Eclipse 和 Scenes/Estuary 目录不再加载。
+新版资产在 `natives/STM/Art/WildsDanceStudio/Scenes/`。更新时一并覆盖 Lua 与 natives，保留 Veranda、Festival、Dock、Rooftop、Garden、Dollhouse、Castle、Sundown、Moonlit、Shared 目录和共享的 WhiteStudio 纹理。旧版的 Sakura、Jade、Eclipse 和 Scenes/Estuary 目录不再加载。
 
 #### 星潮夜幕
 
@@ -99,9 +108,9 @@
 
 远处的三层星光以不同速度漂移和明灭，星尘沿倾斜的星云盘旋，流星会间歇划过。青色和粉色波浪灯带反向运动，交替起伏的吊灯与蓝紫光幕共同构成远景。近景特写中可能只看见局部，想看地面外圈可用较远的编队镜头。
 
-播放页的 **灯效** 显示 **音乐频谱** 时，播放器按歌曲源时间读取当前配乐，遵循单曲音乐延迟、跳转、倍速与循环，暂停时灯光定格。音量调到零也能保留频谱。关闭音乐、没有配乐或音频分析不可用时，显示 **舞曲时间轴**，按动作时间播放预设灯效。升级时须同时替换 `MHWSVmdImport.dll`、Lua 和舞台文件，再重启游戏。
+播放页的 **灯效** 显示 **音乐频谱** 时，播放器按歌曲源时间读取当前配乐，遵循单曲音乐延迟、跳转、倍速与循环，暂停时灯光定格。音量调到零也能保留频谱。关闭音乐、没有配乐或音频分析不可用时，显示 **舞曲时间轴**，按动作时间播放预设灯效。升级时须同时替换 `WDSImport.dll`、Lua 和舞台文件，再重启游戏。
 
-十一座舞台共用部分网格和材质，请保留整个 `natives/STM/Art/MHWS_VMD_Player/` 目录。
+十一座舞台共用部分网格和材质，请保留整个 `natives/STM/Art/WildsDanceStudio/` 目录。
 
 #### 白色摄影棚
 
@@ -174,9 +183,9 @@
 
 **随从猫** 只列出自己当前在场的随从。营地里的其他猫在 **猫型 NPC** 下选择。可以直接使用现有 VMD 和动作包，播放器会按猫的骨架调整腿部弯曲、落脚、位移和配套镜头。猫型舞者不使用人形指端接触，停止时直接回到原来的动作。部分服装或替换模型的脚底可能与实际接地点有偏差。
 
-原版随从猫可在 **设置 → 表情** 开启后播放眨眼、单眼眨眼、笑脸、眉形和五个元音的近似口型。安装时保留 `reframework/data/MHWS_VMD_Player/palico_face.json`。播放器使用随从猫自己的面部骨骼，已导入的曲目无需重新转换。曲目需有对应表情轨。替换模型若移除了原生 `OtomoFace`，仍可播放身体动作。营地的猫型 NPC 暂未适配表情。
+原版随从猫可在 **设置 → 表情** 开启后播放眨眼、单眼眨眼、笑脸、眉形和五个元音的近似口型。安装时保留 `reframework/data/WildsDanceStudio/palico_face.json`。播放器使用随从猫自己的面部骨骼，已导入的曲目无需重新转换。曲目需有对应表情轨。替换模型若移除了原生 `OtomoFace`，仍可播放身体动作。营地的猫型 NPC 暂未适配表情。
 
-开启 **设置 → 表情** 后，兼容的人形 NPC 可按曲目表情轨眨眼、微笑和张嘴。少女荒野（Wilds Makeover Project）使用同一 NPC 的面部骨骼驱动替换模型。安装时保留包内的 `reframework/data/MHWS_VMD_Player/npc_face.json`。不同头模的表情幅度会有差异，动作文件没有表情轨时不自动生成表情。
+开启 **设置 → 表情** 后，兼容的人形 NPC 可按曲目表情轨眨眼、微笑和张嘴。少女荒野（Wilds Makeover Project）使用同一 NPC 的面部骨骼驱动替换模型。安装时保留包内的 `reframework/data/WildsDanceStudio/npc_face.json`。不同头模的表情幅度会有差异，动作文件没有表情轨时不自动生成表情。
 
 ### 播放时的界面
 
@@ -199,7 +208,7 @@ REF 菜单在成功开播时自动收起。中途用自己的 REF 菜单键即�
 | Track details | 查看资源路径、来源和识别结果。动作与镜头时长相差超过 1 秒时播放面板提示核对版本 |
 | 播放快捷键 / Playback shortcuts | 在设置中开启后，按 Ctrl + F6 暂停或继续、Ctrl + F7 停止、Ctrl + F8 下一曲。手柄按住左摇杆键配合十字键上、下、右。断线重连时先松开组合键。游戏原输入不被屏蔽 |
 
-列表单独保存在 `MHWS_VMD_Player/library.json`。搜索结果、播放顺序和快捷键开关不写入单曲设置。游戏内菜单和其他 MOD 可能占用同一按键。
+列表单独保存在 `WildsDanceStudio/library.json`。搜索结果、播放顺序和快捷键开关不写入单曲设置。游戏内菜单和其他 MOD 可能占用同一按键。
 
 ### 手势、鞋底和场景
 

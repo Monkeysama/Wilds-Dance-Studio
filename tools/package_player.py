@@ -1,4 +1,4 @@
-"""Build the complete MHWS VMD Player release from project files only."""
+"""Build the complete Wilds Dance Studio release from project files only."""
 import argparse
 from pathlib import Path
 import re
@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT=Path(__file__).resolve().parents[1]
 DIST=ROOT/'dist'
-ENTRY=ROOT/'autorun/MHWS_VMD_Player.lua'
+ENTRY=ROOT/'autorun/WildsDanceStudio.lua'
 RELEASE=ROOT/'release'
 PLUGINS=RELEASE/'reframework/plugins'
 
@@ -16,28 +16,28 @@ def modules(path=ENTRY,seen=None):
         seen=set()
     if path not in seen:
         seen.add(path)
-        for name in re.findall(r"""(?:require\(|pcall\(require,\s*)['"]MHWS_VMD_Player\.([A-Za-z0-9_]+)""",
+        for name in re.findall(r"""(?:require\(|pcall\(require,\s*)['"]WildsDanceStudio\.([A-Za-z0-9_]+)""",
                                path.read_text(encoding='utf8')):
-            modules(ROOT/'autorun/MHWS_VMD_Player'/(name+'.lua'),seen)
+            modules(ROOT/'autorun/WildsDanceStudio'/(name+'.lua'),seen)
     return seen
 
 
 def release_files(dll,link,*,core=False):
     runtime=Path('reframework')
-    data=runtime/'data/MHWS_VMD_Player'
+    data=runtime/'data/WildsDanceStudio'
     contact=ROOT/'profiles/hand_contacts/kawaikute_gomen.json'
     files={runtime/path.relative_to(ROOT):path for path in modules()}
-    files.update({runtime/'plugins/MHWSVmdImport.dll':dll,
+    files.update({runtime/'plugins/WDSImport.dll':dll,
                   data/'target_hands.json':ROOT/'profiles/target_hands.json',
                   data/'target_shoes.json':ROOT/'profiles/target_shoes.json',
                   data/'npc_face.json':ROOT/'profiles/npc_face.json',
                   data/'palico_face.json':ROOT/'profiles/palico_face.json',
                   data/'known_contacts.json':contact,
-                  runtime/'plugins/MHWSVmdLink.dll':link})
+                  runtime/'plugins/WDSLink.dll':link})
     if core:
         files[Path('THIRD_PARTY_NOTICES.txt')]=ROOT/'THIRD_PARTY_NOTICES.txt'
         return files
-    studio=Path('natives/STM/Art/MHWS_VMD_Player/WhiteStudio')
+    studio=Path('natives/STM/Art/WildsDanceStudio/WhiteStudio')
     for name in ('studio.mesh.241111606','studio.mdf2.45','marble_em.tex.241106027',
                  'stone_albd.tex.241106027','stone_nrro.tex.241106027',
                  'arch_em.tex.241106027','arch_albd.tex.241106027','arch_nrro.tex.241106027',
@@ -99,18 +99,17 @@ def release_files(dll,link,*,core=False):
     }.items():
         for name in names.split():
             files[folder/name]=RELEASE/folder/name
-    background=ROOT/'fixtures/MHWS_VMD_Player/halloween_devil_2026-12-11/background'
     for name in ('background.mesh.241111606','background.mdf2.45','atos.tex.241106027',
                  'nrro180.tex.241106027',*(f'atlas_{i:02}_em.tex.241106027' for i in range(18))):
         path=studio.parent/'HalloweenDevil'/name
-        files[path]=background/path
+        files[path]=RELEASE/path
     return files
 
 
-def package(dll=PLUGINS/'MHWSVmdImport.dll',link=PLUGINS/'MHWSVmdLink.dll',*,core=False):
-    panel=(ENTRY.parent/'MHWS_VMD_Player/player_panel.lua').read_text(encoding='utf8')
+def package(dll=PLUGINS/'WDSImport.dll',link=PLUGINS/'WDSLink.dll',*,core=False):
+    panel=(ENTRY.parent/'WildsDanceStudio/player_panel.lua').read_text(encoding='utf8')
     version,author=re.search(r"local version,author='v(\d+\.\d+\.\d+)','([^']+)'",panel).groups()
-    info=(f'name=MHWS VMD Player\nversion={version}\nauthor={author}\n'
+    info=(f'name=Wilds Dance Studio\nversion={version}\nauthor={author}\n'
           'description=Play VMD and Unity dances and poses in Monster Hunter Wilds. '
           'Requires REFramework. '+('Core only.\n' if core else 'REFAudio included.\n'))
     files=release_files(dll,link,core=core)
@@ -119,7 +118,7 @@ def package(dll=PLUGINS/'MHWSVmdImport.dll',link=PLUGINS/'MHWSVmdLink.dll',*,cor
             raise FileNotFoundError(src)
     DIST.mkdir(exist_ok=True)
     suffix='-core' if core else ''
-    archive=DIST/f'MHWS-VMD-Player-v{version}{suffix}.zip'
+    archive=DIST/f'Wilds-Dance-Studio-v{version}{suffix}.zip'
     with ZipFile(archive,'w',compression=ZIP_DEFLATED,compresslevel=9) as z:
         z.writestr('modinfo.ini',info)
         for name,src in sorted(files.items()):
@@ -129,8 +128,8 @@ def package(dll=PLUGINS/'MHWSVmdImport.dll',link=PLUGINS/'MHWSVmdLink.dll',*,cor
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('dll',type=Path,nargs='?',default=PLUGINS/'MHWSVmdImport.dll')
-    parser.add_argument('--link',type=Path,default=PLUGINS/'MHWSVmdLink.dll')
+    parser.add_argument('dll',type=Path,nargs='?',default=PLUGINS/'WDSImport.dll')
+    parser.add_argument('--link',type=Path,default=PLUGINS/'WDSLink.dll')
     parser.add_argument('--core',action='store_true',help='Exclude local art, third-party audio and song packs')
     args=parser.parse_args()
     print(package(args.dll,args.link,core=args.core))

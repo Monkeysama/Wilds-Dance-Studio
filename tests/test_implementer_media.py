@@ -19,12 +19,12 @@ class MediaTests(unittest.TestCase):
     def setUp(self):
         self.lua=LuaRuntime()
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
-        self.lua.execute("package.path=base..';'..package.path; Camera=require('MHWS_VMD_Player.implementer_camera')")
+        self.lua.execute("package.path=base..';'..package.path; Camera=require('WildsDanceStudio.implementer_camera')")
 
     def test_music_priority_stays_inside_each_folder(self):
         self.lua.execute('''
-            local Library=require('MHWS_VMD_Player.implementer_library')
-            local dir='MHWS_VMD_Player/Songs/Unity/'
+            local Library=require('WildsDanceStudio.implementer_library')
+            local dir='WildsDanceStudio/Songs/Unity/'
             fs={glob=function()return {dir..'A/motion.json',dir..'B/motion.json',
                 dir..'A/music.ogg',dir..'A/music.wav',dir..'B/music.mp3',dir..'B/music.wav'} end}
             local entries=Library.scan()
@@ -34,7 +34,7 @@ class MediaTests(unittest.TestCase):
 
     def test_library_filters_are_literal_and_preserve_a_visible_selection(self):
         self.lua.execute('''
-            local Library=require('MHWS_VMD_Player.implementer_library')
+            local Library=require('WildsDanceStudio.implementer_library')
             local entries={{source=2,path='a',name='VMD - Dance'},{source=2,path='b',name='VMD - Kawaikute Gomen'},
                 {source=3,path='c',name='See Tinh'},{source=3,path='d',name='Up & Down'}}
             local filtered,names,index=Library.filter(entries,2,'vmd','b')

@@ -3,9 +3,9 @@ import unittest
 from tests import test_implementer_player as player
 
 SCENE = r"""
-local Rig=require('MHWS_VMD_Player.implementer_rig')
-local D=require('MHWS_VMD_Player.dancers')
-local Feet=require('MHWS_VMD_Player.foot_plant')
+local Rig=require('WildsDanceStudio.implementer_rig')
+local D=require('WildsDanceStudio.dancers')
+local Feet=require('WildsDanceStudio.foot_plant')
 local hunter_call=transform.call
 viewer={draw=true,pos={x=0,y=0,z=0}}
 function viewer:call(k,v)
@@ -112,7 +112,7 @@ class DancerTests(unittest.TestCase):
 
     def test_only_nearby_is_paged_and_catalog_has_independent_search(self):
         self.lua.execute("""
-            local D=require('MHWS_VMD_Player.dancers')
+            local D=require('WildsDanceStudio.dancers')
             for i=2,6 do
                 D.rows[i]={id=80+i,kind='Human NPC',name='NPC_A'..i,code='NPC_A'..i,distance=i}
             end
@@ -143,7 +143,7 @@ class DancerTests(unittest.TestCase):
     def test_nearby_selection_follows_actor_on_refresh_and_blocks_busy_rows(self):
         self.lua.execute("""
             select_npc()
-            local D=require('MHWS_VMD_Player.dancers')
+            local D=require('WildsDanceStudio.dancers')
             table.insert(D.rows,1,{id=78,kind='Human NPC',name='Busy',code='NPC_B',distance=3,reason='Busy'})
             local seen={}
             imgui.button=function(id) seen[id]=true;return false end
@@ -190,8 +190,8 @@ class DancerTests(unittest.TestCase):
 
     def test_turn_dancer_and_camera_together_in_place_and_at_hunter(self):
         self.lua.execute("""
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
-            local D=require('MHWS_VMD_Player.dancers')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
+            local D=require('WildsDanceStudio.dancers')
             for _,relocate in ipairs({false,true}) do
                 staging=true
                 selected.angle=90
@@ -221,7 +221,7 @@ class DancerTests(unittest.TestCase):
     def test_stage_reset_restores_cog_and_preserves_already_hidden_hunter(self):
         self.lua.execute("""
             staging=true;viewer.draw=false
-            require('MHWS_VMD_Player.playback_controls').global.npc_at_hunter=true
+            require('WildsDanceStudio.playback_controls').global.npc_at_hunter=true
             start_npc();assert(joints.COG.p.x<0,report)
             callbacks.reset()
             assert(not viewer.draw and joints.COG.p.x==.1 and npc.rate==-1)
@@ -232,7 +232,7 @@ class DancerTests(unittest.TestCase):
             staging=true
             viewer.pos={x=-3,y=1,z=7}
             npc.scale={x=.9142857,y=.9142857,z=.9142857}
-            require('MHWS_VMD_Player.playback_controls').global.npc_at_hunter=true
+            require('WildsDanceStudio.playback_controls').global.npc_at_hunter=true
             start_npc()
             for _,key in ipairs({'x','y','z'}) do
                 local p=joints.COG.p[key]+(key=='y' and -.2 or joints.Hip.p[key])
@@ -285,7 +285,7 @@ class DancerTests(unittest.TestCase):
             start_npc();assert(not face.mesh.enabled)
             assert(not faded.mesh.enabled and partial.alpha==.4)
             click('Stop');tick(.2)
-            require('MHWS_VMD_Player.playback_controls').global.npc_at_hunter=true
+            require('WildsDanceStudio.playback_controls').global.npc_at_hunter=true
             click('Play');tick(.3)
             assert(face.mesh.enabled and hair.mesh.enabled,report)
             assert(not hidden.mesh.enabled and not other.mesh.enabled)
@@ -321,7 +321,7 @@ class DancerTests(unittest.TestCase):
             start_npc()
             assert(lod.level==6)
             click('Stop');tick(.2)
-            require('MHWS_VMD_Player.playback_controls').global.npc_at_hunter=true
+            require('WildsDanceStudio.playback_controls').global.npc_at_hunter=true
             click('Play');tick(.3)
             assert(lod.level==0 and motion.value==0,report)
             lod.level=6
@@ -333,10 +333,10 @@ class DancerTests(unittest.TestCase):
 
     def test_npc_with_a_missing_face_does_not_borrow_hunter_sks(self):
         self.lua.execute("""
-            local E=require('MHWS_VMD_Player.implementer_expression')
+            local E=require('WildsDanceStudio.implementer_expression')
             local consulted=false
             E.supported=function() consulted=true;return true end
-            local scan=require('MHWS_VMD_Player.implementer_library')
+            local scan=require('WildsDanceStudio.implementer_library')
             local original=scan.scan
             scan.scan=function()
                 local entries=original()
@@ -355,7 +355,7 @@ class DancerTests(unittest.TestCase):
 
     def test_search_category_radius_compose_with_sorted_results(self):
         self.lua.execute("""
-            local D=require('MHWS_VMD_Player.dancers')
+            local D=require('WildsDanceStudio.dancers')
             local rows={{name='Dancer',kind='Palico',distance=1,code='Otomo_00'},selected}
             assert(#D.filter(rows,'All',4.99,'')==1)
             assert(D.filter(rows,'All',5,'npc_a')[1]==selected)
@@ -366,7 +366,7 @@ class DancerTests(unittest.TestCase):
     def test_reorder_pause_and_switch_back(self):
         self.lua.execute("""
             select_npc()
-            local D=require('MHWS_VMD_Player.dancers')
+            local D=require('WildsDanceStudio.dancers')
             D.rows={{name='Other',kind='Human NPC',code='B',id=95,distance=1},selected}
             click('Play');tick(.1)
             assert(measured==77 and motion.value==0 and npc_motion.value==1 and npc.rate==0,report)
@@ -379,8 +379,8 @@ class DancerTests(unittest.TestCase):
 
     def test_camera_and_body_use_the_offset_npc_center(self):
         self.lua.execute("""
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
-            local D=require('MHWS_VMD_Player.dancers')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
+            local D=require('WildsDanceStudio.dancers')
             local rig={cog={position={x=.8,y=.97,z=0}},hip={x=0,y=0,z=0}}
             local actor={x=0,y=3,z=0}
             local root={w=0,x=0,y=1,z=0}
@@ -413,7 +413,7 @@ class DancerTests(unittest.TestCase):
 
     def test_missing_lobby_still_checks_session_activity(self):
         self.lua.execute("""
-            local D=require('MHWS_VMD_Player.dancers')
+            local D=require('WildsDanceStudio.dancers')
             offline=true
             creating=true;assert(not D.solo());creating=false
             online_lobby=true;assert(not D.solo());online_lobby=false

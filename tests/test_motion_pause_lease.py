@@ -44,7 +44,7 @@ class MotionPauseLeaseTest(unittest.TestCase):
         self.lua = LuaRuntime()
         self.lua.execute(HARNESS)
         self.g = self.lua.globals()
-        self.lease = self.lua.execute((ROOT / 'autorun/MHWS_VMD_Player/motion_pause_lease.lua').read_text(encoding='utf-8'))
+        self.lease = self.lua.execute((ROOT / 'autorun/WildsDanceStudio/motion_pause_lease.lua').read_text(encoding='utf-8'))
 
     def test_capture_pause_and_exact_false_restore(self):
         lease = self.lease.prepare(self.g.transform)

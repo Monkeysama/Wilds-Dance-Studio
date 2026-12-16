@@ -157,7 +157,7 @@ int read_cache(lua_State* L) {
     size_t n=0;
     auto raw=lua_tolstring(L,1,&n);
     std::string_view path(raw?raw:"",n);
-    constexpr std::string_view prefix="MHWS_VMD_Player/Cache/2-";
+    constexpr std::string_view prefix="WildsDanceStudio/Cache/2-";
     if (path.size()!=prefix.size()+64+5 || path.substr(0,prefix.size())!=prefix ||
         path.substr(n-5)!=".json" || path.substr(prefix.size(),64).find_first_not_of("0123456789abcdef")!=path.npos ||
         !lua_istable(L,2)) {

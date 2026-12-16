@@ -13,7 +13,7 @@ constexpr DWORD unicode_file=0x80000000, byte_position=0, frequency=1, volume=2;
 constexpr DWORD stopped=0, paused=3;
 constexpr DWORD decode=0x200000,prescan=0x20000,stream_end=0x80000000;
 struct ChannelInfo {DWORD hz,channels,flags,type,resolution,plugin,sample;const char* file;};
-constexpr auto stream_type="MHWS_VMD_Player.Audio";
+constexpr auto stream_type="WildsDanceStudio.Audio";
 
 struct Bass {
     DWORD (WINAPI *open)(BOOL,const void*,Bytes,Bytes,DWORD);
@@ -298,5 +298,5 @@ void bind_audio(lua_State* L) {
     lua_pushcfunction(L,spectrum);lua_setfield(L,-2,"spectrum");
     lua_pushcfunction(L,readback);lua_setfield(L,-2,"readback");
     lua_pushcfunction(L,close_song);lua_setfield(L,-2,"close");
-    lua_setglobal(L,"mhws_vmd_audio");
+    lua_setglobal(L,"wds_audio");
 }

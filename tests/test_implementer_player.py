@@ -9,7 +9,7 @@ from tests.test_motion_pause_lease import HARNESS
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'fixtures/MHWS_VMD_Player/rig_profile_candidate_2026-10-02.json'
-SONGS = Path(os.getenv('MHWS_SONGS', ROOT/'fixtures/Songs'))
+SONGS = Path(os.getenv('WDS_SONGS', ROOT/'fixtures/Songs'))
 
 def motion_file(name):
     if 'MMD_ANIMATIONS' in os.environ:
@@ -59,7 +59,7 @@ re={on_application_entry=function(n,f)callbacks[n]=f end,
     on_pre_application_entry=function(n,f)callbacks[n]=f end,
     on_pre_gui_draw_element=function(f)callbacks.gui=f end,
     on_draw_ui=function(f)callbacks.ui=f end,on_script_reset=function(f)callbacks.reset=f end}
-fs={glob=function()return {'MHWS_VMD_Player/Songs/Unity/See Tinh/motion.json'} end,
+fs={glob=function()return {'WildsDanceStudio/Songs/Unity/See Tinh/motion.json'} end,
     write=function(_,text) report=text end}
 json={load_file=function()return data end}
 log={info=function()end,error=function(s)last_error=s end}
@@ -122,8 +122,8 @@ class PlayerTests(unittest.TestCase):
         self.g.base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("package.path=base..';'..package.path")
         self.lua.execute(HARNESS+ENGINE)
-        self.lua.execute((ROOT/'autorun/MHWS_VMD_Player.lua').read_bytes())
-        self.lua.execute("require('MHWS_VMD_Player.playback_controls').global.language='en'")
+        self.lua.execute((ROOT/'autorun/WildsDanceStudio.lua').read_bytes())
+        self.lua.execute("require('WildsDanceStudio.playback_controls').global.language='en'")
 
     def restored(self):
         self.assertEqual(self.g.motion.value,0)
@@ -135,7 +135,7 @@ class PlayerTests(unittest.TestCase):
     def test_vmd_refresh_publishes_only_ready_entries_and_reads_one_cache(self):
         self.lua.execute(r'''
             local result,scans,opened=nil,0,0
-            mhws_vmd_import={
+            wds_import={
                 refresh=function() scans=scans+1 end,
                 poll=function() return result end
             }
@@ -152,19 +152,19 @@ class PlayerTests(unittest.TestCase):
                 return false,i
             end
             function json.load_file(path)
-                assert(path=='MHWS_VMD_Player/Cache/raw.json',path)
+                assert(path=='WildsDanceStudio/Cache/raw.json',path)
                 opened=opened+1
                 data.expression={tracks={blink={{0,1}}}}
                 return data
             end
-            local expr=require('MHWS_VMD_Player.implementer_expression')
+            local expr=require('WildsDanceStudio.implementer_expression')
             expr.open=function(raw) seen=raw; return {tracks={}} end
             expr.available=function()return false end
             click(nil)
             click('Refresh')
             assert(scans==1)
             tick(.1)
-            result={{name='Test',path='MHWS_VMD_Player/Cache/raw.json',expression=true,reference='Built-in'},
+            result={{name='Test',path='WildsDanceStudio/Cache/raw.json',expression=true,reference='Built-in'},
                     {name='Broken',error='truncated'}}
             tick(.5);click(nil)
             assert(#choices==1 and active:find('Test') and table.concat(notice):find('Broken'))
@@ -215,7 +215,7 @@ class PlayerTests(unittest.TestCase):
             imgui.pop_id=function() assert(#stack>0);stack[#stack]=nil end
             imgui.tree_node=function(label)
                 item(label)
-                if label=='MHWS VMD Player' and player_open then imgui.push_id(label);return true end
+                if label=='Wilds Dance Studio' and player_open then imgui.push_id(label);return true end
                 return false
             end
             imgui.tree_pop=imgui.pop_id
@@ -264,9 +264,9 @@ class PlayerTests(unittest.TestCase):
 
     def test_background_load_is_shared_with_spectator_and_can_be_cancelled_before_binding(self):
         self.lua.execute("""
-            local path='MHWS_VMD_Player/Cache/2-'..string.rep('a',64)..'.json'
+            local path='WildsDanceStudio/Cache/2-'..string.rep('a',64)..'.json'
             local reads=0
-            mhws_vmd_import={refresh=function()end,poll=function()return {{name='Sample',path=path}}end,
+            wds_import={refresh=function()end,poll=function()return {{name='Sample',path=path}}end,
                 read_cache=function(file,dest)
                     assert(file==path)
                     reads=reads+1
@@ -281,8 +281,8 @@ class PlayerTests(unittest.TestCase):
             assert(motion.value==0 and writes==0 and reads==1)
             click('Stop');tick(.4)
             assert(motion.value==0 and writes==0)
-            local view=require('MHWS_VMD_Player.link_view')
-            local roster=require('MHWS_VMD_Player.link_roster')
+            local view=require('WildsDanceStudio.link_view')
+            local roster=require('WildsDanceStudio.link_roster')
             roster.resolve=function()return transform end
             local f={entry={path=path},track=1}
             assert(not view.open({},f))
@@ -299,7 +299,7 @@ class PlayerTests(unittest.TestCase):
     def test_hunter_loss_stops_only_the_players_audio_channel(self):
         self.lua.execute(r'''
             fs.glob=function(path)
-                if path:find('Songs',1,true) then return {'MHWS_VMD_Player/Songs/Unity/See Tinh/motion.json','MHWS_VMD_Player/Songs/Unity/See Tinh/music.ogg'} end
+                if path:find('Songs',1,true) then return {'WildsDanceStudio/Songs/Unity/See Tinh/motion.json','WildsDanceStudio/Songs/Unity/See Tinh/music.ogg'} end
                 return {}
             end
             local command,ack,stream
@@ -314,7 +314,7 @@ class PlayerTests(unittest.TestCase):
             local write=fs.write
             fs.write=function(path,value)
                 if not path:find('command.txt',1,true) then return write(path,value) end
-                assert(path=='REFAudio/clients/mhws_vmd_player/command.txt')
+                assert(path=='REFAudio/clients/wilds_dance_studio/command.txt')
                 command=value
                 local boot,session,request,action=value:match('^([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)')
                 ack=table.concat({boot,session,request,'0','ok','-'},'\t')
@@ -331,7 +331,7 @@ class PlayerTests(unittest.TestCase):
 
     def test_stance_corrects_clearance_and_drift_but_releases_a_lift(self):
         self.lua.execute("""
-            local feet=require('MHWS_VMD_Player.foot_plant')
+            local feet=require('WildsDanceStudio.foot_plant')
             local p=Vector3f.new
             local geo={L={Thigh=p(.1,-.05,0),Knee=p(0,-.4,.1),Shin=p(0,0,0),
                 Foot=p(0,-.4,-.1),Instep=p(0,-.05,.1),Toe=p(0,-.05,.05)}}
@@ -349,11 +349,11 @@ class PlayerTests(unittest.TestCase):
                 for _,s in ipairs({'L','R'})do bones[s..'_Foot'].ik={0,bones.Hip.wpos[2],0} end
                 frames[i+1]={time=i/30,bones=bones}
             end
-            local Clip=require('MHWS_VMD_Player.implementer_clip')
+            local Clip=require('WildsDanceStudio.implementer_clip')
             local clip=Clip.open({frames=frames,frameCount=#frames,fps=30,bindMap=bind,boneList=keys})
             local plan=feet.prepare(clip,geo,stand,1.08)
             local function ankle(i)
-                local Q=require('MHWS_VMD_Player.body_foot_orientation')
+                local Q=require('WildsDanceStudio.body_foot_orientation')
                 local pose,offset,frame,world,f=Clip.sample(clip,i/30,channels)
                 feet.apply(plan,pose,offset,world,frame,f)
                 local thigh=pose.L_Thigh
@@ -394,10 +394,10 @@ class PlayerTests(unittest.TestCase):
     def test_return_waits_for_live_terrain_phase_and_can_be_interrupted(self):
         g=self.g
         self.lua.execute("""
-            local rig=require('MHWS_VMD_Player.implementer_rig')
-            local feet=require('MHWS_VMD_Player.foot_plant')
-            local walk=require('MHWS_VMD_Player.return_walk')
-            local input=require('MHWS_VMD_Player.return_input')
+            local rig=require('WildsDanceStudio.implementer_rig')
+            local feet=require('WildsDanceStudio.foot_plant')
+            local walk=require('WildsDanceStudio.return_walk')
+            local input=require('WildsDanceStudio.return_input')
             local position=Vector3f.new(0,0,0)
             local old=transform.call
             function transform:call(method,arg)
@@ -540,7 +540,7 @@ class PlayerTests(unittest.TestCase):
                     return old(self,m,arg)
                 end
             end
-            local terrain=require('MHWS_VMD_Player.foot_terrain_probe')
+            local terrain=require('WildsDanceStudio.foot_terrain_probe')
             terrain.ground_reader=function()return function()return 0 end end
             click('Play');tick(0)
             assert(report:find('Grounding on'),report)

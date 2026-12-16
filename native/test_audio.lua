@@ -1,4 +1,4 @@
-local audio=assert(mhws_vmd_audio)
+local audio=assert(wds_audio)
 local a=assert(audio.open('music.ogg',.25,1))
 local b=assert(audio.open('music.ogg',.5,1))
 assert(not audio.spectrum(b,0))

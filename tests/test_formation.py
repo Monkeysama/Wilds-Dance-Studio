@@ -14,8 +14,8 @@ class LayoutTests(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("""
             package.path=base..';'..package.path
-            F=require('MHWS_VMD_Player.formation')
-            Q=require('MHWS_VMD_Player.body_foot_orientation')
+            F=require('WildsDanceStudio.formation')
+            Q=require('WildsDanceStudio.body_foot_orientation')
             viewer={call=function(_,method)
                 if method=='get_Position' then return {x=5,y=2,z=-4} end
                 return {x=0,y=math.sqrt(.5),z=0,w=math.sqrt(.5)}
@@ -142,9 +142,9 @@ function npc:call(k,v)
     if k=='getJointByName' then return npc_joints[v] end
     return nget(self,k,v)
 end
-local terrain=require('MHWS_VMD_Player.foot_terrain_probe')
+local terrain=require('WildsDanceStudio.foot_terrain_probe')
 terrain.ground_reader=function()return function(p)return p.x>0 and .12 or -.06 end end
-read_player=require('MHWS_VMD_Player.implementer_player')
+read_player=require('WildsDanceStudio.implementer_player')
 function group()
     local actors=select(20,read_player())
     return actors
@@ -172,14 +172,14 @@ class DuoPlaybackTests(unittest.TestCase):
 
     def test_pose_move_is_camera_relative_render_only_and_temporary(self):
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=4,name='pose',path='pose',pose=true}} end
-            require('MHWS_VMD_Player.foot_plant').pose=function()end
+            require('WildsDanceStudio.foot_plant').pose=function()end
             data.frames[2].bones=data.frames[1].bones
             local view={w=math.sqrt(.5),x=0,y=math.sqrt(.5),z=0}
             local cam={call=function(self,k) if k=='get_Rotation' then return view end;return self end}
             sdk.get_primary_camera=function()return cam end
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             local function near(x,y,z)
                 assert(Q.distance(joints.COG.p,{x=x,y=y,z=z})<.00001,report)
             end
@@ -205,9 +205,9 @@ class DuoPlaybackTests(unittest.TestCase):
 
     def test_pose_move_preserves_formation_and_accounts_for_actor_scale(self):
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=4,name='pose',path='pose',pose=true}} end
-            require('MHWS_VMD_Player.foot_plant').pose=function()end
+            require('WildsDanceStudio.foot_plant').pose=function()end
             data.frames[2].bones=data.frames[1].bones
             npc.scale={x=.8,y=.5,z=1.2}
             click('Refresh');pair()
@@ -215,7 +215,7 @@ class DuoPlaybackTests(unittest.TestCase):
             local moved={['##Pose X']=.48,['##Pose Y']=-.05,['##Pose Z']=-.6}
             imgui.slider_float=function(k,v)return moved[k]~=nil,moved[k] or v end
             click('Library');tick(.25)
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             assert(Q.distance(joints.COG.p,Q.add(a,{x=.48,y=-.05,z=-.6}))<.00001)
             assert(Q.distance(npc_joints.COG.p,Q.add(b,{x=.6,y=-.1,z=-.5}))<.00001)
             assert(npc.pos.x==3 and npc.pos.z==4 and viewer.pos.x==0)
@@ -241,7 +241,7 @@ class DuoPlaybackTests(unittest.TestCase):
 
     def test_nonconsecutive_seats_use_their_own_tracks(self):
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=2,name='duet',path='1',tracks={{path='1',file='Motion 1'},{path='2',file='Motion 2'}}}} end
             click('Refresh');click('Dancers');member(5);click('Choose NPC_A')
             click('Play');tick(.1)
@@ -255,7 +255,7 @@ class DuoPlaybackTests(unittest.TestCase):
         extra['frames'][1]['bones']['Hip']['wrot']=[1,0,0,0]
         self.lua.globals().extra=self.lua.table_from(extra,recursive=True)
         self.lua.execute("""
-            local lib=require('MHWS_VMD_Player.implementer_library')
+            local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=2,name='duet',path='1',tracks={{path='1',file='Motion 1'},{path='2',file='Motion 2'}}}} end
             json.load_file=function(p)return p=='1' and data or extra end
             click('Refresh');pair();tick(1.6)
@@ -268,7 +268,7 @@ class DuoPlaybackTests(unittest.TestCase):
 
     def test_calibrate_independent_arms_from_one_source_rotation_per_key_and_frame(self):
         self.lua.execute("""
-            local clip=require('MHWS_VMD_Player.implementer_clip')
+            local clip=require('WildsDanceStudio.implementer_clip')
             local world=clip.world
             local reads=0
             clip.world=function(...)reads=reads+1;return world(...)end
@@ -285,8 +285,8 @@ class DuoPlaybackTests(unittest.TestCase):
 
     def test_hunter_and_npc_share_transport_but_not_motion_or_stage(self):
         self.lua.execute("""
-            local controls=require('MHWS_VMD_Player.playback_controls').global
-            local clock=require('MHWS_VMD_Player.playback_clock')
+            local controls=require('WildsDanceStudio.playback_controls').global
+            local clock=require('WildsDanceStudio.playback_clock')
             local sample=clock.sample
             local ticks=0
             clock.sample=function(...) ticks=ticks+1;return sample(...) end
@@ -349,10 +349,10 @@ class DuoPlaybackTests(unittest.TestCase):
     def test_switch_song_rechecks_the_entire_group_in_the_gap(self):
         self.lua.execute("""
             fs.glob=function(p)
-                if p:find('Songs') then return {'MHWS_VMD_Player/Songs/Unity/See Tinh/motion.json','MHWS_VMD_Player/Songs/Unity/Song B/motion.json'} end
+                if p:find('Songs') then return {'WildsDanceStudio/Songs/Unity/See Tinh/motion.json','WildsDanceStudio/Songs/Unity/Song B/motion.json'} end
                 return {}
             end
-            require('MHWS_VMD_Player.return_input').poll=function()return false end
+            require('WildsDanceStudio.return_input').poll=function()return false end
             click('Refresh');pair()
             click('Next');tick(.25);returned()
             time=.7;tick(.8)
@@ -436,7 +436,7 @@ function sdk.find_type_definition()
         end}
     end}
 end
-first='MHWS VMD Virtual Dancer'
+first='WDS Virtual Dancer'
 second=first..' 2'
 function load(count)
     for i=1,count do
@@ -526,8 +526,8 @@ class GroupCameraTests(unittest.TestCase):
         lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         lua.execute("""
             package.path=base..';'..package.path
-            local C=require('MHWS_VMD_Player.implementer_camera')
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local C=require('WildsDanceStudio.implementer_camera')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             local zero={x=0,y=0,z=0}
             local identity={w=1,x=0,y=0,z=0}
             local g={origin=zero,yaw=identity,layout='Circle',points={},hip_bias=-.8}
@@ -557,9 +557,9 @@ class GroupCameraTests(unittest.TestCase):
         lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         lua.execute("""
             package.path=base..';'..package.path
-            local F=require('MHWS_VMD_Player.formation')
-            local C=require('MHWS_VMD_Player.implementer_camera')
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local F=require('WildsDanceStudio.formation')
+            local C=require('WildsDanceStudio.implementer_camera')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             local viewer={call=function(_,k)return {x=0,y=0,z=0,w=1} end}
             local c=F.new()
             c.layout=2;c[2]={}
@@ -585,9 +585,9 @@ class GroupCameraTests(unittest.TestCase):
         lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         lua.execute("""
             package.path=base..';'..package.path
-            local F=require('MHWS_VMD_Player.formation')
-            local C=require('MHWS_VMD_Player.implementer_camera')
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            local F=require('WildsDanceStudio.formation')
+            local C=require('WildsDanceStudio.implementer_camera')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             local viewer={call=function(_,k)return {x=0,y=0,z=0,w=1} end}
             local cast=F.new()
             cast[2]={angle=90,x=.2};cast[3]={angle=-30,z=-1};cast[4]={}
@@ -623,18 +623,18 @@ class GroupCameraTests(unittest.TestCase):
     def test_single_audio_stream_and_auto_camera_without_camera_file(self):
         player.PlayerTests.setUp(self)
         self.lua.execute(test_dancers.SCENE+DUO+"""
-            local config=require('MHWS_VMD_Player.playback_controls').global
+            local config=require('WildsDanceStudio.playback_controls').global
             config.camera=true
-            local terrain=require('MHWS_VMD_Player.foot_terrain_probe')
+            local terrain=require('WildsDanceStudio.foot_terrain_probe')
             terrain.camera_reader=function()end
             local rate={opened=0,updated=0,closed=0}
-            mhws_vmd_audio={
+            wds_audio={
                 open=function()rate.opened=rate.opened+1;return 55,1 end,
                 update=function(id)assert(id==55);rate.updated=rate.updated+1;return .05*rate.updated,'Playing' end,
                 close=function(id)assert(id==55);rate.closed=rate.closed+1 end
             }
             fs.glob=function(path)
-                if path:find('Songs',1,true) then return {'MHWS_VMD_Player/Songs/Unity/See Tinh/motion.json','MHWS_VMD_Player/Songs/Unity/See Tinh/music.ogg'} end
+                if path:find('Songs',1,true) then return {'WildsDanceStudio/Songs/Unity/See Tinh/motion.json','WildsDanceStudio/Songs/Unity/See Tinh/music.ogg'} end
                 return {}
             end
             local cam={p={x=1,y=0,z=2},q={x=0,y=0,z=0,w=1},fov=32,get_address=function()return 80 end}

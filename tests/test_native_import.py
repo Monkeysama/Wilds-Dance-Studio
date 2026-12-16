@@ -14,7 +14,7 @@ from tools.convert_vmd import convert
 from tools.source_pose import ZERO, IDENTITY
 
 ROOT=Path(__file__).resolve().parents[1]
-HOST=Path(os.getenv('MHWS_IMPORT_TEST',ROOT/'native/build/Release/import_test.exe')).resolve()
+HOST=Path(os.getenv('WDS_IMPORT_TEST',ROOT/'native/build/Release/import_test.exe')).resolve()
 PMX=next((ROOT/'test model').glob('*.pmx'),None)
 UNITY_SAMPLES=ROOT/'fixtures/MHWS_VMD_Player/static_pose_2026-12-10/yixiafanshang2'
 
@@ -55,7 +55,7 @@ class NativeImport(unittest.TestCase):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.cwd=Path(temp.name)
-        self.root=self.cwd/'reframework/data/MHWS_VMD_Player'
+        self.root=self.cwd/'reframework/data/WildsDanceStudio'
         self.songs=self.root/'Songs/VMD'
         self.songs.mkdir(parents=True)
 
@@ -142,7 +142,7 @@ class NativeImport(unittest.TestCase):
         rows=self.scan()
         script=self.cwd/'load.lua'
         script.write_text("""
-            local api=mhws_vmd_import
+            local api=wds_import
             local ok,err=api.read_cache('../not-a-cache.json',{})
             assert(ok==false and err=='Invalid motion cache request')
             api.refresh()
@@ -228,7 +228,7 @@ class NativeImport(unittest.TestCase):
         (self.songs/'flat_镜头.vmd').write_bytes(camera())
         self.assertEqual(len(self.scan()),2)
         self.assertEqual(self.details['flat.vmd'][:3],
-                         ['MHWS_VMD_Player/Songs/VMD/flat.mp3','flat.vmd','flat_镜头.vmd'])
+                         ['WildsDanceStudio/Songs/VMD/flat.mp3','flat.vmd','flat_镜头.vmd'])
 
     def test_empty_zero_morph_and_extra_neutral_center(self):
         (self.songs/'blank.vmd').write_bytes(body()+struct.pack('<I15sIf',1,b'',0,0))

@@ -1,6 +1,6 @@
 package.path=project..'/autorun/?.lua;'..package.path
-local importer=assert(mhws_vmd_import)
-local library=require('MHWS_VMD_Player.implementer_library')
+local importer=assert(wds_import)
+local library=require('WildsDanceStudio.implementer_library')
 fs={glob=function()return {} end}
 importer.refresh(os.getenv('CLEAN_UNUSED')=='1')
 local deadline=os.clock()+45

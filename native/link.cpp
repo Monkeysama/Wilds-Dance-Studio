@@ -32,6 +32,7 @@ struct Presence {
     bool (__cdecl* set)(void*,const char*,const char*)=nullptr;
     const char* (__cdecl* get)(void*,uint64,const char*)=nullptr;
     void (__cdecl* request)(void*,uint64)=nullptr;
+    // Keep discovery compatible with the existing room protocol.
     static constexpr auto key="mhws_vmd_pair";
     bool published=false;
 
@@ -233,7 +234,7 @@ void bind(lua_State* L) {
         {"send",send_packet},{"receive",receive},{"close",close_one},{"stop",stop},{nullptr,nullptr}};
     luaL_newlib(L,fns);
     lua_pushboolean(L,1);lua_setfield(L,-2,"symmetric");
-    lua_setglobal(L,"mhws_vmd_link");
+    lua_setglobal(L,"wds_link");
 }
 }
 extern "C" __declspec(dllexport) void reframework_plugin_required_version(REFrameworkPluginVersion* v){

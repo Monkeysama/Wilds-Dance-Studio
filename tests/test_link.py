@@ -16,8 +16,8 @@ class LinkTests(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("""
             package.path=base..';'..package.path
-            R=require('MHWS_VMD_Player.link_roster')
-            S=require('MHWS_VMD_Player.link_sync')
+            R=require('WildsDanceStudio.link_roster')
+            S=require('WildsDanceStudio.link_sync')
             a='2-'..string.rep('a',64)
             b='2-'..string.rep('b',64)
             duet={name='Song',import={motionId=a},tracks={{motionId=a,path='one'},{motionId=b,path='two'}}}
@@ -58,7 +58,7 @@ class LinkTests(unittest.TestCase):
 
     def test_back_mount_display_and_restore_ignore_originally_hidden_meshes(self):
         self.lua.execute("""
-            local G=require('MHWS_VMD_Player.hunter_accessories')
+            local G=require('WildsDanceStudio.hunter_accessories')
             Quaternion={new=function(w,x,y,z)return {x=x,y=y,z=z,w=w}end}
             Vector3f={new=function(x,y,z)return {x=x,y=y,z=z}end}
             local zero=Vector3f.new(0,0,0)
@@ -98,7 +98,7 @@ class LinkTests(unittest.TestCase):
 
     def test_auto_pairing_requires_positive_steam_opt_in(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local a,b=76561198000000011,76561198000000012
             local me={short='A',hunter=1}
             local friend={short='B',hunter=2}
@@ -131,7 +131,7 @@ class LinkTests(unittest.TestCase):
 
     def test_discovery_visits_every_unloaded_member_even_after_refresh_timer(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local users={{hunter=1,user=1,slot=1,short='A',platform=2,self=true}}
             for i=2,50 do users[i]={hunter=i,user=i,slot=i,short=tostring(i),platform=2} end
             local rows=R.match(users,{{hunter=1,slot=1,master=true,actor=1}})
@@ -151,17 +151,17 @@ class LinkTests(unittest.TestCase):
 
     def test_unloaded_peer_keeps_clock_and_rebinds_at_current_time(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
-            package.loaded['MHWS_VMD_Player.player_widgets']={}
+            local P=require('WildsDanceStudio.link_peers')
+            package.loaded['WildsDanceStudio.player_widgets']={}
             local now,closed=1,0
             local remote=76561198000000011
             local api={self=function()return remote+1 end,now=function()return now end,
                 nonce=function()return '12345678'end,dial=function()return 7 end,
                 accept=function()end,state=function()return 3,remote end,send=function()return true end,
                 receive=function()end,close=function()closed=closed+1 end}
-            mhws_vmd_link=api
-            local C=require('MHWS_VMD_Player.link_client')
-            local V=require('MHWS_VMD_Player.link_view')
+            wds_link=api
+            local C=require('WildsDanceStudio.link_client')
+            local V=require('WildsDanceStudio.link_view')
             local me={hunter=1,user=1,slot=1,short='A',platform=2,self=true}
             local other={hunter=2,user=2,slot=2,short='B',platform=2,self=false}
             local master={hunter=1,slot=1,master=true,actor=1}
@@ -203,7 +203,7 @@ class LinkTests(unittest.TestCase):
 
     def test_pair_without_a_model_then_leave_lobby(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local A={short='A',hunter=1}
             local B={short='B',hunter=2,user=3,slot=1}
             local rows={count=2,me=A,choices={B},members={B=B},peers={}}
@@ -225,19 +225,19 @@ class LinkTests(unittest.TestCase):
 
     def test_direct_pair_rechecks_the_preview_and_never_picks_from_a_crowd(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local a,b=76561198000000011,76561198000000012
             local own={short='A',hunter=1}
             local friend={short='B',hunter=2,slot=3,actor=4}
             local rows={count=2,me=own,choices={friend},peers={B=friend},members={B=friend},visible={friend}}
             local sent,scans,checks=0,0,0
-            package.loaded['MHWS_VMD_Player.player_widgets']={}
-            mhws_vmd_link={symmetric=true,advertise=function()return true end,listen=function()return true end,
+            package.loaded['WildsDanceStudio.player_widgets']={}
+            wds_link={symmetric=true,advertise=function()return true end,listen=function()return true end,
                 self=function()return a end,nonce=function()return '12345678' end,now=function()return 2 end,
                 dial=function(id)assert(id==b);sent=sent+1;return 45 end}
             R.scan=function()scans=scans+1;return rows end
             R.identify=function(_,me,key)checks=checks+1;assert(key==friend);return {id=b,key=key}end
-            local C=require('MHWS_VMD_Player.link_client')
+            local C=require('WildsDanceStudio.link_client')
             local preview=assert(P.duo(rows))
             rows.count=3
             assert(not P.duo(rows))
@@ -255,7 +255,7 @@ class LinkTests(unittest.TestCase):
 
     def test_unilateral_marker_still_allows_verified_incoming_request(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local a,b=76561198000000011,76561198000000012
             local me,other={short='A',hunter=1},{short='B',hunter=2}
             local rows={me=me,members={B=other},choices={other},visible={other},peers={B=other}}
@@ -286,17 +286,17 @@ class LinkTests(unittest.TestCase):
     def test_auto_share_and_room_membership_only_for_connected_peers(self):
         self.lua.execute("""
             local sent={}
-            local Room=require('MHWS_VMD_Player.link_room')
-            package.loaded['MHWS_VMD_Player.player_widgets']={}
-            package.loaded['MHWS_VMD_Player.playback_controls']={global={}}
-            mhws_vmd_link={now=function()return 19 end,send=function(h,msg)
+            local Room=require('WildsDanceStudio.link_room')
+            package.loaded['WildsDanceStudio.player_widgets']={}
+            package.loaded['WildsDanceStudio.playback_controls']={global={}}
+            wds_link={now=function()return 19 end,send=function(h,msg)
                 sent[h]=msg;return true
             end}
-            local C=require('MHWS_VMD_Player.link_client')
+            local C=require('WildsDanceStudio.link_client')
             local partner={id=2,handle=32,key={short='SECOND'},auth=true,offset=0}
             local third={id=3,handle=33,key={short='THIRD'}}
             C.session={id=1,me={short='HOST'},peers={[2]=partner,[3]=third},
-                api=mhws_vmd_link,session=0,seq=0}
+                api=wds_link,session=0,seq=0}
             C.publish({entry=duet,time=2,first=0,last=30,track=1,started=1,speed=1,options={}})
             local recv={}
             assert(S.receive(recv,sent[32],19) and recv.play.id==a and not sent[33])
@@ -322,14 +322,14 @@ class LinkTests(unittest.TestCase):
 
     def test_free_follow_reports_only_to_leader_and_stops_without_feedback(self):
         self.lua.execute("""
-            package.loaded['MHWS_VMD_Player.player_widgets']={}
+            package.loaded['WildsDanceStudio.player_widgets']={}
             local now=20
             local function device(mine,remote)
                 local sent={}
                 local api={now=function()return now end,send=function(h,msg)sent[h]=msg;return true end}
-                mhws_vmd_link=api
-                package.loaded['MHWS_VMD_Player.link_client']=nil
-                local C=require('MHWS_VMD_Player.link_client')
+                wds_link=api
+                package.loaded['WildsDanceStudio.link_client']=nil
+                local C=require('WildsDanceStudio.link_client')
                 local partner={auth=true,handle=remote,key={short='peer'},id=remote,offset=0}
                 C.session={id=mine,session=0,seq=0,api=api,peers={[remote]=partner,
                     [3]={auth=true,handle=3,key={short='other'},id=3,offset=0}}}
@@ -389,7 +389,7 @@ class LinkTests(unittest.TestCase):
 
     def test_three_seats_receive_stage_names_track_changes_and_readiness(self):
         self.lua.execute("""
-            local Room=require('MHWS_VMD_Player.link_room')
+            local Room=require('WildsDanceStudio.link_room')
             local r=Room.new(1,'HOST',3)
             assert(Room.configure(r,duet,1,1,{1}))
             assert(Room.join(r,2,'GUEST') and Room.join(r,3,'THIRD'))
@@ -426,7 +426,7 @@ class LinkTests(unittest.TestCase):
 
     def test_room_readiness_seats_and_disconnect(self):
         self.lua.execute("""
-            local Room=require('MHWS_VMD_Player.link_room')
+            local Room=require('WildsDanceStudio.link_room')
             local r=Room.new('host')
             assert(Room.join(r,'A') and Room.join(r,'B') and not Room.join(r,'A'))
             assert(Room.configure(r,duet,3,1,{1,2,1}))
@@ -462,7 +462,7 @@ class LinkTests(unittest.TestCase):
 
     def test_two_native_faces_are_isolated_and_restore_independently(self):
         self.lua.execute("""
-            local native=require('MHWS_VMD_Player.implementer_native_face')
+            local native=require('WildsDanceStudio.implementer_native_face')
             local input
             local function actor(key)
                 local a={get_address=function()return key end,values={[1]=.8,[2]=.7}}
@@ -502,7 +502,7 @@ class LinkTests(unittest.TestCase):
 
     def test_room_offer_identity_vote_and_countdown(self):
         self.lua.execute("""
-            local Room=require('MHWS_VMD_Player.link_room')
+            local Room=require('WildsDanceStudio.link_room')
             local r=Room.new(10)
             assert(Room.join(r,20) and Room.configure(r,duet,2,.8,{1,2}))
             local bytes=Room.offer(r,2)
@@ -530,7 +530,7 @@ class LinkTests(unittest.TestCase):
 
     def test_room_display_uses_local_leader_for_both_seats(self):
         self.lua.execute("""
-            local Room=require('MHWS_VMD_Player.link_room')
+            local Room=require('WildsDanceStudio.link_room')
             local function hunter(x)
                 return {call=function(_,m)
                     if m=='get_Position' then return {x=x,y=2,z=0} end
@@ -584,12 +584,12 @@ class LinkTests(unittest.TestCase):
         h=player.PlayerTests()
         h.setUp()
         h.lua.execute("""
-            mhws_vmd_link={now=function()return time end}
-            local link=require('MHWS_VMD_Player.link_client')
-            local view=require('MHWS_VMD_Player.link_view')
-            local rig=require('MHWS_VMD_Player.implementer_rig')
+            wds_link={now=function()return time end}
+            local link=require('WildsDanceStudio.link_client')
+            local view=require('WildsDanceStudio.link_view')
+            local rig=require('WildsDanceStudio.implementer_rig')
             local peer={key={short='guest'}}
-            require('MHWS_VMD_Player.link_roster').resolve=function()return transform end
+            require('WildsDanceStudio.link_roster').resolve=function()return transform end
             local v=view.open(peer.key,{peer=peer,entry={path='song'}})
             local point={lift=60}
             link.room={seats={{key=1},{key=2}},points={{},point}}
@@ -600,7 +600,7 @@ class LinkTests(unittest.TestCase):
                 if calls==1 then error('No standing terrain') end
                 return {L={},R={}}
             end
-            require('MHWS_VMD_Player.foot_plant').prepare=function(_,_,g)
+            require('WildsDanceStudio.foot_plant').prepare=function(_,_,g)
                 assert(g.L.floorFoot==0 and g.R.floorToe==0)
                 return {L={},R={},ground=g}
             end
@@ -614,8 +614,8 @@ class LinkTests(unittest.TestCase):
 
     def test_stage_lod_is_borrowed_for_only_the_same_remote_actor_and_released(self):
         self.lua.execute("""
-            local V=require('MHWS_VMD_Player.link_view')
-            local Rig=require('MHWS_VMD_Player.implementer_rig')
+            local V=require('WildsDanceStudio.link_view')
+            local Rig=require('WildsDanceStudio.implementer_rig')
             sdk={typeof=function(name)return name end}
             local id,level,writes,releases=8,6,0,0
             local lod={get_address=function()return id end}
@@ -650,8 +650,8 @@ class LinkTests(unittest.TestCase):
 
     def test_distant_remote_draw_is_restored_even_if_render_is_skipped(self):
         self.lua.execute("""
-            local V=require('MHWS_VMD_Player.link_view')
-            local Rig=require('MHWS_VMD_Player.implementer_rig')
+            local V=require('WildsDanceStudio.link_view')
+            local Rig=require('WildsDanceStudio.implementer_rig')
             sdk={typeof=function(name)return name end}
             local enabled,alpha,level=false,0,6
             local obj={get_address=function()return 13 end}
@@ -682,9 +682,9 @@ class LinkTests(unittest.TestCase):
 
     def test_leader_stop_after_poll_does_not_report_failed_rig(self):
         self.lua.execute("""
-            package.loaded['MHWS_VMD_Player.player_widgets']={}
-            mhws_vmd_link={now=function()return 5 end}
-            local link=require('MHWS_VMD_Player.link_client')
+            package.loaded['WildsDanceStudio.player_widgets']={}
+            wds_link={now=function()return 5 end}
+            local link=require('WildsDanceStudio.link_client')
             local p={auth=true,id=2,key={short='other'},session=8}
             link.session={id=1,peers={[2]=p}}
             link.views[2]={follow={peer=p,session=8},key=p.key}
@@ -694,12 +694,12 @@ class LinkTests(unittest.TestCase):
 
     def test_temporary_visibility_failure_rebinds_during_same_performance(self):
         self.lua.execute("""
-            package.loaded['MHWS_VMD_Player.player_widgets']={}
+            package.loaded['WildsDanceStudio.player_widgets']={}
             local now=5
-            mhws_vmd_link={now=function()return now end}
-            local link=require('MHWS_VMD_Player.link_client')
-            local P=require('MHWS_VMD_Player.link_peers')
-            local V=require('MHWS_VMD_Player.link_view')
+            wds_link={now=function()return now end}
+            local link=require('WildsDanceStudio.link_client')
+            local P=require('WildsDanceStudio.link_peers')
+            local V=require('WildsDanceStudio.link_view')
             local attempts=0
             V.open=function(key,follow)
                 attempts=attempts+1
@@ -720,7 +720,7 @@ class LinkTests(unittest.TestCase):
 
     def test_camera_suppression_does_not_unpair_or_reuse_a_replaced_slot(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local A,B={short='A',actor=21},{short='B',actor=24}
             local now,closed=1,0
             local api={now=function()return now end,self=function()return 55 end,
@@ -740,11 +740,11 @@ class LinkTests(unittest.TestCase):
 
     def test_free_follow_frames_only_the_matching_partner_on_both_sides(self):
         self.lua.execute("""
-            package.loaded['MHWS_VMD_Player.player_widgets']={}
-            mhws_vmd_link={now=function()return 1 end}
-            local link=require('MHWS_VMD_Player.link_client')
-            local camera=require('MHWS_VMD_Player.implementer_camera')
-            local Q=require('MHWS_VMD_Player.body_foot_orientation')
+            package.loaded['WildsDanceStudio.player_widgets']={}
+            wds_link={now=function()return 1 end}
+            local link=require('WildsDanceStudio.link_client')
+            local camera=require('WildsDanceStudio.implementer_camera')
+            local Q=require('WildsDanceStudio.body_foot_orientation')
             local yaw={w=1,x=0,y=0,z=0}
             local function actor(x)
                 return {get_address=function()return 23 end,call=function(_,m)
@@ -792,8 +792,8 @@ class LinkTests(unittest.TestCase):
         h=player.PlayerTests()
         h.setUp()
         h.lua.execute("""
-            local R=require('MHWS_VMD_Player.link_roster')
-            local V=require('MHWS_VMD_Player.link_view')
+            local R=require('WildsDanceStudio.link_roster')
+            local V=require('WildsDanceStudio.link_view')
             local a='2-'..string.rep('a',64)
             local entry={tracks={{path='wrong'},{path='right',motionId=a}}}
             local peer={session=1,received=10,offset=0,play={stamp=10,time=.1,speed=1,last=1}}
@@ -885,10 +885,10 @@ class LinkTests(unittest.TestCase):
 
     def test_identity_must_still_match_before_wait_or_dial(self):
         self.lua.execute("""
-            mhws_vmd_link={}
-            package.loaded['MHWS_VMD_Player.player_widgets']={}
-            package.loaded['MHWS_VMD_Player.playback_controls']={global={}}
-            local C=require('MHWS_VMD_Player.link_client')
+            wds_link={}
+            package.loaded['WildsDanceStudio.player_widgets']={}
+            package.loaded['WildsDanceStudio.playback_controls']={global={}}
+            local C=require('WildsDanceStudio.link_client')
             local me={short='ABC',hunter=1}
             local key={short='DEF',hunter=2}
             C.session={me=me}
@@ -908,7 +908,7 @@ class LinkTests(unittest.TestCase):
 
     def test_wrong_steam_account_or_hunter_fails_before_clock_sync(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local a,b=76561198000000011,76561198000000012
             local A,B={short='A',hunter=1},{short='B',hunter=2}
             local rows={me=A,members={B=B},peers={B=B}}
@@ -938,7 +938,7 @@ class LinkTests(unittest.TestCase):
 
     def test_connect_timeout_keeps_steam_reason_and_can_retry_without_redial(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local a,b=76561198000000011,76561198000000012
             local A,B={short='A',hunter=1},{short='B',hunter=2}
             local rows={me=A,members={B=B},peers={B=B}}
@@ -971,7 +971,7 @@ class LinkTests(unittest.TestCase):
 
     def test_symmetric_dials_reach_connected_after_identity_and_clock_checks(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local a,b=76561198000000011,76561198000000012
             local A,B={short='A',hunter=1},{short='B',hunter=2}
             local alice,bob={me=A,members={B=B},peers={B=B}},{me=B,members={A=A},peers={A=A}}
@@ -998,7 +998,7 @@ class LinkTests(unittest.TestCase):
 
     def test_mutual_profiles_clock_follow_and_actor_replacement(self):
         self.lua.execute("""
-            local P=require('MHWS_VMD_Player.link_peers')
+            local P=require('WildsDanceStudio.link_peers')
             local left,right=76561198000000011,76561198000000012
             local now,opens=0,0
             local function device(me,other,offset,inbox,outbox)
@@ -1053,8 +1053,8 @@ class LinkTests(unittest.TestCase):
         h.lua.execute("""
             local id='2-'..string.rep('a',64)
             local row={path='one',name='Dance',motionId=id,camera=true}
-            mhws_vmd_link={now=function()return time+100 end,send=function()return true end}
-            mhws_vmd_import={refresh=function()end,poll=function()return {row} end}
+            wds_link={now=function()return time+100 end,send=function()return true end}
+            wds_import={refresh=function()end,poll=function()return {row} end}
             data.camera={frames={{time=0,pos={0,1,3},rot={0,1,0,0},fov=50},
                 {time=1,pos={2,1,3},rot={0,1,0,0},fov=70}}}
             local q={w=1,x=0,y=0,z=0}
@@ -1076,14 +1076,14 @@ class LinkTests(unittest.TestCase):
                 if n:sub(1,4)=='set_' then self[n:sub(5)]=k else return self[n:sub(5)] end
             end
             sdk.get_primary_camera=function()return cam end
-            package.loaded['MHWS_VMD_Player.implementer_player']=nil
-            local observe=require('MHWS_VMD_Player.implementer_player')
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            local observe=require('WildsDanceStudio.implementer_player')
             tick(.01)
-            local l=require('MHWS_VMD_Player.link_client')
-            local prefs=require('MHWS_VMD_Player.playback_controls').global
+            local l=require('WildsDanceStudio.link_client')
+            local prefs=require('WildsDanceStudio.playback_controls').global
             local p={auth=true,handle=17,key={short='hunter'},id=7,session=3,received=100,offset=-100,
                 play={stamp=0,time=.25,paused=true,track=1,id=id,speed=1,first=0,last=1}}
-            l.session={api=mhws_vmd_link,peers={[7]=p},session=0,seq=0}
+            l.session={api=wds_link,peers={[7]=p},session=0,seq=0}
             l.rows={me={},peers={},choices={},visible={},count=2}
             l.poll=function()end
             l.render=function()end
@@ -1115,24 +1115,24 @@ class LinkTests(unittest.TestCase):
         g.duet_data=h.lua.table_from(player.small_clip(),recursive=True)
         h.lua.execute("""
             local out={}
-            mhws_vmd_link={now=function()return time+100 end,send=function(h,msg)
+            wds_link={now=function()return time+100 end,send=function(h,msg)
                 assert(h==17);out[#out+1]=msg;return true
             end}
             local id='2-'..string.rep('b',64)
             local first='2-'..string.rep('a',64)
-            mhws_vmd_import={refresh=function()end,poll=function()
+            wds_import={refresh=function()end,poll=function()
                 return {{path='one',name='Duet',motionId=first,tracks={
                     {path='one',motionId=first},{path='two',motionId=id}}}}
             end}
             duet_data.frames[2].bones.Hip.wpos={2,4,6}
             json.load_file=function(path)if path=='two' then return duet_data end;return data end
-            package.loaded['MHWS_VMD_Player.implementer_player']=nil
-            local observe=require('MHWS_VMD_Player.implementer_player')
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            local observe=require('WildsDanceStudio.implementer_player')
             tick(.01)
-            local l=require('MHWS_VMD_Player.link_client')
+            local l=require('WildsDanceStudio.link_client')
             local p={auth=true,handle=17,key={short='hunter'},id=7,session=3,received=100,offset=-100,
                 play={stamp=0,time=.25,track=2,id=id,speed=1,first=0,last=1}}
-            l.session={api=mhws_vmd_link,peers={[7]=p},allowed={},session=0,seq=0}
+            l.session={api=wds_link,peers={[7]=p},allowed={},session=0,seq=0}
             l.rows={me={},peers={},choices={},visible={},count=2}
             l.poll=function()end
             l.render=function()end
@@ -1176,9 +1176,9 @@ class LinkTests(unittest.TestCase):
         g.first_id,g.second_id=first,second
         g.actual=h.lua.table_from(json.loads(rows['Motion 2.vmd'][1].read_bytes()),recursive=True)
         h.lua.execute("""
-            local S=require('MHWS_VMD_Player.link_sync')
-            local V=require('MHWS_VMD_Player.link_view')
-            local R=require('MHWS_VMD_Player.link_roster')
+            local S=require('WildsDanceStudio.link_sync')
+            local V=require('WildsDanceStudio.link_view')
+            local R=require('WildsDanceStudio.link_roster')
             R.resolve=function()return transform end
             json.load_file=function(path)assert(path=='motion2');return actual end
             local entry={tracks={{path='motion1',motionId=first_id},{path='motion2',motionId=second_id}}}

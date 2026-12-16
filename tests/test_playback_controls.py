@@ -53,7 +53,7 @@ class PlaybackControlsTest(unittest.TestCase):
                 click('Library')
             end
             function position()
-                local clock=require('MHWS_VMD_Player.implementer_player')
+                local clock=require('WildsDanceStudio.implementer_player')
                 return select(2,clock())
             end
             function near(a,b)assert(a and math.abs(a-b)<.0001,tostring(a)..' ~= '..tostring(b))end
@@ -78,7 +78,7 @@ class PlaybackControlsTest(unittest.TestCase):
             click('Pause');tick(.25);tick(.5)
             assert(menu and changes==1 and callbacks.gui()==false)
             click('Settings');click('Hide UI during dances')
-            assert(callbacks.gui()~=false and saved=='MHWS_VMD_Player/settings.json')
+            assert(callbacks.gui()~=false and saved=='WildsDanceStudio/settings.json')
             click('Hide UI during dances')
             assert(callbacks.gui()==false)
             click('Library');click('Resume');menu=false
@@ -159,7 +159,7 @@ class PlaybackControlsTest(unittest.TestCase):
 
     def test_pause_freezes_the_last_presented_frame_while_bass_drains(self):
         self.lua.execute("""
-            local Clock=require('MHWS_VMD_Player.playback_clock')
+            local Clock=require('WildsDanceStudio.playback_clock')
             local s={time=4,last_clock=2,paused=true,speed=2,volume=35,
                 options={speed=2,volume=35},clip={duration=10},
                 audio={stream=1,seconds=4,api={update=function(_,jump,hold)
@@ -175,14 +175,14 @@ class PlaybackControlsTest(unittest.TestCase):
         self.lua.execute(r"""
             fs.glob=function(pattern)
                 if pattern:find('Songs',1,true) then
-                    return {'MHWS_VMD_Player/Songs/Unity/See Tinh/motion.json','MHWS_VMD_Player/Songs/Unity/Away/motion.json'}
+                    return {'WildsDanceStudio/Songs/Unity/See Tinh/motion.json','WildsDanceStudio/Songs/Unity/Away/motion.json'}
                 end
                 return {}
             end
             click('Refresh');choose('Dance','See Tinh')
             choose('Speed','0.5x');choose('Loop','On')
             slide('Volume (%)',27)
-            assert(saved=='MHWS_VMD_Player/song_settings.json')
+            assert(saved=='WildsDanceStudio/song_settings.json')
             choose('Dance','Away')
             click('Play');tick(1);tick(1.5);near(position(),.25)
             assert(report:find('Volume 100%%') and report:find('Loop On'))
@@ -196,7 +196,7 @@ class PlaybackControlsTest(unittest.TestCase):
 
     def test_reload_selects_import_by_source_name_even_if_cache_changed(self):
         self.lua.execute("""
-            local module='MHWS_VMD_Player.playback_controls'
+            local module='WildsDanceStudio.playback_controls'
             local entry={path='cache/first',import={name='Dance.vmd'}}
             local controls=require(module)
             local options=controls.select(entry)
@@ -257,19 +257,19 @@ class PlaybackControlsTest(unittest.TestCase):
 
     def test_delays_preroll_scrub_and_outro(self):
         self.lua.execute("""
-            local library=require('MHWS_VMD_Player.implementer_library')
+            local library=require('WildsDanceStudio.implementer_library')
             library.scan=function()return {{name='See Tinh',source=3,path='dance',music='song.mp3',
                      camera='camera',expression='face'}} end
-            local camera=require('MHWS_VMD_Player.implementer_camera')
+            local camera=require('WildsDanceStudio.implementer_camera')
             camera.bind=function()return {} end
             camera.apply=function(_,t)camera_time=t end
             camera.restore=function()end
-            local expr=require('MHWS_VMD_Player.implementer_expression')
+            local expr=require('WildsDanceStudio.implementer_expression')
             expr.open=function()return {status='ready'} end
             expr.supported=function()return true end
             expr.apply=function(_,t)face_time=t end
             expr.restore=function()end
-            mhws_vmd_audio={
+            wds_audio={
                 open=function(_,_,_,pitch,hold)assert(pitch and hold);audio_time=0;return 1,1.3 end,
                 update=function(_,seek,hold)
                     paused=hold
@@ -281,7 +281,7 @@ class PlaybackControlsTest(unittest.TestCase):
             local function frame(t)
                 time=t;callbacks.UpdateMotion();callbacks.LockScene();callbacks.BeginRendering()
             end
-            click('Refresh');assert(require('MHWS_VMD_Player.playback_controls').global.camera)
+            click('Refresh');assert(require('WildsDanceStudio.playback_controls').global.camera)
             click('Song settings');click('Timing and range')
             slide('Music delay (s)',.3);slide('Camera delay (s)',.2);slide('Expression delay (s)',-.1)
             choose('Keep pitch','On');choose('Music outro','On')
@@ -301,19 +301,19 @@ class PlaybackControlsTest(unittest.TestCase):
 
     def test_media_clock_seek_loop_recovery_and_release(self):
         self.lua.execute("""
-            local library=require('MHWS_VMD_Player.implementer_library')
+            local library=require('WildsDanceStudio.implementer_library')
             library.scan=function()return {{name='See Tinh',source=3,path='dance',music='song.ogg',
                      camera='camera',expression='face',background='bg'}} end
-            local bg=require('MHWS_VMD_Player.implementer_background')
+            local bg=require('WildsDanceStudio.implementer_background')
             bg.prepare=function()return {} end
             bg.bind=function()return {} end
             bg.apply=function(_,t)bg_time=t;return true end
             bg.restore=function()bg_stopped=true end
-            local camera=require('MHWS_VMD_Player.implementer_camera')
+            local camera=require('WildsDanceStudio.implementer_camera')
             camera.bind=function()return {} end
             camera.apply=function(_,t)camera_time=t end
             camera.restore=function()camera_stopped=true end
-            local expr=require('MHWS_VMD_Player.implementer_expression')
+            local expr=require('WildsDanceStudio.implementer_expression')
             expr.open=function()return {status='ready'} end
             expr.supported=function()return true end
             expr.apply=function(_,t)face_time=t end
@@ -323,7 +323,7 @@ class PlaybackControlsTest(unittest.TestCase):
                 if method=='get_Position' then return {x=0,y=1,z=0} end
                 return original(self,method,arg)
             end
-            mhws_vmd_audio={
+            wds_audio={
                 open=function() opens=(opens or 0)+1;return 51 end,
                 update=function(handle,seek,hold,rate,gain)
                     assert(handle==51)

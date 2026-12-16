@@ -29,7 +29,7 @@ def vmd(records):
 
 def motion(records):
     lua=LuaRuntime(encoding=None,unpack_returned_tuples=True)
-    reader=lua.execute((ROOT/'autorun/MHWS_VMD_Player/vmd_reader.lua').read_bytes())
+    reader=lua.execute((ROOT/'autorun/WildsDanceStudio/vmd_reader.lua').read_bytes())
     return reader[b'parse'](vmd(records)),reader
 
 

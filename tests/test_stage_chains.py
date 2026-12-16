@@ -70,7 +70,7 @@ class StageChainsTests(unittest.TestCase):
             click('Stage setup');click('Library');click('Play');tick(.1)
             assert(group() and hair.writes==0)
             click('Stop');tick(.2);returned()
-            local C=require('MHWS_VMD_Player.stage_chains')
+            local C=require('WildsDanceStudio.stage_chains')
             local state=C.capture(transform)
             C.update(state,transform)
             assert(hair.writes==1)

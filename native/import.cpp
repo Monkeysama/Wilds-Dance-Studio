@@ -100,7 +100,7 @@ void publish(const fs::path& root,Entry& entry,const std::array<string,4>& input
             throw;
         }
     }
-    entry.path="MHWS_VMD_Player/Cache/"+name;
+    entry.path="WildsDanceStudio/Cache/"+name;
 }
 
 void import_one(const fs::path& root,const fs::path& item,bool nested,Entry& entry) {
@@ -248,7 +248,7 @@ Catalog scan(const fs::path& root,bool clean) {
             auto name=item.path().filename().u8string();
             if(!item.is_regular_file() || name.size()!=71 || (name.compare(0,2,"1-") && name.compare(0,2,"2-")) ||
                name.substr(66)!=".json" || name.find_first_not_of("0123456789abcdef",2)!=66 ||
-               used.count("MHWS_VMD_Player/Cache/"+name))continue;
+               used.count("WildsDanceStudio/Cache/"+name))continue;
             std::error_code ec;
             if(fs::remove(item.path(),ec))++count;
             else ++failed;
