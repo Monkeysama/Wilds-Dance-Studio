@@ -7,7 +7,7 @@ const props=defineProps<{ p:Player; send:Command }>()
 const lobby=computed(()=>props.p.lobby)
 const room=computed(()=>lobby.value?.room)
 const edit=computed(()=>room.value?.phase==='open' && !props.p.playing)
-function link(key:string, value?:unknown){props.send('link',value,key)}
+function link(key:string, value?:unknown){return props.send('link',value,key)}
 </script>
 
 <template>
@@ -37,7 +37,7 @@ function link(key:string, value?:unknown){props.send('link',value,key)}
       </div>
       <div v-if="edit" class="row choices">
         <button v-for="(name,i) in layouts()" :key="i" :aria-pressed="i+1===room.layout" @click="link('plan',{layout:i+1})">{{ name }}</button>
-        <Slider :label="t('间距','Spacing')" :min=".5" :max="3" :step=".01" :value="room.spacing" @set="link('plan',{spacing:$event})"/>
+        <Slider :label="t('间距','Spacing')" :min=".5" :max="3" :step=".01" :value="room.spacing" :commit="value => link('plan',{spacing:value})"/>
       </div>
       <div v-for="(seat,i) in room.seats" :key="i" class="row choices">
         {{ i+1 }} · {{ seat.name }} · {{ seat.ready ? t('已准备','Ready') : t('待准备','Waiting') }}

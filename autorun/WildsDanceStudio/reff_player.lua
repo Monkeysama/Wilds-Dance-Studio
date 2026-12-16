@@ -61,7 +61,8 @@ local function snapshot(v,p)
         lang=lang,status=L(Library.error or v.status,lang),link=not not v.link,
         canClean=not not (wds_import and wds_import.canClean),audio=not not v.audio_ready}
     if s then
-        out.playing={time=s.time,first=s.first,last=s.entry.pose and 0 or s.last,duration=s.duration,frame=s.frame,
+        -- UpdateMotion consumes the accepted seek on its next tick.
+        out.playing={time=s.seek or s.time,first=s.first,last=s.entry.pose and 0 or s.last,duration=s.duration,frame=s.frame,
             paused=not not s.paused,recovery=not not (s.recovery or s.end_rendered),
             follow=not not s.follow,room=not not s.link_room,frames=#s.clip.frames}
         if s.placement then
@@ -186,7 +187,7 @@ local function act(v,p,dispatch)
         elseif not s.entry.pose then
             if cmd=='pause' and (not not s.paused)~=x then dispatch(x and 'Pause' or 'Resume')
             elseif cmd=='seek' or cmd=='jump' or (cmd=='frame' and s.paused) then
-                local t=cmd=='seek' and x or s.time+x/(cmd=='frame' and s.clip.fps or 1)
+                local t=cmd=='seek' and x or (s.seek or s.time)+x/(cmd=='frame' and s.clip.fps or 1)
                 s.seek=math.max(s.first,math.min(s.last,t))
             elseif cmd=='select' and not s.link_room and v.entries[x] and x~=v.index then dispatch('switch',x) end
         end

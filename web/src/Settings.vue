@@ -71,7 +71,7 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
     <p v-if="p.track.music && !p.audio">{{ t('未检测到 REFAudio','REFAudio unavailable') }}</p>
     <fieldset :disabled="p.busy || p.importing || p.playing?.room || p.playing?.follow || p.playing?.recovery">
       <div v-if="!p.track.pose" class="fields">
-        <Slider :label="t('音量','Volume')" :min="0" :max="100" unit="%" :value="p.song.volume" @set="send('song',$event,'volume')"/>
+        <Slider :label="t('音量','Volume')" :min="0" :max="100" unit="%" :value="p.song.volume" :commit="value => send('song',value,'volume')"/>
         <template v-if="!p.playing">
           <template v-for="(label,k) in songFlags" :key="k">
             <button v-if="k!=='background' || p.track.background" role="switch" :aria-checked="!!p.song[k]" @click="send('song',!p.song[k],k)">{{ label }}<i/></button>
@@ -81,8 +81,8 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
       <template v-if="p.track.camera || p.seats.length>1 || p.stage>1">
         <h3>{{ t('镜头','Camera') }}</h3>
         <div class="fields">
-          <Slider :label="t('高度','Height')" :min="-.8" :max="1.2" :step=".01" unit="m" :value="+p.song.height" @set="send('song',$event,'height')"/>
-          <Slider :label="t('距离','Distance')" :min=".65" :max="1.8" :step=".01" unit="×" :value="+p.song.distance" @set="send('song',$event,'distance')"/>
+          <Slider :label="t('高度','Height')" :min="-.8" :max="1.2" :step=".01" unit="m" :value="+p.song.height" :commit="value => send('song',value,'height')"/>
+          <Slider :label="t('距离','Distance')" :min=".65" :max="1.8" :step=".01" unit="×" :value="+p.song.distance" :commit="value => send('song',value,'distance')"/>
           <button role="switch" :aria-checked="!!p.song.avoid" @click="send('song',!p.song.avoid,'avoid')">{{ t('镜头避障','Collision avoidance') }}<i/></button>
           <button @click="send('song',0,'resetCamera')">{{ t('重置镜头','Reset camera') }}</button>
         </div>
@@ -92,10 +92,10 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
         <p>{{ t('终点设为 0 时播放到末帧。正延迟让对应轨道晚些开始。','Use 0 for the end of the track. Positive delays start later.') }}</p>
         <div class="fields">
           <div v-for="(label,k) in coords" :key="k" class="row">
-            <Slider :label="label" :min="0" :max="p.playing?.duration ?? Math.max(600,+p.song.first,+p.song.last)" :step=".001" unit="s" :value="+p.song[k]" @set="send('song',$event,k)"/>
+            <Slider :label="label" :min="0" :max="p.playing?.duration ?? Math.max(600,+p.song.first,+p.song.last)" :step=".001" unit="s" :value="+p.song[k]" :commit="value => send('song',value,k)"/>
             <button v-if="p.playing" @click="send('song',p.playing.time,k)">{{ t('取当前','Use now') }}</button>
           </div>
-          <Slider v-for="(label,k) in delays" :key="k" :label="label" :min="-30" :max="30" :step=".001" unit="s" :value="+p.song[k]" @set="send('song',$event,k)"/>
+          <Slider v-for="(label,k) in delays" :key="k" :label="label" :min="-30" :max="30" :step=".001" unit="s" :value="+p.song[k]" :commit="value => send('song',value,k)"/>
           <button @click="send('song',0,'resetTiming')">{{ t('重置校时','Reset timing') }}</button>
         </div>
       </template>

@@ -41,13 +41,13 @@ const filtered=computed(()=>rows.value.filter(r=>
       </div>
       <div v-if="p.seats.length>1" class="row choices">
         <button v-for="(name,i) in layouts()" :key="i" :aria-pressed="p.layout===i+1" @click="send('layout',i+1)">{{ name }}</button>
-        <Slider :label="t('间距','Spacing')" :min=".6" :max="2.5" :step=".01" unit="×" :value="p.spacing" @set="send('spacing',$event)"/>
+        <Slider :label="t('间距','Spacing')" :min=".6" :max="2.5" :step=".01" unit="×" :value="p.spacing" :commit="value => send('spacing',value)"/>
       </div>
       <div v-if="chosen && (chosen.name || p.seats.length>1)" class="row axes">
-        <Slider :label="t('朝向','Facing')" :min="-150" :max="180" :step="30" unit="°" :value="chosen.angle ?? 0" @set="send('offset',$event,'angle')"/>
+        <Slider :label="t('朝向','Facing')" :min="-150" :max="180" :step="30" unit="°" :value="chosen.angle ?? 0" :commit="value => send('offset',value,'angle')"/>
         <template v-if="p.seats.length>1">
-          <Slider :label="t('左右','Side')" :min="-12" :max="12" :step=".01" unit="m" :value="chosen.x ?? 0" @set="send('offset',$event,'x')"/>
-          <Slider :label="t('前后','Depth')" :min="-12" :max="12" :step=".01" unit="m" :value="chosen.z ?? 0" @set="send('offset',$event,'z')"/>
+          <Slider :label="t('左右','Side')" :min="-12" :max="12" :step=".01" unit="m" :value="chosen.x ?? 0" :commit="value => send('offset',value,'x')"/>
+          <Slider :label="t('前后','Depth')" :min="-12" :max="12" :step=".01" unit="m" :value="chosen.z ?? 0" :commit="value => send('offset',value,'z')"/>
         </template>
         <button @click="send('offset',0,'reset')">{{ t('重置站位','Reset') }}</button>
       </div>

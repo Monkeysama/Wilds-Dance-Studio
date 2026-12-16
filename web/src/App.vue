@@ -46,7 +46,7 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
     <div v-if="error" class="row alert" role="alert">{{ error }}<button :aria-label="t('关闭','Dismiss')" @click="error=''"><X/></button></div>
     <div v-if="p.pose && !p.playing?.recovery && !p.playing?.follow" class="row axes">
       <Slider v-for="(label,k) in axes" :key="k" :label="label" :min="-3" :max="3" :step=".01" unit="m"
-        :value="p.pose[k]" @set="send('position',$event,k)"/>
+        :value="p.pose[k]" :commit="value => send('position',value,k)"/>
       <button @click="send('position',0,'reset')">{{ t('重置位置','Reset position') }}</button>
     </div>
     <Library v-if="tab==='library'" :p="p" :send="send" @open="tab=$event"/>
@@ -60,7 +60,7 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
           </div>
           <p v-if="p.playing">{{ t('停止播放后可切换舞台','Stop playback to change stage') }}</p>
           <div v-if="p.stage>2" class="lighting">
-            <Slider v-for="(label,k) in lights" :key="k" :label="label" :min="0" :max="200" unit="%" :value="+p.settings[k]" @set="send('global',$event,k)"/>
+            <Slider v-for="(label,k) in lights" :key="k" :label="label" :min="0" :max="200" unit="%" :value="+p.settings[k]" :commit="value => send('global',value,k)"/>
             <button class="text-action" @click="send('global',100,'lights')"><RotateCcw/>{{ t('重置灯光','Reset lights') }}</button>
           </div>
         </section>

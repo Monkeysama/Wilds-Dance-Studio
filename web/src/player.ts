@@ -46,7 +46,7 @@ export interface Player {
     peers?:Partner[]; choices?:Partner[]}
   errors?: string[]; warning?: string; hidden?: boolean
 }
-export type Command = (cmd: string, value?: unknown, key?: string) => void
+export type Command = (cmd: string, value?: unknown, key?: string) => Promise<void>
 
 export function title(row: Row) {
   return row.name.replace(/^\[VMD\] /,'').replace(/^KPOP \d+ .*? - /,'')
@@ -109,6 +109,7 @@ export function useStudio() {
         if (!stopped) timer = window.setTimeout(request, delay)
       }
     })
+    return queue
   }
   watch([tab, virtual, reffLanguage], () => request())
   onMounted(async () => {
@@ -126,5 +127,5 @@ export function useStudio() {
     dispose()
     client.dispose()
   })
-  return { state, tab, virtual, error, send: request as Command }
+  return { state, tab, virtual, error, send: request }
 }

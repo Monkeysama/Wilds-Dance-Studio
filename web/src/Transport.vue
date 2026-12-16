@@ -16,7 +16,7 @@ const play = computed(() => !live.value ? t('播放','Play') : live.value.paused
       <button :aria-label="t('重播','Restart')" @click="send('seek',live.first)"><RotateCcw/></button>
       <button v-if="live.paused" :aria-label="t('上一帧','Previous frame')" @click="send('frame',-1)"><StepBack/></button>
       <button @click="send('jump',-5)">−5s</button>
-      <Slider clock :label="t('进度','Position')" :value="live.time" :min="live.first" :max="live.last" :step=".001" @set="send('seek',$event)"/>
+      <Slider clock :label="t('进度','Position')" :value="live.time" :min="live.first" :max="live.last" :step=".001" :commit="value => send('seek',value)"/>
       <button @click="send('jump',5)">+5s</button>
       <button v-if="live.paused" :aria-label="t('下一帧','Next frame')" @click="send('frame',1)"><StepForward/></button>
     </div>
@@ -43,7 +43,7 @@ const play = computed(() => !live.value ? t('播放','Play') : live.value.paused
         <button :disabled="locked" :aria-pressed="!!p.settings.loop" :title="t('单曲循环','Repeat track')" @click="send('global',!p.settings.loop,'loop')"><Repeat1/></button>
         <template v-if="p.song && !p.track?.pose && !live?.follow && !live?.room">
           <Volume2 v-if="p.song.volume"/><VolumeX v-else/>
-          <Slider small :label="t('音量','Volume')" :value="p.song.volume" :min="0" :max="100" unit="%" @set="send('song',$event,'volume')"/>
+          <Slider small :label="t('音量','Volume')" :value="p.song.volume" :min="0" :max="100" unit="%" :commit="value => send('song',value,'volume')"/>
         </template>
       </div>
     </div>

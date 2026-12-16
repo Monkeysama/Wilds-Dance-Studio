@@ -86,6 +86,10 @@ class PlaybackControlsTest(unittest.TestCase):
             menu=false
             assert(send({cmd='Play'}).busy);tick(0)
             assert(send({cmd='pause',value=true}).playing.paused)
+            near(send({cmd='seek',value=.5}).playing.time,.5)
+            near(send({cmd='jump',value=.1}).playing.time,.6)
+            tick(.05)
+            near(read({}).playing.time,.6)
             click('Resume')
             assert(not read({}).playing.paused)
             send({cmd='Stop'});tick(.1)

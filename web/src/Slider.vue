@@ -1,14 +1,24 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { time } from './player'
-const props = defineProps<{ label: string; value: number; min: number; max: number; step?: number; unit?: string; clock?: boolean; small?: boolean }>()
-const emit = defineEmits<{ set:[number] }>()
+const props = defineProps<{
+  label: string; value: number; min: number; max: number; step?: number; unit?: string
+  clock?: boolean; small?: boolean; commit: (value: number) => Promise<void>
+}>()
 const draft = shallowRef<number>()
-const current = computed(() => draft.value ?? props.value)
+const pending = shallowRef<{ value: number }>()
+const current = computed(() => draft.value ?? pending.value?.value ?? props.value)
 const fill = computed(() => (current.value-props.min)/Math.max(.001, props.max-props.min)*100+'%')
-function change(e: Event) {
-  emit('set', (e.target as HTMLInputElement).valueAsNumber)
+async function change(e: Event) {
+  const edit = { value: (e.target as HTMLInputElement).valueAsNumber }
+  pending.value = edit
   draft.value = undefined
+  try {
+    await props.commit(edit.value)
+  } finally {
+    // An earlier reply must not clear a newer edit on the same slider.
+    if (pending.value === edit) pending.value = undefined
+  }
 }
 </script>
 
