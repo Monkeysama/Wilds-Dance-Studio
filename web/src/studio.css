@@ -126,7 +126,8 @@ input[type=range]::-webkit-slider-thumb { appearance:none; width:13px; height:13
 .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,max(21%,230px)),1fr)); gap:clamp(12px,1.5vw,26px) }
 .gallery button { display:block; padding:0; overflow:hidden; background:var(--surface); border:1px solid var(--line) }
 .gallery button[aria-pressed=true] { border-color:var(--accent) }
-.gallery .art { display:block; width:100%; aspect-ratio:2; transition:transform .28s ease-out }
+.gallery .art { display:block; width:100%; aspect-ratio:2; object-fit:cover; transition:transform .28s ease-out }
+.gallery .location { color:var(--accent); background:radial-gradient(ellipse at center,var(--active),var(--bg)) }
 .gallery button:enabled:hover .art { transform:scale(1.05) }
 .gallery span { padding:12px 14px; display:flex; align-items:center; justify-content:space-between }
 .axes,.choices { flex-wrap:wrap; margin-bottom:16px }

@@ -22,7 +22,7 @@ The base package includes 11 stages, 85 Kawaii poses, *Kawaikute Gomen - Full*, 
 The player includes a web panel. Install [REFF](https://github.com/Monkeysama/REFF/releases) 1.0.5 or a later 1.x release separately and restart the game. Close the REFramework menu, press **Home** (or your custom REFF hotkey), and select **W · Wilds Dance Studio** in the sidebar. Both panels share the library, playback session, stage and settings.
 
 - **Library**. Search or filter on the right, select a track to see its credits on the left, then press **Play** at the bottom. The panel closes when playback starts. Press **Home** again to pause, seek, skip or stop. Selecting another song during playback switches tracks.
-- **Stages**. Pick an illustration to use the current location or a stage. The illustrations identify each scene. The game loads the stage when playback starts.
+- **Stages**. Select a stage by its in-game preview. The set loads when playback starts. Choose **Current scene**, marked with a location pin, to perform where your hunter is standing.
 - **Theme**. Use the top-right button or **Settings → Player theme** to switch between **Follow REFF** (default) and **Midnight Vinyl**, an independent navy and coral palette. Both use REFF's language and text size. The player remembers your choice.
 
 ## Add songs
