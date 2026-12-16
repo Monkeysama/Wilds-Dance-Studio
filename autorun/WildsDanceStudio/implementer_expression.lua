@@ -1,24 +1,110 @@
 local M={}
 local owner='Wilds Dance Studio'
 local lease={ttl=.25}
-local channel_aliases={
-    ['あ']={{'v_aa'},{'vrc.v_aa'},{'jawOpen'}},
-    ['い']={{'v_ih'},{'vrc.v_ih'},{'mouthStretchLeft','mouthStretchRight'}},
-    ['い２']={{'い2'},{'い'},{'v_ih'},{'vrc.v_ih'},{'mouthStretchLeft','mouthStretchRight'}},
-    ['ワ']={{'あ','口角上げ'},{'jawOpen','mouthSmileLeft','mouthSmileRight'},{'あ'},{'v_aa'},{'vrc.v_aa'},{'jawOpen'}},
-    ['う']={{'v_ou'},{'vrc.v_ou'},{'mouthPucker'}},
-    ['え']={{'v_ee'},{'vrc.v_e'},{'mouthStretchLeft','mouthStretchRight'}},
-    ['お']={{'v_oh'},{'vrc.v_oh'},{'mouthFunnel'}},
-    ['まばたき']={{'eyeBlinkLeft','eyeBlinkRight'},{'vrc.Blink'},{'eye_mabataki'},{'eye_mabataki_L','eye_mabataki_R'}},
-    ['ウィンク']={{'ウィンク２'},{'eyeBlinkLeft'},{'eye_mabataki_L'}},
-    ['ウィンク右']={{'ｳｨﾝｸ２右'},{'eyeBlinkRight'},{'eye_mabataki_R'}},
-    ['笑い']={{'eyeSquintLeft','eyeSquintRight'},{'eye_warai'},{'eyeBlinkLeft','eyeBlinkRight'}},
-    ['にやり']={{'mouthSmileLeft','mouthSmileRight'}},
-    ['口角上げ']={{'mouthSmileLeft','mouthSmileRight'}},
-    ['口角下げ']={{'mouthFrownLeft','mouthFrownRight'}},
-    ['困る']={{'browInnerUp'}},
-    ['怒り']={{'browDownLeft','browDownRight'}},
+local direct={
+    ['あ']={'v_aa','vrc.v_aa','mouth_a1','mouth_a','jawOpen'},
+    ['い']={'v_ih','vrc.v_ih','mouth_i1','mouth_i'},
+    ['い２']={'い2','い','v_ih','vrc.v_ih','mouth_i1','mouth_i'},
+    ['う']={'v_ou','vrc.v_ou','mouth_u1','mouth_u','mouthPucker'},
+    ['え']={'v_ee','vrc.v_e','mouth_e1','mouth_e'},
+    ['お']={'v_oh','vrc.v_oh','mouth_o1','mouth_o'},
+    ['ウィンク']={'ウィンク２'},['ウィンク右']={'ｳｨﾝｸ２右'},
+    ['笑い']={'eye_warai'},
 }
+
+-- Each component is a signal from the active SKS profile and a peak weight.
+-- Dedicated visemes take priority over these approximations.
+local shapes={
+    ['あ']={jawOpen=1},
+    ['い']={stretch=.95,jawOpen=.22},
+    ['う']={funnel=1},
+    ['え']={stretch=.72,jawOpen=.48},
+    ['お']={funnel=.72,jawOpen=.62,funnelTogether=.32},
+    ['ん']={lipsTogether=1,press=.65},
+    ['ワ']={jawOpen=1,smile=.8},
+    ['まばたき']={blink=1},
+    ['ウィンク']={['blink.L']=1},['ウィンク右']={['blink.R']=1},
+    ['笑い']={blink=.88,cheekSquint=.65,eyeSquint=.35},
+    ['びっくり']={eyeWide=1},['じと目']={eyeSquint=1},
+    ['にやり']={smile=1},['口角上げ']={smile=1},['口角下げ']={frown=1},
+    ['困る']={browInnerUp=1},['怒り']={browBring=1},
+    ['真面目']={browBring=.65,browDown=.55},['にこり']={browInnerUp=.55,browOuterUp=.35},
+    ['上']={browOuterUp=1},['下']={browDown=1},
+}
+shapes['い２']=shapes['い']
+
+local function normalize(name) return name:lower():gsub('[%s_.-]','') end
+
+local function index_channels(api)
+    local keys,signals={},{}
+    for _,channel in ipairs(api.channels()) do
+        local key=normalize(channel.name)
+        if keys[key]==nil then keys[key]=channel.name else keys[key]=false end
+    end
+    -- SKS 1.21 exposes resolved profile nodes in its loaded UI state. Only
+    -- use them as hints for keys returned by the public API. Never load SKS.
+    local core=package.loaded['ShapeKeySystem_Core.API']
+    local state=type(core)=='table' and core.public==api and core.state
+    local nodes=state and state.mapping and state.mapping.nodes
+    local function index(node,name)
+        if not node or (tonumber(node.k) or 1)<=0 then return end
+        if node.s then signals[node.s]=signals[node.s] or name end
+        -- Ignore conditional products and differences (e.g. 1 - blink).
+        for _,child in ipairs(node.sum or node.min or node.max or {}) do index(child,name) end
+    end
+    if nodes and state.expression then
+        for _,c in ipairs(state.expression.channels or {}) do
+            if c.present then
+                local short=c.name:match('([^.]+)$') or c.name
+                local name=keys[normalize(short:gsub('_[Ll][Oo][Dd]%d+$',''))] or keys[normalize(c.name)]
+                if name then index(nodes[c.canonical],name) end
+            end
+        end
+    end
+    local function pair(signal,left,right)
+        local l,r=keys[normalize(left)],keys[normalize(right)]
+        if l then signals[signal..'.L']=signals[signal..'.L'] or l end
+        if r then signals[signal..'.R']=signals[signal..'.R'] or r end
+    end
+    pair('blink','eyeBlinkLeft','eyeBlinkRight')
+    pair('blink','eye_mabataki_L','eye_mabataki_R')
+    pair('eyeSquint','eyeSquintLeft','eyeSquintRight')
+    pair('eyeWide','eyeWideLeft','eyeWideRight')
+    pair('stretch','mouthStretchLeft','mouthStretchRight')
+    pair('smile','mouthSmileLeft','mouthSmileRight')
+    pair('frown','mouthFrownLeft','mouthFrownRight')
+    pair('browBring','browDownLeft','browDownRight')
+    signals.browInnerUp=signals.browInnerUp or keys.browinnerup
+    signals.blink=signals.blink or keys.vrcblink or keys.eyemabataki
+    signals.funnel=signals.funnel or keys.mouthfunnel or keys.mouthpucker or keys.mouthu1 or keys.mouthu
+    signals.jawOpen=signals.jawOpen or keys.jawopen or keys['あ'] or keys.vaa or keys.vrcvaa
+        or keys.moutha1 or keys.moutha
+    signals.smile=signals.smile or keys['口角上げ']
+    return keys,signals
+end
+
+local function targets(source,keys,signals)
+    local exact=keys[normalize(source)]
+    for _,alias in ipairs(direct[source] or {}) do exact=exact or keys[normalize(alias)] end
+    if exact then return {[exact]=1} end
+    local result={}
+    local function add(name,gain)
+        result[name]=math.max(result[name] or 0,gain)
+    end
+    for signal,gain in pairs(shapes[source] or {}) do
+        local left,right=signals[signal..'.L'],signals[signal..'.R']
+        if left and right then
+            add(left,gain)
+            add(right,gain)
+        elseif signals[signal] then
+            local name=signals[signal]
+            -- A shared blink cannot wink on just one side.
+            if not (signal=='blink.L' and name==signals['blink.R']
+                or signal=='blink.R' and name==signals['blink.L']) then add(name,gain) end
+        end
+    end
+    if next(result) then return result end
+end
 
 function M.open(raw)
     assert(raw and type(raw.tracks)=='table','Invalid expression companion')
@@ -39,8 +125,6 @@ function M.available()
     return api and api.is_ready and api.is_ready() and api
 end
 
-local function normalize(name) return name:lower():gsub('[%s_.-]','') end
-
 local function resolve(s,api,now)
     s.next_scan=now+1
     if s.api and s.api~=api then
@@ -50,26 +134,11 @@ local function resolve(s,api,now)
     s.api=api
     s.bindings={}
     if not api then s.status='ShapeKeySystem channels unavailable';return end
-    local candidates={}
-    for _,channel in ipairs(api.channels()) do
-        local key=normalize(channel.name)
-        if candidates[key]==nil then candidates[key]=channel.name else candidates[key]=false end
-    end
+    local keys,signals=index_channels(api)
     local missing={}
     for _,track in ipairs(s.tracks) do
-        local alternatives={{track.name}}
-        for _,group in ipairs(channel_aliases[track.name] or {}) do alternatives[#alternatives+1]=group end
-        local found
-        for _,group in ipairs(alternatives) do
-            local names={}
-            for _,alias in ipairs(group) do
-                local name=candidates[normalize(alias)]
-                if not name then break end
-                names[#names+1]=name
-            end
-            if #names==#group then found=names;break end
-        end
-        if found then s.bindings[#s.bindings+1]={names=found,keys=track.keys,source=track.name}
+        local weights=targets(track.name,keys,signals)
+        if weights then s.bindings[#s.bindings+1]={weights=weights,keys=track.keys,source=track.name}
         else missing[#missing+1]=track.name end
     end
     s.status=string.format('%d/%d tracks',#s.bindings,#s.tracks)
@@ -102,7 +171,7 @@ function M.apply(s,time,now)
     local desired={}
     for _,track in ipairs(s.bindings) do
         local weight=math.max(0,math.min(1,M.sample(track.keys,time)))
-        for _,name in ipairs(track.names) do desired[name]=math.max(desired[name] or 0,weight) end
+        for name,gain in pairs(track.weights) do desired[name]=math.max(desired[name] or 0,weight*gain) end
     end
     local applied={}
     local rejected=0

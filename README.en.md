@@ -19,6 +19,8 @@ The base package includes 11 stages, 85 Kawaii poses, *Kawaikute Gomen - Full*, 
 
 **Both native facial expressions and facial shape keys on your hunter require [ShapeKeySystem (SKS)](https://github.com/Dimcirui/ShapeKeySystem).** Download the plugin from the [SKS releases page](https://github.com/Dimcirui/ShapeKeySystem/releases) and install it separately, including its `reframework/data` folder. Enable **Settings → Expression** before starting a track. Dance motions, music, and camera tracks work without SKS.
 
+For a replacement head, check that SKS has selected the matching facial profile for your hunter. The player prefers dedicated shape keys and can combine keys from the active SKS mapping to approximate vowels and smiling eyes. A single blink key shared by both eyes cannot produce a wink. The player skips expressions that have no matching keys.
+
 ### Use the REFF panel
 
 The player includes a web panel. Install [REFF](https://github.com/Monkeysama/REFF/releases) 1.0.5 or a later 1.x release separately and restart the game. Close the REFramework menu, press **Home** (or your custom REFF hotkey), and select **Wilds Dance Studio** (**荒野舞蹈工作台** in Chinese) in the sidebar. Both panels share the library, playback session, stage and playback settings.

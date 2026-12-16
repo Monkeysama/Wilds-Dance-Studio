@@ -19,6 +19,8 @@
 
 **猎人的原生表情和形态键表情都依赖 [ShapeKeySystem（SKS）](https://github.com/Dimcirui/ShapeKeySystem)。** 请从 [SKS 发布页](https://github.com/Dimcirui/ShapeKeySystem/releases) 下载并完整安装插件，保留随附的 `reframework/data` 文件夹，在开播前开启 **设置 → 表情**。仅播放舞蹈动作、音乐和镜头无需安装 SKS。
 
+使用替换头模时，确认 SKS 已为当前猎人选中匹配的表情配置。播放器优先用模型自带的口型和表情键，也能根据 SKS 的映射组合张嘴、收口、笑眼等动作。只有双眼共用闭眼键的模型无法单独眨一只眼。缺少对应形态键的动作会跳过。
+
 ### 使用 REFF 面板
 
 安装包已包含网页面板。另装 [REFF](https://github.com/Monkeysama/REFF/releases) 1.0.5 或更高的 1.x 版本后，重启游戏，收起 REFramework 菜单，按 **Home** 打开 REFF，选择左栏的 **荒野舞蹈工作台**（英文为 **Wilds Dance Studio**）。修改过快捷键时使用自定义按键。原面板仍然可用，两边共用曲库、播放进度、舞台和播放设置。

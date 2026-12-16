@@ -21,6 +21,59 @@ class MediaTests(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("package.path=base..';'..package.path; Camera=require('WildsDanceStudio.implementer_camera')")
 
+    def test_sks_profile_combines_visemes_and_independent_eyes(self):
+        self.lua.execute("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local keys,channels,nodes={},{},{}
+            local function key(name,node)
+                keys[#keys+1]={name=name}
+                channels[#channels+1]={name='Face.'..name..'_LOD0',canonical=name,present=true}
+                nodes[name]=node
+            end
+            key('mouth_a_1',{s='jawOpen'})
+            key('mouth_u_1',{sum={{s='funnel.L',k=.5},{s='funnel.R',k=.5}}})
+            for _,side in ipairs({'L','R'}) do
+                key('lid'..side,{s='blink.'..side})
+                key('wide'..side,{s='stretch.'..side})
+                key('grin'..side,{min={{const=1},{sum={{s='smile.'..side},{s='smileMinor.'..side,k=.5}}}}})
+            end
+            local api={is_ready=function()return true end,channels=function()return keys end,
+                get=function()end,set=function()return true end}
+            ShapeKeySystemAPI=api
+            package.loaded['ShapeKeySystem_Core.API']={public=api,state={
+                mapping={nodes=nodes},expression={channels=channels}}}
+            local t=E.open({tracks={['お']={{0,1},{1,0}},['い']={{0,0},{1,1}},['にやり']={{0,.4}},
+                ['まばたき']={{0,.1}},['ウィンク右']={{0,.9}},['瞳小']={{0,1}}}})
+            assert(E.supported(t) and #t.bindings==5 and t.status:find('瞳小'))
+            E.apply(t,0,0)
+            local a=t.applied
+            assert(a.mouth_a_1==.62 and a.mouth_u_1==.72 and a.grinL==.4 and a.grinR==.4)
+            assert(a.lidL==.1 and a.lidR==.9)
+            E.apply(t,1,.1)
+            assert(t.applied.wideL==.95 and t.applied.wideR==.95 and t.applied.mouth_a_1==.22)
+            nodes.lidL={sum={{s='blink.L'},{s='blink.R'}}}
+            for _,c in ipairs(channels) do if c.canonical=='lidR' then c.present=false end end
+            assert(not E.supported(E.open({tracks={['ウィンク右']={{0,1}}}})))
+        """)
+
+    def test_sks_public_api_respects_dedicated_shapes_and_other_owners(self):
+        self.lua.execute("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local keys={{name='jawOpen'},{name='vrc.v_oh'},{name='mouthFunnel'},
+                {name='eyeBlinkLeft'},{name='eyeBlinkRight'},{name='vrc.Blink'}}
+            local released
+            ShapeKeySystemAPI={is_ready=function()return true end,channels=function()return keys end,
+                get=function(k)if k=='eyeBlinkLeft' then return .6,'external:other' end end,
+                set=function(_,k)assert(k~='eyeBlinkLeft');return true end,
+                release_all=function(owner)released=owner end}
+            local t=E.open({tracks={['お']={{0,.8}},['まばたき']={{0,.7}}}})
+            E.apply(t,0,0)
+            assert(t.applied['vrc.v_oh']==.8 and not t.applied.jawOpen and not t.applied.mouthFunnel)
+            assert(t.applied.eyeBlinkRight==.7 and not t.applied['vrc.Blink'])
+            E.restore(t)
+            assert(released=='Wilds Dance Studio')
+        """)
+
     def test_music_priority_stays_inside_each_folder(self):
         self.lua.execute('''
             local Library=require('WildsDanceStudio.implementer_library')
