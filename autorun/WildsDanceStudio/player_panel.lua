@@ -54,7 +54,7 @@ local function nav(playing,link)
     local w=W.width
     W.box(0,0,w,54,W.ink)
     W.logo(20,27)
-    if w>=800 then W.text(59,15,'Wilds Dance Studio',W.paper,20,193)
+    if w>=800 then W.text(59,15,L('Wilds Dance Studio'),W.paper,20,193)
     elseif w>=550 then W.text(59,15,'WDS',W.paper,20,65) end
     local tabs=link and link_tabs or solo_tabs
     local size=math.min(130,(w-(w>=800 and 326 or w>=550 and 198 or 114))/#tabs)

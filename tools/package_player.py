@@ -38,7 +38,7 @@ def release_files(dll,link,*,core=False,base=False):
     plugin=runtime/'reff/plugins/monkeysama.wds'
     files[plugin/'manifest.json']=ROOT/'web/manifest.json'
     files[plugin/'THIRD_PARTY_NOTICES.txt']=ROOT/'web/THIRD_PARTY_NOTICES.txt'
-    for name in ('index.html','index.css','studio.js','covers/sleeve.jpg','manrope-latin-wght-normal.woff2'):
+    for name in ('index.html','index.css','studio.js','manrope-latin-wght-normal.woff2'):
         files[plugin/'ui'/name]=ROOT/'web/dist'/name
     # Stage 1 uses the player's current location. Fixed stages use their formation IDs.
     for stage in range(2,13):

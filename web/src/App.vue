@@ -4,6 +4,7 @@ import { Palette, Languages, ArrowLeft, Check, X, RotateCcw } from 'lucide-vue-n
 import { useStudio, t, title, language } from './player'
 import Library from './Library.vue'
 import StageArt from './StageArt.vue'
+import StudioMark from './StudioMark.vue'
 import Transport from './Transport.vue'
 import Settings from './Settings.vue'
 import Dancers from './Dancers.vue'
@@ -25,10 +26,7 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
 <template>
   <main v-if="p" :class="{midnight:p.settings.midnight}" :lang="language==='zh' ? 'zh-CN' : 'en-US'">
     <header>
-      <div class="row brand"><svg class="art logomark" viewBox="0 0 50 31" aria-hidden="true">
-        <path fill="currentColor" d="M0 4h8l4 16 6-16h8l4 16L38 0h9L33 30h-8l-4-15-6 15H7Z"/>
-        <circle cx="44.5" cy="25.5" r="4.5" fill="var(--text)"/>
-      </svg><span>{{ t('荒野舞蹈室','Wilds Dance Studio') }}</span></div>
+      <div class="row brand"><StudioMark class="logomark"/><span>{{ t('荒野舞蹈工作台','Wilds Dance Studio') }}</span></div>
       <nav>
         <button v-for="n in nav" :key="n.id" :aria-pressed="n.id===(tab==='song'?'library':tab)" @click="tab=n.id">
           {{ n.label }}

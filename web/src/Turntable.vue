@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Player } from './player'
+import { source, type Player } from './player'
+import StudioMark from './StudioMark.vue'
 
 const props = defineProps<{ p: Player }>()
 const live = computed(() => props.p.track?.pose ? undefined : props.p.playing)
@@ -15,8 +16,12 @@ const angle = computed(() => {
     <div class="platter">
       <div class="vinyl">
         <div class="label">
-          <div class="cover"><img :src="'./covers/sleeve.jpg'" alt=""></div>
           <svg class="art" viewBox="0 0 180 180">
+            <circle cx="90" cy="90" r="70" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <StudioMark x="70" y="36" width="40" height="34"/>
+            <path d="M27 90H63M117 90H153" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="90" cy="90" r="14" fill="none" stroke="currentColor" stroke-width="2"/>
+            <text v-if="p.track" x="91" y="128" class="label-source" text-anchor="middle">{{ source(p.track.source) }}</text>
             <path id="label-type" fill="none" d="M12 90A78 78 0 0 1 168 90"/>
             <path id="label-index" fill="none" d="M6 90A84 84 0 0 0 174 90"/>
             <text text-anchor="middle">
@@ -89,12 +94,10 @@ const angle = computed(() => {
 .vinyl::after { inset:27%; background:conic-gradient(#0a0a0b,#222328 10%,#08090b 25%,#111113 50%,#262629 65%,#090a0b 75%,#0a0a0b);
   box-shadow:0 0 0 1px #000,0 0 0 2px #fff2,0 0 0 6px #0005 }
 .label,.spindle { position:absolute; z-index:1; border-radius:50% }
-.label { inset:30%; box-shadow:0 0 0 2px #040406; background:var(--accent); animation:rotate-label 12s linear infinite paused }
+.label { inset:30%; box-shadow:0 0 0 2px #040406; background:linear-gradient(135deg,#fff3,transparent 50%,#0002),var(--accent); animation:rotate-label 12s linear infinite paused }
 .running .label { animation-play-state:running }
-.cover { position:absolute; inset:11%; border-radius:50%; overflow:hidden; background:#111 }
-.cover img { width:144%; max-width:none; transform:translate(-15%,-9%) }
-main:not(.midnight) .cover::after { content:""; position:absolute; inset:0; background:var(--accent); mix-blend-mode:hue }
-.label svg { position:relative; width:100%; fill:#141318; font-size:10px; font-weight:800; letter-spacing:2px }
+.label>svg { display:block; width:100%; color:#141318; fill:currentColor; font-size:10px; font-weight:800; letter-spacing:2px }
+.label-source { font-size:14px; letter-spacing:3px; text-transform:uppercase }
 .spindle { inset:48.2%; background:radial-gradient(circle at 34% 24%,white,#8f9095 48%,#38393f 65%,#b7b6b6); box-shadow:0 2px 3px 2px #000b }
 .tonearm { position:absolute; inset:0; width:100%; filter:drop-shadow(3px 8px 4px #000b) }
 .pivot { transition:transform .6s cubic-bezier(.22,.65,.26,1) }

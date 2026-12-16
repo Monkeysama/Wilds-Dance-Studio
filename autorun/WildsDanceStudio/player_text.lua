@@ -1,5 +1,6 @@
 local prefs=require('WildsDanceStudio.playback_controls').global
 local zh={
+    ['Wilds Dance Studio']='荒野舞蹈工作台',
     ['Hide weapons during playback']='播放时隐藏武器',
     ['Stage setup']='舞台',['Now playing']='正在播放',Pose='姿势',
     ['Hold until stopped']='保持至手动停止',['Stop to change stage']='停止后可切换舞台',

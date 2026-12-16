@@ -65,7 +65,7 @@ header {
   gap:14px; padding-inline:var(--pad); border-bottom:1px solid var(--line); background:var(--bg)
 }
 .brand { gap:13px; font-size:1.17em; font-weight:800; letter-spacing:-.02em; white-space:nowrap }
-.logomark { width:2.2em; flex:none; color:var(--accent) }
+.logomark { width:1.75em; flex:none; color:#d0b486; --mark-highlight:#e8d0a6 }
 nav { height:100%; gap:clamp(8px,2.4vw,42px) }
 nav button { padding:0 .32em; height:100%; min-height:4.9em; color:var(--sub); position:relative; white-space:nowrap }
 nav button:enabled:hover,nav button[aria-pressed=true],nav button[aria-pressed=true]:enabled:hover {
@@ -171,11 +171,7 @@ summary { list-style:none }
 /* Transport */
 footer { padding:1.05em var(--pad); border-top:1px solid var(--line); background:var(--panel) }
 .deck { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:1.3em }
-.playing { gap:1em; min-width:0 }
-.playing .cover { position:relative; isolation:isolate; flex:none; width:3.65em; border-radius:calc(var(--r) * .7); overflow:hidden }
-.playing .cover img { width:100%; display:block }
-main:not(.midnight) .playing .cover::after { content:""; position:absolute; inset:0; background:var(--accent); mix-blend-mode:hue }
-.playing div { min-width:0 }
+.playing { min-width:0 }
 .playing strong { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:1.08em }
 .playing small { display:block; overflow-wrap:anywhere; max-height:4.5em; overflow:auto; margin-top:.22em }
 .controls { gap:1.15em; font-size:1.12em }
@@ -338,7 +334,6 @@ button[aria-checked=true] i::after { background:var(--bg); transform:translateX(
   .dancers { --split:43% }
   .seats { gap:6px }
   .seats button { padding:.55em; min-height:3.6em; flex-wrap:wrap; gap:4px }
-  .playing .cover { display:none }
   .sound { justify-content:end }
   .controls button:not(.primary) { padding:.46em }
   .controls .play { width:2.95em; height:2.95em }

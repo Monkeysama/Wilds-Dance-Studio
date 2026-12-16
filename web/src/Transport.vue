@@ -21,15 +21,12 @@ const play = computed(() => !live.value ? t('播放','Play') : live.value.paused
       <button v-if="live.paused" :aria-label="t('下一帧','Next frame')" @click="send('frame',1)"><StepForward/></button>
     </div>
     <div class="deck">
-      <div class="row playing">
-        <div class="cover"><img :src="'./covers/sleeve.jpg'" alt=""></div>
-        <div>
-          <strong>{{ p.track ? title(p.track) : 'Wilds Dance Studio' }}</strong>
-          <small>{{ p.importing ? t('正在导入…','Importing…') : p.busy ? t('正在切换…','Loading…') :
-            live?.follow ? t('正在跟跳','Following') : live && !live.recovery ? (p.track?.pose ? t('保持姿势','Holding pose')+' · '+time(live.time) :
-            (live.paused ? t('已暂停','Paused') : t('播放中','Playing'))+' · '+live.frame+' / '+live.frames) :
-            !p.seats.length ? t('请先添加舞者','Add a dancer first') : p.status }}</small>
-        </div>
+      <div class="playing">
+        <strong>{{ p.track ? title(p.track) : t('未选择曲目','No track selected') }}</strong>
+        <small>{{ p.importing ? t('正在导入…','Importing…') : p.busy ? t('正在切换…','Loading…') :
+          live?.follow ? t('正在跟跳','Following') : live && !live.recovery ? (p.track?.pose ? t('保持姿势','Holding pose')+' · '+time(live.time) :
+          (live.paused ? t('已暂停','Paused') : t('播放中','Playing'))+' · '+live.frame+' / '+live.frames) :
+          !p.seats.length ? t('请先添加舞者','Add a dancer first') : p.status }}</small>
       </div>
       <div class="row controls">
         <button :disabled="locked || live?.room || p.rows.length<2" :aria-label="t('上一首','Previous')" @click="send('Previous')"><SkipBack fill="currentColor"/></button>

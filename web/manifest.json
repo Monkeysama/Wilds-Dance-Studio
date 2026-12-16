@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "monkeysama.wds",
   "name": "Wilds Dance Studio",
-  "localizedName": {"zh-CN": "荒野舞蹈室", "en-US": "Wilds Dance Studio"},
+  "localizedName": {"zh-CN": "荒野舞蹈工作台", "en-US": "Wilds Dance Studio"},
   "author": "MK",
   "version": "1.2.0",
   "reffApi": ">=1.0.5 <2.0.0",
