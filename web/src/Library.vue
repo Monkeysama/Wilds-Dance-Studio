@@ -2,7 +2,6 @@
 import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { Camera, ChevronDown, Heart, ListMusic, ListPlus, ListCheck, Music2, RefreshCw, Search, Smile, ArrowUp, ArrowDown, SlidersHorizontal, Check } from 'lucide-vue-next'
 import { t, title, source, artist, type Player, type Command } from './player'
-import Artwork from './Artwork.vue'
 import Credits from './Credits.vue'
 
 const props = defineProps<{ p:Player; send:Command }>()
@@ -42,7 +41,7 @@ function choose(index:number) {
     <article class="sleeve scroll">
       <div class="album">
         <div class="disc" :class="{ spinning:p.playing && !p.playing.paused && !song?.pose }"><i/></div>
-        <Artwork :stage="p.stage" sleeve/>
+        <div class="cover"><img :src="'./covers/sleeve.jpg'" alt=""></div>
       </div>
       <template v-if="song">
         <div class="row title">

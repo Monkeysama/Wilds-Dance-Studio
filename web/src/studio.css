@@ -50,7 +50,10 @@ h2 small { font-size:.64em; margin-inline-start:.3em; font-weight:500 }
 .library { flex:1; min-height:275px; display:grid; grid-template-columns:minmax(0,41fr) minmax(0,59fr); grid-template-rows:minmax(0,1fr); padding:var(--pad) 0 }
 .sleeve { padding:0 var(--pad); border-right:1px solid var(--line) }
 .album { width:95%; max-width:min(450px,47vh); aspect-ratio:1.37; position:relative; margin:1% auto clamp(20px,3vh,40px) }
-.album .art { width:auto; height:100%; position:relative; box-shadow:0 12px 21px -7px #070a1999; border-radius:3px }
+.cover { height:100%; aspect-ratio:1; position:relative; isolation:isolate; overflow:hidden;
+  box-shadow:0 12px 21px -7px #070a1999; border-radius:3px }
+.cover img { display:block; width:100% }
+main:not(.midnight) .cover::after { content:""; position:absolute; inset:0; background:var(--accent); mix-blend-mode:hue }
 .disc { position:absolute; top:2%; right:0; height:96%; aspect-ratio:1; border-radius:50%;
   background:repeating-radial-gradient(#0000 0 1px,#ffffff18 1.6px,#0000 2.5px),
     conic-gradient(#161823,#41434c 12%,#10111a 22% 41%,#2c2f37 48%,#0a0a0e 53% 63%,#363945 72%,#101019 84%,#161823);
