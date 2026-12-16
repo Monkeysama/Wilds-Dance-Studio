@@ -49,3 +49,14 @@ jobs:
           name: player-core
           path: dist/*-core.zip
           if-no-files-found: error
+      - name: Package stages, poses and song with REFAudio from the Voice Controller release
+        if: github.event_name != 'pull_request'
+        run: python -B -m tools.package_player native/build/Release/WDSImport.dll --link native/build/Release/WDSLink.dll --base
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: player-base
+          path: dist/*-base.zip
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

@@ -1,7 +1,10 @@
-"""Build the complete Wilds Dance Studio release from project files only."""
+"""Build the core, base or local complete Wilds Dance Studio package."""
 import argparse
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import re
+from urllib.request import urlopen
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -11,6 +14,9 @@ RELEASE=ROOT/'release'
 PLUGINS=RELEASE/'reframework/plugins'
 ART=Path('natives/STM/Art/WildsDanceStudio')
 SONGS=Path('reframework/data/WildsDanceStudio/Songs')
+VOICE_VERSION='v1.1.4'
+VOICE_SHA256='e7d6acec702fcf8cb3076420ba3165ee78fd35a5d43ea68b80e3a3b9b40f6702'
+AUDIO_DLLS=('reframework/plugins/REFAudio.dll','reframework/data/REFAudio/REFAudio_BASS.dll')
 
 
 def modules(path=ENTRY,seen=None):
@@ -24,7 +30,7 @@ def modules(path=ENTRY,seen=None):
     return seen
 
 
-def release_files(dll,link,*,core=False):
+def release_files(dll,link,*,core=False,base=False):
     runtime=Path('reframework')
     data=runtime/'data/WildsDanceStudio'
     contact=ROOT/'profiles/hand_contacts/kawaikute_gomen.json'
@@ -36,17 +42,16 @@ def release_files(dll,link,*,core=False):
                   data/'palico_face.json':ROOT/'profiles/palico_face.json',
                   data/'known_contacts.json':contact,
                   runtime/'plugins/WDSLink.dll':link})
-    if core:
+    if not core:
+        files.update(base_assets())
+    if core or base:
         files[Path('THIRD_PARTY_NOTICES.txt')]=ROOT/'THIRD_PARTY_NOTICES.txt'
         return files
-    files.update(base_assets())
-    for folder,names in {
-        SONGS/'Unity/Halloween Devil':'motion.anim camera.json expression.json background.json music.ogg',
-        runtime:'plugins/REFAudio.dll data/REFAudio/REFAudio_BASS.dll',
-        Path('.'):'THIRD_PARTY_NOTICES.txt',
-    }.items():
-        for name in names.split():
-            files[folder/name]=RELEASE/folder/name
+    for name in (*AUDIO_DLLS,'THIRD_PARTY_NOTICES.txt'):
+        files[Path(name)]=RELEASE/name
+    for name in ('motion.anim','camera.json','expression.json','background.json','music.ogg'):
+        path=SONGS/'Unity/Halloween Devil'/name
+        files[path]=RELEASE/path
     for name in ('background.mesh.241111606','background.mdf2.45','atos.tex.241106027',
                  'nrro180.tex.241106027',*(f'atlas_{i:02}_em.tex.241106027' for i in range(18))):
         path=ART/'HalloweenDevil'/name
@@ -115,23 +120,38 @@ def base_assets():
     return files
 
 
-def package(dll=PLUGINS/'WDSImport.dll',link=PLUGINS/'WDSLink.dll',*,core=False):
+def refaudio_files():
+    url=('https://github.com/Monkeysama/MHWS-Voice-Controller/releases/download/'
+         f'{VOICE_VERSION}/MHWS-Voice-Controller-{VOICE_VERSION}.zip')
+    print(f'Downloading REFAudio from {url}')
+    with urlopen(url,timeout=60) as response:
+        data=response.read()
+    if sha256(data).hexdigest()!=VOICE_SHA256:
+        raise ValueError('Voice Controller release SHA-256 mismatch')
+    with ZipFile(BytesIO(data)) as source:
+        return {name:source.read(name) for name in AUDIO_DLLS}
+
+
+def package(dll=PLUGINS/'WDSImport.dll',link=PLUGINS/'WDSLink.dll',*,core=False,base=False):
     panel=(ENTRY.parent/'WildsDanceStudio/player_panel.lua').read_text(encoding='utf8')
     version,author=re.search(r"local version,author='v(\d+\.\d+\.\d+)','([^']+)'",panel).groups()
     info=(f'name=Wilds Dance Studio\nversion={version}\nauthor={author}\n'
           'description=Play VMD and Unity dances and poses in Monster Hunter Wilds. '
           'Requires REFramework. '+('Core only.\n' if core else 'REFAudio included.\n'))
-    files=release_files(dll,link,core=core)
+    files=release_files(dll,link,core=core,base=base)
     for src in files.values():
         if not src.is_file():
             raise FileNotFoundError(src)
+    audio=refaudio_files() if base else {}
     DIST.mkdir(exist_ok=True)
-    suffix='-core' if core else ''
+    suffix='-core' if core else '-base' if base else ''
     archive=DIST/f'Wilds-Dance-Studio-v{version}{suffix}.zip'
     with ZipFile(archive,'w',compression=ZIP_DEFLATED,compresslevel=9) as z:
         z.writestr('modinfo.ini',info)
         for name,src in sorted(files.items()):
             z.write(src,name.as_posix())
+        for name,contents in audio.items():
+            z.writestr(name,contents)
     return archive
 
 
@@ -139,6 +159,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dll',type=Path,nargs='?',default=PLUGINS/'WDSImport.dll')
     parser.add_argument('--link',type=Path,default=PLUGINS/'WDSLink.dll')
-    parser.add_argument('--core',action='store_true',help='Exclude local art, third-party audio and song packs')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--core',action='store_true',help='Exclude stages, third-party audio and song packs')
+    mode.add_argument('--base',action='store_true',help='Bundle the tracked assets and download REFAudio from GitHub')
     args=parser.parse_args()
-    print(package(args.dll,args.link,core=args.core))
+    print(package(args.dll,args.link,core=args.core,base=args.base))

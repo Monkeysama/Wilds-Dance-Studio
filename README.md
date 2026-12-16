@@ -4,11 +4,11 @@
 
 ## 使用
 
-1. 在 Windows x64 安装适配当前游戏的 REFramework。退出游戏，解压播放器到游戏目录。
-2. 将单曲放在 `reframework/data/WildsDanceStudio/Songs` 的 `VMD`、`Unity` 或 `Poses` 下。
+1. 在 Windows x64 安装适配当前游戏的 REFramework。退出游戏，将基础包内的 `reframework` 和 `natives` 合并到游戏目录。
+2. 可以直接试播《Kawaikute Gomen - Full》。要添加其他曲目或姿势，放在 `reframework/data/WildsDanceStudio/Songs` 的 `VMD`、`Unity` 或 `Poses` 下。
 3. 进入单人模式，在 **Script Generated UI → Wilds Dance Studio → 曲库** 刷新、选曲、播放。先用「当前场景」检查基础播放。
 
-核心包包含 Lua、两个原生插件和校准配置。音乐需要另装 REFAudio，高空舞台需要本地舞台资源。仓库不包含游戏文件、第三方曲库或个人设置。
+[基础包](docs/releasing.md)包含播放器、REFAudio、11 座舞台、85 个 Kawaii 姿势和《Kawaikute Gomen - Full》。独立的 K-pop 舞蹈包另装。《Kawaikute Gomen - Full》的[原始说明](release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute%20Gomen%20-%20Full/ReadMe.txt)禁止再分发，请勿转发基础包。
 
 从 MHWS VMD Player 升级时请先按[迁移说明](docs/usage.md#旧版迁移)保留曲库和收藏，避免加载两套脚本。
 

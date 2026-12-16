@@ -15,13 +15,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: player-core
-      - name: Check version and publish the core package
+          name: player-base
+      - name: Check version and publish the base package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          set -- *-"$GITHUB_REF_NAME"-core.zip
+          set -- *-"$GITHUB_REF_NAME"-base.zip
           test "$#" = 1 && test -f "$1" || exit 1
           gh release create "$GITHUB_REF_NAME" "$1" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

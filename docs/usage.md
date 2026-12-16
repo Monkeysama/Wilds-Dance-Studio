@@ -4,9 +4,9 @@
 
 适用于 Windows x64 版《怪物猎人：荒野》。安装适配游戏版本的 REFramework。退出游戏后将压缩包内的 `reframework` 及可选的 `natives` 合并到游戏根目录。空中舞台需要能够加载 `natives` 散装资源。更新时保留 Songs、已有曲库和单曲设置。导入插件和脚本必须配套，替换 DLL 需要重启游戏。
 
-本机完整包随附 REFAudio 和配套的 REFAudio_BASS.dll。源码构建的核心包需要另外安装音频组件和舞台资源。其他模组可能共用这两个文件，卸载播放器时请保留仍在使用的副本。表情使用 ShapeKeySystem 的可用通道或随附的 Wilds 面部参数目录。游戏内转换无需 Python、MCP 或外部转换程序。
+GitHub 基础包和本机完整包随附 REFAudio.dll 和配套的 REFAudio_BASS.dll。核心包需要另外安装音频组件和舞台资源。其他模组可能共用这两个文件，卸载播放器时请保留仍在使用的副本。表情使用 ShapeKeySystem 的可用通道或随附的 Wilds 面部参数目录。游戏内转换无需 Python、MCP 或外部转换程序。
 
-本地完整包预装 85 个 Kawaii 姿势、Unity 舞蹈《Halloween Devil》和 VMD 舞蹈《Kawaikute Gomen - Full》。后者的原始 ReadMe 标有禁止再分发，公开上传前需确认另有授权。
+基础包预装 11 座舞台、85 个 Kawaii 姿势和 VMD 舞蹈《Kawaikute Gomen - Full》。本机完整包另含 Unity 舞蹈《Halloween Devil》及其背景。《Kawaikute Gomen - Full》的原始 ReadMe 禁止再分发，请勿转发包含该曲的安装包。
 
 ### 旧版迁移
 

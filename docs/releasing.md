@@ -1,7 +1,20 @@
 # 构建与发布
 
-`scripts/check.ps1` 在 Windows 上生成 `dist/Wilds-Dance-Studio-v版本号-core.zip`。核心包包含本仓库构建的导入插件、联机插件、Lua 及校准资料，不含音乐后端、舞台和示例曲目。提交和 PR 会运行检查；手动运行 Player checks 可下载同样的构建产物。
+分支推送和手动运行 **Player checks** 都会生成两个构建产物。下载后先解压 GitHub 的外层 ZIP。PR 只构建核心包。
 
-正式发布前同步 `player_panel.lua` 中的版本号，确认 main 上的检查通过。推送匹配的 `v主版本.次版本.修订号` 标签才会触发 Tag release，版本与 ZIP 名不匹配时不会发布。不要移动已发布的标签。
+- `player-base` 内的 `Wilds-Dance-Studio-v版本号-base.zip` 是安装用基础包，保留 7 天。包含核心包、11 座舞台、85 个 Kawaii 姿势、《Kawaikute Gomen - Full》和音频组件。
+- `player-core` 仅包含播放器脚本、导入和联机插件、校准资料与第三方声明。
 
-本机完整安装包使用 `python -B -m tools.package_player`。它需要本地 `natives/`、`release/` 及 Halloween Devil 背景目录。可用首个位置参数和 `--link` 指定新构建的两个插件。原始样本另有再分发限制，完整包不进入 CI 或 GitHub Release。
+基础包从 [MHWS-Voice-Controller 发布页](https://github.com/Monkeysama/MHWS-Voice-Controller/releases) 下载指定版本，校验 SHA-256 后仅取 `reframework/plugins/REFAudio.dll` 和 `reframework/data/REFAudio/REFAudio_BASS.dll`。更新依赖时一起修改 `tools/package_player.py` 的 `VOICE_VERSION` 和 `VOICE_SHA256`。下载或校验失败会中止打包。
+
+在私有仓库发布前同步 `player_panel.lua` 中的版本号，确认 main 上的检查通过。推送匹配的 `v主版本.次版本.修订号` 标签会触发 **Tag release**，只发布版本匹配的基础包。不要移动已发布的标签。《Kawaikute Gomen - Full》原始 ReadMe 禁止再分发，未经授权请勿公开仓库或转发安装包。
+
+## 本机打包
+
+按[开发说明](development.md)执行 `scripts/check.ps1` 生成插件和核心包，再运行以下命令生成与 GitHub 相同内容的基础包。
+
+```powershell
+python -B -m tools.package_player native/build/Release/WDSImport.dll --link native/build/Release/WDSLink.dll --base
+```
+
+本机完整包沿用 `python -B -m tools.package_player`，还需要本地插件、《Halloween Devil》和配套背景。完整包和独立的 K-pop 舞蹈包均不进入 GitHub Release。
