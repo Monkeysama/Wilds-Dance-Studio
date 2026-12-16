@@ -1,0 +1,149 @@
+# Wilds Dance Studio
+
+[简体中文](README.md) · **English**
+
+Play VMD dances and Unity Humanoid animations in *Monster Hunter Wilds*. Pose your hunter, bring your Palico and nearby characters into a routine, or frame a group of up to six dancers on one of 11 stages. You can also follow another hunter's dance in the same lobby.
+
+[Get started](#get-started) · [Add songs](#add-songs) · [Track credits](#track-credits) · [Playback and shortcuts](#playback-and-shortcuts) · [Poses and camera controls](#poses-and-camera-controls) · [Dancers and formations](#dancers-and-formations) · [Stages and lighting](#stages-and-lighting) · [Link](#link) · [Troubleshooting](#troubleshooting)
+
+## Get started
+
+1. On Windows x64, install a build of [REFramework](https://github.com/praydog/REFramework) compatible with your game. The player imports motions in the game without Unity or Python.
+2. Close the game. Extract the **base package** (`*-base.zip`). Merge `reframework` and `natives` into the folder that contains `MonsterHunterWilds.exe`. If you downloaded `player-base` from GitHub Actions, unpack the outer ZIP first.
+3. Enter single-player mode and stand on level ground outside a quest. Open the REFramework menu and expand **Script Generated UI → Wilds Dance Studio**. Click **EN** in the upper right to switch from Simplified Chinese to English.
+4. In **Library**, choose *Kawaikute Gomen - Full* and click **Play**. For a full-body view, stop playback, select **Stage → White studio**, turn off **Settings → Camera**, and play again.
+
+The base package includes 11 stages, 85 Kawaii poses, *Kawaikute Gomen - Full*, and the audio components. The **core package** contains the scripts, native plugins, calibration files, and notices. It requires separate stage and audio installations. Install the K-pop dance pack separately.
+
+> The [original terms for *Kawaikute Gomen - Full*](release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute%20Gomen%20-%20Full/ReadMe.txt) prohibit redistribution. Do not share packages containing this track.
+
+## Add songs
+
+The library lives in `reframework/data/WildsDanceStudio/Songs/`. Drop a standalone motion into its category folder, or give it a folder of its own to keep the audio, camera, and credits together.
+
+| Type | Standalone file | Track folder |
+|---|---|---|
+| VMD dance | `VMD/Song.vmd` | `VMD/Song/motion.vmd` |
+| Unity dance | `Unity/Song.anim` | `Unity/Song/motion.anim` |
+| Unity pose | `Poses/Pose.anim` | `Poses/Pose/motion.anim` |
+
+Click **Library → Refresh** after adding files. The player also scans the library on startup and when scripts reload. The first import builds a cache for later playback. After removing tracks, open **Track details → Clean unused cache** to reclaim space.
+
+- **Unity motions** must be text-format Humanoid AnimationClips. The importer reads body and finger curves, root translation, and rotation. Extract `.anim` files from archives or `.unitypackage` files first. A single animation can keep its original name. If the folder has multiple clips, name the one you want `motion.anim`. Binary clips, Generic animations, hand-only clips, weighted tangents, and external constraints are unsupported.
+- **Music** can be an OGG, MP3, or WAV file with the same stem as a standalone motion. In a track folder, use `music.ogg`, `music.mp3`, or `music.wav`.
+- **Camera, expressions, and backgrounds** can use `camera.json`, `expression.json`, and `background.json`. VMD motions can include camera keys and facial expressions. A separate `camera.vmd` also works. For a preconverted motion, place `Song/motion.json` under the appropriate category.
+- **Multi-track VMD dances** can share one folder. Put `Motion 1.vmd`, `Motion 2.vmd`, `Cam.vmd`, and one soundtrack together. The library shows a single entry. Use two to six motion files numbered consecutively from 1. If `motion.vmd` is present, the player uses that file alone.
+
+## Track credits
+
+Open **Library → Track details** to see the motion author, camera author, and original credit. When playback starts, the upper-right overlay shows the credits alongside the title, stage, and group size. It fades out after about seven seconds, or 4.6 seconds for tracks without credits. The overlay remains visible when the game HUD is hidden.
+
+Save a UTF-8 file named `credits.json` next to `motion.anim`, `motion.vmd`, or `motion.json`. All fields are optional. Refresh the library after editing. The motion cache stays valid.
+
+```json
+{
+  "motion_author": "Kookiemilk",
+  "camera_author": "ハルカP (Haruka)",
+  "original_credit": "BGM : GFRIEND(여자친구) Motion: Kookiemilk Camera: ハルカP (Haruka)"
+}
+```
+
+Use `motion_author` for the creator of the motion file and `camera_author` for the creator of the camera track. Keep the complete source attribution in `original_credit`, including the artist's name, original language, and spelling.
+
+## Playback and shortcuts
+
+In **Library**, filter by source or search by name. The star toggles a favorite. The adjacent list button adds or removes a track from **Playlist**, where you can reorder entries. Removing an entry leaves the files on disk. **Recent** keeps the last 20 tracks that started successfully.
+
+**Playback order** applies to the filtered list. Choose **Once**, **In order**, **Repeat list**, or **Shuffle**. Shuffle avoids consecutive repeats when more than one track is available. **Loop** takes priority over the list order.
+
+During playback, **Transport** replaces **Library**. Pause, seek, jump five seconds in either direction, restart, or switch tracks. Pause to step through individual frames. Enable **Settings → Playback shortcuts** to use the following controls. They are off by default.
+
+| Action | Keyboard | Controller |
+|---|---|---|
+| Pause or resume | Ctrl + F6 | Hold the left stick button and press D-pad up |
+| Stop | Ctrl + F7 | Hold the left stick button and press D-pad down |
+| Next track | Ctrl + F8 | Hold the left stick button and press D-pad right |
+
+The game still receives these inputs. After reconnecting a controller, release the shortcut buttons before pressing them again.
+
+### Global and song settings
+
+- In **Settings**, you can change speed (0.25× to 2×) and looping during playback. Changes to music, camera, expressions, and automatic contacts apply the next time you start a track.
+- **Library → Song settings** controls volume, camera height and distance, camera collision, pitch, music outro, and background. Set **Keep pitch**, **Music outro**, and **Background** before starting. Other available controls stay accessible during playback.
+- Under **Timing and range**, set the start and end points. An end value of 0 plays to the last frame. Music, camera, and expression tracks each have a delay. Positive values start that track later.
+- **Hide UI during dances** is on by default. **Hide UI during poses** is off. You can change either while paused. Compatible REFramework builds close the menu on playback and reopen it on stop. On other builds, use your menu key.
+
+The player saves changes under `reframework/data/WildsDanceStudio/`. Back up `Songs/` together with `settings.json` for global preferences and playback order, `song_settings.json` for track adjustments, and `library.json` for favorites, recent tracks, and the playlist.
+
+## Poses and camera controls
+
+Clips in `Poses/` hold their first frame until you stop or playback is interrupted. Poses ignore looping and timing ranges and never advance to the next track automatically.
+
+| Action | Controls |
+|---|---|
+| Move | Close the menu and use your movement keys (W, A, S, D by default) or the left stick. Movement follows the camera. Release to stop. A group moves together |
+| Orbit | Use the mouse or right stick. **Settings → Rotate camera during poses** is on by default. You can still move with it off |
+| Fine-tune | On **Transport**, adjust side, depth, and height by up to 3 meters in either direction. The buttons move in 1 cm steps |
+| Recenter | **Reset position** clears offsets and aligns the controls with the current view |
+
+Movement works with playback shortcuts disabled. Full-screen menus, text entry, and the REFramework menu suspend movement. Stopping restores normal controls. In the current scene without a track camera, use the game camera. On a stage or with a dedicated camera, you can orbit the dancers.
+
+## Dancers and formations
+
+Your hunter performs solo by default. Stop playback and open **Dancers → Lineup**. Pick a numbered seat, then choose a performer from **Nearby** or **Summon**. The stage and lineup last until scripts reload.
+
+1. **Pick performers.** The nearby list sorts by distance. Filter by category, name, or ID. The default radius is 30 meters. Select **All** to see every loaded candidate. A nearby character can occupy only one seat. Summoned models can be reused.
+2. **Arrange the group.** Only occupied seats participate. Choose **Row**, **Column**, **Triangle**, or **Circle**. Adjust spacing from 0.6× to 2.5×. Use **Adjust** for individual facing and position offsets. Removing a dancer leaves other seat numbers intact.
+3. **Assign motions.** **Track per seat** maps each seat to the corresponding motion, cycling back to the first when there are more seats than tracks. **Unison** gives everyone track 1. Shorter tracks hold their final pose until the longest motion ends.
+4. **Play.** Once the models load, the group starts together and shares playback position, speed, and looping. The formation centers on the hunter. If a performer leaves or becomes unavailable, the group stops. Choose **Solo** to keep only the selected dancer.
+
+### Nearby characters and summons
+
+Nearby performers include loaded NPCs, your active Palico, monsters, and wildlife. Camp cats appear under **Felyne NPC**. Entries marked **Not supported** cannot be selected.
+
+- NPCs normally face the hunter and perform where they stand. Enable **NPC at hunter** to place a performer in a clear space at the hunter's position and temporarily hide the hunter. **Stage rotation** turns the dancer and track camera in 30° increments.
+- Search **Summon** by name or ID. Check that the seat shows **(virtual)**. Summons are visual models removed when playback ends. Gait, wing, tail, and face animation depend on the skeleton. Entries marked **Add-on** require the corresponding resources.
+- Quests and nearby creatures continue during performances. Dialogue, cutscenes, combat, movement, or leaving the loaded area can interrupt playback. Select a performer again if they leave and return.
+
+## Stages and lighting
+
+Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stages below. Enable **Settings → Camera** to follow a song's camera track. Turn it off for automatic full-body or group framing on a stage. If a song's backdrop blocks the scenery, turn off **Background** under **Song settings**.
+
+| Stage | Scenery and effects |
+|---|---|
+| White studio | Arches, warm pendants, and pale stone flooring for full-body shots |
+| Nocturne | A mirror floor beneath a moving star field. Spectrum bars and fan lights follow the music. Steps send violet ripples across the floor |
+| Sakura | Moonlit water, cherry branches, and a red bridge. Petals and fireflies respond to footsteps |
+| Jade | Lanterns rise above the rooftops. Golden patterns bloom beneath the dancers |
+| Eclipse | An orbital dock with a passing satellite, rotating fans, and blue and orange deck lights |
+| Rooftop | String lights over a wooden terrace, city lights, and blue-white sparks at the dancers' feet |
+| Garden | Sunset through arched windows, long shadows, and swirling green and gold leaves |
+| Dollhouse | A lavender house, tea table, and teddy bears with swaying ribbons and pink stardust |
+| Pumpkin Castle | Candlelit checkerboard tiles, floating pumpkins, and low orange sparks |
+| Sunset Studio | A corner window, marble floor, and golden sparks under a pink sunset |
+| Moonlit Garden | A white rose arch, fireflies, and silver petals drifting along a stone path |
+
+On stages with lighting controls, **Scene brightness** adjusts the set and floor, **Effect brightness** controls animated lights and footstep effects, and **Dancer light** adjusts front and rim lighting. Each slider ranges from 0% to 200% and works while playing or paused. **Reset lights** restores all three to 100%. Reflections depend on the game's graphics settings and camera angle.
+
+On **Nocturne**, **Music spectrum** follows audio delay, seeking, speed, and looping. Lowering volume to zero preserves the spectrum. If music is off or audio analysis is unavailable, **Timed lights** follows the motion timeline. Footstep ripples work independently of music.
+
+## Link
+
+Install the same plugin version, motions, and stage files on each computer. Meet in the same Steam lobby and area, where both hunters can see each other. **Link** is off by default. Paired partners share the stage and progress of solo hunter performances.
+
+- **Pair.** Check the hunter's identity, then select **Pair** on both sides. If you don't connect automatically, open **Manual**, select each other, and click **Connect** within 30 seconds.
+- **Follow.** Once a partner starts a dance, click **Follow** to join at the current position. **Leave dance** ends your participation without stopping the leader.
+- **Host a room.** Choose a track and click **Create room**. Set up two to six seats, formation, and motion assignments. Members click **Ready**, then the host clicks **Start in 3 s**. Members must confirm again after room changes.
+
+Link does not transfer motion, audio, or stage files. See the [detailed Link guide in Chinese](docs/link.md) for connection states and troubleshooting.
+
+## Troubleshooting
+
+- **Track missing** — Check the category, folder depth, and search filters. Extract archives before importing. Put single-frame Unity clips in `Poses/`. Refresh and check the bottom of the panel for import errors.
+- **No sound** — Check **Settings → Music**, song volume, and the audio file. Install `reframework/plugins/REFAudio.dll` and `reframework/data/REFAudio/REFAudio_BASS.dll` together. Restart after replacing DLLs. Other mods may still need these files if you uninstall the player.
+- **Stage fails to load** — Enable loose file loading for `natives` and keep the entire `natives/STM/Art/WildsDanceStudio/` directory. Stages share meshes and textures.
+- **Camera blocked or out of sync** — Enable **Camera collision** under **Song settings**, or adjust height, distance, and dancer facing. If the motion and camera durations differ by more than one second, check that the files belong to the same version before adjusting delays.
+- **No facial animation** — Enable **Expression** and check that the song includes an expression track. The player prefers matching ShapeKeySystem channels. Supported native faces, NPCs, and Palicoes can also blink, move their brows, or mouth vowels. Available channels vary by model.
+- **Hands or shoes clip** — **Auto contacts** can reduce hand clipping. Turn it off if the choreography intentionally overlaps the hands. Foot placement depends on the skeleton and shoe calibration. Wide clothing, long skirts, and slopes may still cause clipping.
+
+Additional documentation in Chinese · [Releases](docs/releasing.md) · [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
