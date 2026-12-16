@@ -23,7 +23,9 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: requirements-dev.txt
-      - run: python scripts/check_commit_message.py "$env:GITHUB_EVENT_PATH"
+      - run: |
+          "BUILD_IMAGE=$env:ImageVersion" >> $env:GITHUB_ENV
+          python scripts/check_commit_message.py "$env:GITHUB_EVENT_PATH"
       - run: python scripts/audit_repository.py --staged
       - run: python -m pip install -r requirements-dev.txt
       - uses: actions/setup-node@v4
@@ -38,7 +40,19 @@ jobs:
           path: .deps/reff
           sparse-checkout: web/sdk
           persist-credentials: false
+      - name: Reuse native plugins and test hosts for unchanged inputs
+        id: native
+        uses: actions/cache@v4
+        with:
+          # The workflow contains the pinned REFramework and GNS revisions.
+          key: native-x64-${{ env.BUILD_IMAGE }}-${{ hashFiles('native/**', 'tools/reference_rig.py', 'scripts/check.ps1', '.github/workflows/checks.yml') }}
+          path: |
+            native/build/Release/WDSImport.dll
+            native/build/Release/WDSLink.dll
+            native/build/Release/import_test.exe
+            native/build/Release/identity_test.exe
       - uses: actions/checkout@v4
+        if: steps.native.outputs.cache-hit != 'true'
         with:
           repository: praydog/REFramework
           ref: c4b1314820d20255febf7834903e8cedb669b49c
@@ -49,13 +63,15 @@ jobs:
             dependencies/nlohmann
           persist-credentials: false
       - uses: actions/checkout@v4
+        if: steps.native.outputs.cache-hit != 'true'
         with:
           repository: ValveSoftware/GameNetworkingSockets
           ref: 27706bd740db333167f4c6b7f7bf7723479f8aaa
           path: .deps/gns
           sparse-checkout: include
           persist-credentials: false
-      - run: ./scripts/check.ps1 -RefRoot "$PWD/.deps/ref" -GnsInclude "$PWD/.deps/gns/include"
+      - name: Build the player and run all checks
+        run: ./scripts/check.ps1 -RefRoot "$PWD/.deps/ref" -GnsInclude "$PWD/.deps/gns/include" -NativeBuild ${{ steps.native.outputs.cache-hit == 'true' && 'Cached' || 'Ninja' }}
       - uses: actions/upload-artifact@v4
         with:
           name: player-core

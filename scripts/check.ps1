@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$RefRoot,
-    [Parameter(Mandatory)][string]$GnsInclude
+    [Parameter(Mandatory)][string]$GnsInclude,
+    [ValidateSet('VisualStudio', 'Ninja', 'Cached')][string]$NativeBuild = 'VisualStudio'
 )
 $ErrorActionPreference = 'Stop'
 $env:PYTHONUTF8 = '1'
@@ -10,11 +11,21 @@ try {
     if ($LASTEXITCODE) { throw 'Web dependency install failed' }
     npm run build --prefix web
     if ($LASTEXITCODE) { throw 'REFF page build failed' }
-    cmake -S native -B native/build -A x64 "-DREF_ROOT=$RefRoot" "-DGNS_INCLUDE=$GnsInclude"
-    if ($LASTEXITCODE) { throw 'CMake configuration failed' }
-    cmake --build native/build --config Release --parallel
-    if ($LASTEXITCODE) { throw 'Native build failed' }
     $bin = "$PWD/native/build/Release"
+    if ($NativeBuild -ne 'Cached') {
+        $generator = @('-A', 'x64')
+        if ($NativeBuild -eq 'Ninja') {
+            $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+            $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            & "$vs/Common7/Tools/Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+            $generator = @('-G', 'Ninja Multi-Config')
+        }
+        cmake -S native -B native/build @generator "-DREF_ROOT=$RefRoot" "-DGNS_INCLUDE=$GnsInclude"
+        if ($LASTEXITCODE) { throw 'CMake configuration failed' }
+        cmake --build native/build --config Release --parallel
+        if ($LASTEXITCODE) { throw 'Native build failed' }
+    }
+    if (!(Test-Path -LiteralPath "$bin/import_test.exe")) { throw 'Native import test host missing' }
     & "$bin/identity_test.exe"
     if ($LASTEXITCODE) { throw 'Partner identity test failed' }
     $env:WDS_IMPORT_TEST = "$bin/import_test.exe"
