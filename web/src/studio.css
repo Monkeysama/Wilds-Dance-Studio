@@ -9,7 +9,7 @@ main {
   --active:color-mix(in srgb,var(--accent) 14%,transparent);
   display:flex; flex-direction:column; height:100%; overflow:auto;
   color:var(--text); background:rgb(var(--reff-bg-rgb) / calc(var(--reff-panel-opacity) * .48));
-  border-radius:var(--r); font-size:calc(15px * var(--u));
+  font-size:calc(15px * var(--u));
   font-family:"Segoe UI Variable","Segoe UI","Microsoft YaHei UI",sans-serif;
   font-variant-numeric:tabular-nums; line-height:1.5; scrollbar-color:var(--line) transparent;
 }
@@ -104,7 +104,7 @@ summary { list-style:none }
 .popup button:hover:enabled { color:var(--accent) }
 .empty { display:grid; place-items:center; align-content:center; gap:12px; height:100% }
 .empty svg { width:2em; height:2em }
-footer { padding:16px 12px; border-top:1px solid var(--line); background:var(--surface); border-radius:0 0 var(--r) var(--r) }
+footer { padding:16px 12px; border-top:1px solid var(--line); background:var(--surface) }
 .deck { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:16px; align-items:center }
 .playing { gap:13px }
 .playing > svg { width:2.45em; height:2.45em; color:var(--accent) }

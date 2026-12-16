@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, shallowRef, watch } from 'vue'
-import { createEmbeddedTransport, createReffClient, installInputFocusReporter } from '../../.deps/reff/web/sdk'
+import { createEmbeddedTransport, createReffClient, installInputFocusReporter, type ReffPluginLayout } from '../../.deps/reff/web/sdk'
 
 export const language = shallowRef<'en'|'zh'>('zh')
 export const t = (zh: string, en: string) => language.value === 'zh' ? zh : en
@@ -107,7 +107,15 @@ export function useStudio() {
     })
   }
   watch([tab, virtual, language], () => request())
-  onMounted(() => request())
+  onMounted(async () => {
+    try {
+      const layout = await client.call<ReffPluginLayout>('ui.layout.get')
+      if (layout.override !== 0) await client.call('ui.layout.set', { padding: 0 })
+    } catch (cause) {
+      console.warn('[WDS] REFF layout', cause)
+    }
+    request()
+  })
   onUnmounted(() => {
     stopped = true
     window.clearTimeout(timer)
