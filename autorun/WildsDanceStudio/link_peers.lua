@@ -255,10 +255,13 @@ function M.publish(s,source,play,target)
     local now=s.api.now()
     if source and play then
         if source~=s.source then s.session=s.session+1;s.seq=0 end
-        if s.source==source and s.next_frame>now and s.paused==play.paused and s.speed==play.speed
-            and math.abs(play.time-s.time)<.35 then return end
-        s.next_frame=now+.2
-        s.time,s.paused,s.speed=play.time,play.paused,play.speed
+        if s.source==source and now<s.sent_at+.2 and s.paused==play.paused
+            and s.speed==play.speed and s.loop==play.loop then
+            -- Compare against the receiver's extrapolated clock, including at 2x.
+            local expected=s.time+(s.paused and 0 or (now-s.sent_at)*s.speed)
+            if math.abs(play.time-expected)<=.06 then return end
+        end
+        s.sent_at,s.time,s.paused,s.speed,s.loop=now,play.time,play.paused,play.speed,play.loop
     elseif not s.source then return
     else target=s.target end
     if source~=s.source then

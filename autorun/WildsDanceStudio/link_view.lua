@@ -106,11 +106,15 @@ function M.draw(v,now,point)
         v.stage_chains=chains
     end
     if chains then StageChains.update(chains,xf) end
-    for _,c in ipairs(v.rig.channels) do
+    -- Keep the validated joints only for this render pass.
+    local joints={}
+    for i,c in ipairs(v.rig.channels) do
         local joint=xf:call('getJointByName',c.name)
         if not joint or joint:get_address()~=c.id then return end
+        joints[i]=joint
         local q=joint:call('get_LocalRotation')
-        c.saved={x=q.x,y=q.y,z=q.z,w=q.w}
+        local saved=c.saved
+        saved.x,saved.y,saved.z,saved.w=q.x,q.y,q.z,q.w
         if c.position then c.position=assert(Q.vec(joint:call('get_LocalPosition'))) end
     end
     if point then
@@ -121,7 +125,7 @@ function M.draw(v,now,point)
     if v.key.distant or point or v.follow.peer.play and v.follow.peer.play.leader then
         Dancers.stage_parts(v,xf,false)
     end
-    Rig.apply(v.rig,xf,pose,hip,true)
+    Rig.apply(v.rig,xf,pose,hip,true,joints)
     StageChains.align_floor(chains,xf)
     Gear.draw(v.gear,xf,prefs.hide_equipment)
     return frame

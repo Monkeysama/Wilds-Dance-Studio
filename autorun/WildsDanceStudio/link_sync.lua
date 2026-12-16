@@ -10,18 +10,31 @@ function M.track(entry,n)
     if not entry.pose and row and valid_id(row.motionId) then return row.motionId end
 end
 
-function M.find(catalog,id,preferred)
-    if not valid_id(id) then return end
-    local match,index
+-- Library.scan replaces the catalog on refresh. Index only installed motions,
+-- so a missing partner track is also a constant-time lookup on subsequent frames.
+local indexes=setmetatable({},{__mode='k'})
+local function index_tracks(catalog)
+    local by_id={}
     for _,entry in ipairs(catalog) do
         for n=1,entry.tracks and #entry.tracks or 1 do
-            if M.track(entry,n)==id then
-                if n==preferred then return entry,n end
-                match,index=entry,n
+            local id=M.track(entry,n)
+            if id then
+                local matches=by_id[id] or {}
+                by_id[id]=matches
+                matches[n]=matches[n] or entry
+                matches.entry,matches.track=entry,n
             end
         end
     end
-    return match,index
+    indexes[catalog]=by_id
+    return by_id
+end
+
+function M.find(catalog,id,preferred)
+    local matches=(indexes[catalog] or index_tracks(catalog))[id]
+    if not matches then return end
+    if matches[preferred] then return matches[preferred],preferred end
+    return matches.entry,matches.track
 end
 
 -- Use only locally issued pings. Choose the least delayed sample of a recent window.

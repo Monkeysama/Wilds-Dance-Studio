@@ -320,6 +320,21 @@ class LinkTests(unittest.TestCase):
             assert(sent[32]=='P6C' and not C.room)
         """)
 
+    def test_publish_distinguishes_fast_playback_from_seek_and_loop_toggle(self):
+        self.lua.execute("""
+            local P=require('WildsDanceStudio.link_peers')
+            local now=0
+            local s={session=0,seq=0,peers={},api={now=function()return now end}}
+            p.speed=2
+            P.publish(s,p,p)
+            now=.18;p.time=40.36;P.publish(s,p,p)
+            assert(s.seq==1)
+            now=.19;p.time=40.50;P.publish(s,p,p)
+            assert(s.seq==2)
+            now=.20;p.time=40.52;p.loop=true;P.publish(s,p,p)
+            assert(s.seq==3)
+        """)
+
     def test_free_follow_reports_only_to_leader_and_stops_without_feedback(self):
         self.lua.execute("""
             package.loaded['WildsDanceStudio.player_widgets']={}
@@ -1246,6 +1261,9 @@ class LinkTests(unittest.TestCase):
             end
             assert(S.sample(other,1)==6.5)
             local renamed={name='Different',import={motionId=b}}
+            local catalog={duet,renamed}
+            assert(S.find(catalog,b,2)==duet and S.find(catalog,b,1)==renamed)
+            assert(S.find(catalog,b,3)==renamed)
             local entry,n=S.find({renamed},b,2)
             assert(entry==renamed and n==1)
             assert(not S.find({{import={motionId=b},pose=true}},b,1))

@@ -212,9 +212,9 @@ function M.hold_cog(rig,transform)
     assert(set_position(j,c.position),'COG write failed')
 end
 
-function M.apply(rig,transform,pose,position,render)
-    for _,c in ipairs(rig.channels) do
-        local j=lookup(transform,c.name)
+function M.apply(rig,transform,pose,position,render,joints)
+    for i,c in ipairs(rig.channels) do
+        local j=joints and joints[i] or lookup(transform,c.name)
         assert(j and j:get_address()==c.id,'Joint changed: '..c.name)
         c.touched=true
         assert(set_rotation(j,pose[c.name]),'Rotation write failed: '..c.name)
