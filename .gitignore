@@ -25,8 +25,8 @@ Thumbs.db
 /native/build*/
 /.deps/
 /dist/
-/release/
-/natives/
+/release/**
+/natives/**
 __pycache__/
 *.py[cod]
 .venv/
@@ -60,3 +60,25 @@ Cache/
 *.unitypackage
 *.key
 *.pem
+
+# Only the bundled stages, Kawaii poses and Kawaikute Gomen song
+!/natives/STM/
+!/natives/STM/Art/
+!/natives/STM/Art/WildsDanceStudio/
+!/natives/STM/Art/WildsDanceStudio/**/
+!/natives/STM/Art/WildsDanceStudio/**/*.mesh.241111606
+!/natives/STM/Art/WildsDanceStudio/**/*.mdf2.45
+!/natives/STM/Art/WildsDanceStudio/**/*.tex.241106027
+!/release/reframework/
+!/release/reframework/data/
+!/release/reframework/data/WildsDanceStudio/
+!/release/reframework/data/WildsDanceStudio/Songs/
+!/release/reframework/data/WildsDanceStudio/Songs/Poses/
+!/release/reframework/data/WildsDanceStudio/Songs/Poses/Kawaii - *.anim
+!/release/reframework/data/WildsDanceStudio/Songs/VMD/
+!/release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute Gomen - Full/
+!/release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute Gomen - Full/motion.vmd
+!/release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute Gomen - Full/camera.vmd
+!/release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute Gomen - Full/model.pmx
+!/release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute Gomen - Full/music.ogg
+!/release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute Gomen - Full/ReadMe.txt

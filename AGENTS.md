@@ -11,4 +11,5 @@
 
 - 先读 README 和相关文档。开发以 dev 为基础，main 保留验证过的版本。用 Conventional Commits 提交独立改动，不自动创建议题或发布版本。
 - 参照 docs/development.md 从源码构建并验证。提交前检查暂存差异，执行 `git diff --cached --check` 与 `python scripts/audit_repository.py --staged`。
-- MEMORY.md、.learnings、个人配置、游戏资源、歌曲、实机记录和二进制只保留本地。tests/rigs 只存测试用的骨骼结构与变换，不含模型或会话数据。
+- 资源只提交 tools/package_player.py 的 base_assets 清单内的舞台、Kawaii 姿势和 Kawaikute Gomen - Full。保留原始 ReadMe 和署名，禁止公开再分发。
+- MEMORY.md、.learnings、个人配置、其他曲库和游戏资源、实机记录和编译产物只保留本地。tests/rigs 只存测试用的骨骼结构与变换，不含模型或会话数据。

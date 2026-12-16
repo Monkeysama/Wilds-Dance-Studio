@@ -6,4 +6,4 @@
 
 提交前查看 `git diff --cached`，执行 `git diff --cached --check` 和 `python scripts/audit_repository.py --staged`。按[开发说明](docs/development.md)运行相关测试。游戏内画面和多人联机需要单独验证。
 
-不要提交项目记忆、私有样本、实机记录、个人路径、曲目或插件二进制。涉及本机样本的回归请注明条件和结果。
+仅提交基础包清单中的舞台、Kawaii 姿势和《Kawaikute Gomen - Full》。保留原始署名和使用说明。不要提交项目记忆、私有样本、实机记录、个人路径、其他曲目或插件二进制。涉及本机样本的回归请注明条件和结果。

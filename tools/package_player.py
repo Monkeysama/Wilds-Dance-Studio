@@ -9,6 +9,8 @@ DIST=ROOT/'dist'
 ENTRY=ROOT/'autorun/WildsDanceStudio.lua'
 RELEASE=ROOT/'release'
 PLUGINS=RELEASE/'reframework/plugins'
+ART=Path('natives/STM/Art/WildsDanceStudio')
+SONGS=Path('reframework/data/WildsDanceStudio/Songs')
 
 
 def modules(path=ENTRY,seen=None):
@@ -37,7 +39,24 @@ def release_files(dll,link,*,core=False):
     if core:
         files[Path('THIRD_PARTY_NOTICES.txt')]=ROOT/'THIRD_PARTY_NOTICES.txt'
         return files
-    studio=Path('natives/STM/Art/WildsDanceStudio/WhiteStudio')
+    files.update(base_assets())
+    for folder,names in {
+        SONGS/'Unity/Halloween Devil':'motion.anim camera.json expression.json background.json music.ogg',
+        runtime:'plugins/REFAudio.dll data/REFAudio/REFAudio_BASS.dll',
+        Path('.'):'THIRD_PARTY_NOTICES.txt',
+    }.items():
+        for name in names.split():
+            files[folder/name]=RELEASE/folder/name
+    for name in ('background.mesh.241111606','background.mdf2.45','atos.tex.241106027',
+                 'nrro180.tex.241106027',*(f'atlas_{i:02}_em.tex.241106027' for i in range(18))):
+        path=ART/'HalloweenDevil'/name
+        files[path]=RELEASE/path
+    return files
+
+
+def base_assets():
+    files={}
+    studio=ART/'WhiteStudio'
     for name in ('studio.mesh.241111606','studio.mdf2.45','marble_em.tex.241106027',
                  'stone_albd.tex.241106027','stone_nrro.tex.241106027',
                  'arch_em.tex.241106027','arch_albd.tex.241106027','arch_nrro.tex.241106027',
@@ -86,22 +105,12 @@ def release_files(dll,link,*,core=False):
         for item in items.split():
             path=scenes/folder/(item+'.'+versions[item.split('.')[-1]])
             files[path]=ROOT/path
-    songs=data/'Songs'
-    poses=list((RELEASE/songs/'Poses').glob('Kawaii - *.anim'))
+    poses=list((RELEASE/SONGS/'Poses').glob('Kawaii - *.anim'))
     if len(poses)!=85:
         raise ValueError(f'Expected 85 Kawaii poses, found {len(poses)}')
     files.update({p.relative_to(RELEASE):p for p in poses})
-    for folder,names in {
-        songs/'Unity/Halloween Devil':'motion.anim camera.json expression.json background.json music.ogg',
-        songs/'VMD/Kawaikute Gomen - Full':'motion.vmd camera.vmd model.pmx music.ogg ReadMe.txt',
-        runtime:'plugins/REFAudio.dll data/REFAudio/REFAudio_BASS.dll',
-        Path('.'):'THIRD_PARTY_NOTICES.txt',
-    }.items():
-        for name in names.split():
-            files[folder/name]=RELEASE/folder/name
-    for name in ('background.mesh.241111606','background.mdf2.45','atos.tex.241106027',
-                 'nrro180.tex.241106027',*(f'atlas_{i:02}_em.tex.241106027' for i in range(18))):
-        path=studio.parent/'HalloweenDevil'/name
+    for name in ('motion.vmd','camera.vmd','model.pmx','music.ogg','ReadMe.txt'):
+        path=SONGS/'VMD/Kawaikute Gomen - Full'/name
         files[path]=RELEASE/path
     return files
 
