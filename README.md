@@ -13,9 +13,17 @@
 3. 进入单人模式，在任务外找一块平地。打开 REFramework 菜单，展开 **Script Generated UI → Wilds Dance Studio**。右上角的 **EN** 和 **中** 可切换界面语言。
 4. 在 **曲库** 选《Kawaikute Gomen - Full》，点 **播放**。想看全身时，停播后选择 **舞台 → 白色摄影棚**，关闭 **设置 → 镜头**，再播放。
 
-基础包带有 11 座舞台、85 个 Kawaii 姿势、《Kawaikute Gomen - Full》和配套的音频组件。**核心包**只含播放器脚本、原生插件、校准资料和声明，需要另装舞台与音频组件。K-pop 舞蹈包单独安装。
+基础包带有 11 座舞台、85 个 Kawaii 姿势、《Kawaikute Gomen - Full》和配套的音频组件。**核心包**包含播放器、两种面板、原生插件、校准资料和声明，需要另装舞台与音频组件。K-pop 舞蹈包单独安装。
 
 > 《Kawaikute Gomen - Full》的[原始说明](release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute%20Gomen%20-%20Full/ReadMe.txt)禁止再分发。请勿转发包含该曲的安装包。
+
+### 使用 REFF 面板
+
+安装包已包含网页面板。另装 [REFF](https://github.com/Monkeysama/REFF/releases) 1.0.5 或更高的 1.x 版本后，重启游戏，收起 REFramework 菜单，按 **Home** 打开 REFF，选择左栏的 **W · Wilds Dance Studio**。修改过快捷键时使用自定义按键。原面板仍然可用，两边共用曲库、播放进度、舞台和设置。
+
+- **选曲**。在右侧搜索或筛选，单击曲目查看左侧署名，用底栏播放。开播后面板自动收起，再按 **Home** 可暂停、拖动进度、切歌或停止。播放中点击另一首会直接切歌。
+- **舞台**。点击插画选择当前场景或一座舞台。插画用于区分场景，实际布景在开播时加载。
+- **主题**。右上角按钮切换 **跟随 REFF** 和 **午夜唱片**，也可在 **设置 → 播放器主题** 选择。默认同步 REFF 外观。午夜唱片使用独立的深蓝底色和珊瑚橙控件。两种模式都跟随 REFF 的语言和字号，播放器会记住主题选择。
 
 ## 添加曲目
 

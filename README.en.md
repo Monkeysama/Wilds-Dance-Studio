@@ -13,9 +13,17 @@ Play VMD dances and Unity Humanoid animations in *Monster Hunter Wilds*. Pose yo
 3. Enter single-player mode and stand on level ground outside a quest. Open the REFramework menu and expand **Script Generated UI → Wilds Dance Studio**. Click **EN** in the upper right to switch from Simplified Chinese to English.
 4. In **Library**, choose *Kawaikute Gomen - Full* and click **Play**. For a full-body view, stop playback, select **Stage → White studio**, turn off **Settings → Camera**, and play again.
 
-The base package includes 11 stages, 85 Kawaii poses, *Kawaikute Gomen - Full*, and the audio components. The **core package** contains the scripts, native plugins, calibration files, and notices. It requires separate stage and audio installations. Install the K-pop dance pack separately.
+The base package includes 11 stages, 85 Kawaii poses, *Kawaikute Gomen - Full*, and the audio components. The **core package** contains the scripts, both player interfaces, native plugins, calibration files, and notices. It requires separate stage and audio installations. Install the K-pop dance pack separately.
 
 > The [original terms for *Kawaikute Gomen - Full*](release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute%20Gomen%20-%20Full/ReadMe.txt) prohibit redistribution. Do not share packages containing this track.
+
+### Use the REFF panel
+
+The player includes a web panel. Install [REFF](https://github.com/Monkeysama/REFF/releases) 1.0.5 or a later 1.x release separately and restart the game. Close the REFramework menu, press **Home** (or your custom REFF hotkey), and select **W · Wilds Dance Studio** in the sidebar. Both panels share the library, playback session, stage and settings.
+
+- **Library**. Search or filter on the right, select a track to see its credits on the left, then press **Play** at the bottom. The panel closes when playback starts. Press **Home** again to pause, seek, skip or stop. Selecting another song during playback switches tracks.
+- **Stages**. Pick an illustration to use the current location or a stage. The illustrations identify each scene. The game loads the stage when playback starts.
+- **Theme**. Use the top-right button or **Settings → Player theme** to switch between **Follow REFF** (default) and **Midnight Vinyl**, an independent navy and coral palette. Both use REFF's language and text size. The player remembers your choice.
 
 ## Add songs
 

@@ -3,7 +3,9 @@
 分支推送和手动运行 **Player checks** 都会生成两个构建产物。下载后先解压 GitHub 的外层 ZIP。PR 只构建核心包。
 
 - `player-base` 内的 `Wilds-Dance-Studio-v版本号-base.zip` 是安装用基础包，保留 7 天。包含核心包、11 座舞台、85 个 Kawaii 姿势、《Kawaikute Gomen - Full》和音频组件。
-- `player-core` 仅包含播放器脚本、导入和联机插件、校准资料与第三方声明。
+- `player-core` 包含播放器脚本、REFF 页面、导入和联机插件、校准资料与第三方声明。
+
+各包均包含 `reframework/reff/plugins/monkeysama.wds/`，REFF 运行时由玩家自行安装。发布前将 `web/manifest.json` 的 `version` 与播放器版本对齐。
 
 基础包从 [MHWS-Voice-Controller 发布页](https://github.com/Monkeysama/MHWS-Voice-Controller/releases) 下载指定版本，校验 SHA-256 后仅取 `reframework/plugins/REFAudio.dll` 和 `reframework/data/REFAudio/REFAudio_BASS.dll`。更新依赖时一起修改 `tools/package_player.py` 的 `VOICE_VERSION` 和 `VOICE_SHA256`。下载或校验失败会中止打包。
 
