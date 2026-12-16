@@ -17,6 +17,8 @@
 
 > 《Kawaikute Gomen - Full》的[原始说明](release/reframework/data/WildsDanceStudio/Songs/VMD/Kawaikute%20Gomen%20-%20Full/ReadMe.txt)禁止再分发。请勿转发包含该曲的安装包。
 
+猎人模型的**形态键表情**需要另装 [ShapeKeySystem（SKS）](https://github.com/Dimcirui/ShapeKeySystem)。从 [SKS 发布页](https://github.com/Dimcirui/ShapeKeySystem/releases) 下载并安装插件后，在开播前开启 **设置 → 表情**。仅播放舞蹈动作、音乐和镜头无需安装 SKS。
+
 ### 使用 REFF 面板
 
 安装包已包含网页面板。另装 [REFF](https://github.com/Monkeysama/REFF/releases) 1.0.5 或更高的 1.x 版本后，重启游戏，收起 REFramework 菜单，按 **Home** 打开 REFF，选择左栏的 **荒野舞蹈工作台**（英文为 **Wilds Dance Studio**）。修改过快捷键时使用自定义按键。原面板仍然可用，两边共用曲库、播放进度、舞台和播放设置。
@@ -153,7 +155,7 @@
 - **没有音乐**。检查 **设置 → 音乐**、单曲音量和配乐文件。确认 `reframework/plugins/REFAudio.dll` 和 `reframework/data/REFAudio/REFAudio_BASS.dll` 成对安装。替换 DLL 后重启游戏，卸载时保留其他模组仍需使用的音频组件。
 - **舞台加载失败**。确认游戏能加载 `natives` 散装资源，并完整保留 `natives/STM/Art/WildsDanceStudio/`。多座舞台共用网格和纹理。
 - **镜头被挡或不同步**。在 **单曲设置** 开启 **镜头避障**，或调节高度、距离和舞者朝向。动作与镜头时长相差超过 1 秒时，先确认两者来自同一版本，再调整延迟。
-- **表情没有变化**。确认开启表情且曲目带表情轨。播放器优先使用匹配的 ShapeKeySystem 通道，也支持部分原生脸、NPC 和随从猫的眨眼、眉形及口型。替换模型和简化骨架的可用通道可能不同。
+- **表情没有变化**。确认曲目带有表情轨，开启 **设置 → 表情** 后重新播放。使用形态键时，请检查 SKS 是否已加载，以及当前模型是否有与表情轨匹配的形态键。部分原生脸、NPC 和随从猫可通过游戏自带的面部系统表现眨眼、眉形和口型。
 - **手掌或鞋底穿插**。自动接触可减少手掌穿入身体的情况。编舞需要双手交叠时可关闭。鞋底按骨架和鞋款校准，宽大服装、长裙和斜面仍可能出现偏差。
 
 [构建与发布](docs/releasing.md) · [开发指南](docs/development.md) · [项目架构](docs/architecture.md) · [贡献指南](CONTRIBUTING.md)
