@@ -114,7 +114,7 @@ def base_assets():
     if len(poses)!=85:
         raise ValueError(f'Expected 85 Kawaii poses, found {len(poses)}')
     files.update({p.relative_to(RELEASE):p for p in poses})
-    for name in ('motion.vmd','camera.vmd','model.pmx','music.ogg','ReadMe.txt'):
+    for name in ('motion.vmd','camera.vmd','model.pmx','music.ogg','ReadMe.txt','credits.json'):
         path=SONGS/'VMD/Kawaikute Gomen - Full'/name
         files[path]=RELEASE/path
     return files
