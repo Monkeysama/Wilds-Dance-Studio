@@ -497,6 +497,9 @@ local function start(request)
         if not a.dancer then
             a.gear=Gear.bind(xf)
             if s.studio then a.stage_chains=StageChains.capture(xf,s.formation) end
+        elseif s.studio and not a.dancer.virtual and not a.rig.monster then
+            -- Protect live NPC clothing without borrowing the hunter's floor plane.
+            a.stage_chains=StageChains.capture(xf)
         end
         a.acquired=true
         if s.link_stage and s.link_seat then
@@ -606,7 +609,7 @@ local function drive(s,phase,shared,move)
         if t and math.abs(t-s.time)>.015 then s.time,late=t,true end
     end
     if phase=='UpdateMotion' or late then
-        if s.stage_chains then StageChains.update(s.stage_chains,transform) end
+        if s.stage_chains then StageChains.update(s.stage_chains,transform,s.dancer~=nil) end
         if s.dancer or s.stage then Dancers.watch(s,transform,context)
         elseif s.entry.pose or s.follow or s.link_room then
             local p=Q.vec(transform:call('get_Position'))

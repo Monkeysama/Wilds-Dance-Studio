@@ -52,6 +52,33 @@ class StageChainsTests(unittest.TestCase):
             click('Back to hunter')
         """)
 
+    def test_studio_protects_active_npc_parts_on_the_first_motion_tick(self):
+        self.lua.execute("""
+            -- Move the costume (including unused slots) to the nearby NPC.
+            hair.next=nil
+            local original=npc.call
+            function npc:call(k,v)
+                if k=='get_Child' then return body end
+                return original(self,k,v)
+            end
+            member(2);click('Choose NPC_A');click('Play')
+            for i=1,36 do
+                tick(time+.1)
+                if group() then break end
+            end
+            assert(group() and #group()==2,last_error or report)
+            assert(not body.freeze and not body.cull and body.writes==1)
+            assert(not group()[2].stage_chains.floor and not hair.cull)
+            tick(time+.3)
+            assert(body.writes==1 and empty.writes+shared.writes+forced.writes+custom.writes==0)
+            click('Stop');tick(time+.05);returned()
+            assert(body.cull and body.writes==2 and hair.cull)
+            imgui.combo=function(k,v)if k=='##Stage' then return true,1 end;return false,v end
+            click('Stage setup');click('Library');click('Play');tick(time+.1)
+            assert(group() and #group()==2 and body.cull and body.writes==2)
+            click('Stop');tick(time+.05);returned()
+        """)
+
     def test_camera_cut_and_stop_only_touch_live_self_managed_parts(self):
         self.lua.execute("""
             click('Play');warmup()

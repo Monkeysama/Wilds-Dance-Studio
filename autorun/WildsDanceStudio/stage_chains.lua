@@ -89,16 +89,16 @@ local function match(state,go,setting,chain)
     if part and go:get_address()==part.object and chain:get_address()==part.chain then return part end
 end
 
-function M.update(state,xf)
+function M.update(state,xf,npc)
     if not state or state.actor~=xf:get_address() then return end
     local now=os.clock()
     if state.next_check and state.next_check>now then return end
     state.next_check=now+.2
     visit(xf,function(go,setting,chain)
         local part=match(state,go,setting,chain)
-        -- Hair can freeze on the very first camera cut. Other active parts
-        -- keep their normal culling unless the stage actually freezes them.
-        if part and (part.hair or chain:call('get_FreezePose')) and eligible(go,setting,chain) then
+        -- Both hair and clothing on a relocated NPC can freeze at the
+        -- first camera cut, before the next periodic check.
+        if part and (npc or part.hair or chain:call('get_FreezePose')) and eligible(go,setting,chain) then
             part.changed=true
             setting:call('set_IsCullingEnable',false)
         end
