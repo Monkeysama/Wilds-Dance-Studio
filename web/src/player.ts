@@ -41,7 +41,7 @@ export interface Player {
   song?: Record<string, boolean|number> & {volume:number}
   seat: number; layout: number; spacing: number; unison: boolean
   seats: {seat:number;name?:string;x?:number;z?:number;angle?:number}[]
-  people?: Person[]; scan?: number; scanError?: string; virtual?: boolean
+  people?: Person[]; scanError?: string; virtual?: boolean
   link: boolean; lobby?: {active:boolean; notice?:string; canCreate?:boolean; room?:Room
     peers?:Partner[]; choices?:Partner[]}
   errors?: string[]; warning?: string; hidden?: boolean
@@ -72,15 +72,16 @@ export function useStudio() {
   let disconnected = false
   function request(cmd?: string, value?: unknown, key?: string) {
     window.clearTimeout(timer)
+    const view = { tab: tab.value, virtual: virtual.value }
     queue = queue.then(async () => {
       if (stopped) return
       const prev = state.value
       let delay = 850
       try {
         const next = await client.call<Player>(cmd ? 'monkeysama.wds.action' : 'monkeysama.wds.state', {
-          cmd, value, key, lang: reffLanguage.value, tab: tab.value, virtual: virtual.value,
+          cmd, value, key, lang: reffLanguage.value, ...view,
           language: disconnected ? undefined : prev?.lang,
-          revision: prev?.revision, scan: prev?.scan
+          revision: prev?.revision
         })
         if (next.hidden) { waitingForPlay = false; return }
         next.rows = Array.isArray(next.rows) ? next.rows : next.rows ? [] : prev?.rows ?? []

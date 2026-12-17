@@ -50,6 +50,47 @@ class LayoutTests(unittest.TestCase):
             end
         """)
 
+    def test_reff_assign_follows_the_clicked_actor_across_scans(self):
+        self.lua.execute("""
+            imgui={load_font=function()end}
+            reff_native={is_visible=function()return true end}
+            local methods
+            package.loaded['reff.sdk']={register=function(_,plugin)methods=plugin.methods end}
+            local D=require('WildsDanceStudio.dancers')
+            local v={entries={},errors={},cast=F.new(),status='Ready'}
+            v.cast.index=2
+            local calls=0
+            require('WildsDanceStudio.reff_player').register(function()return v end,function(cmd,r)
+                assert(cmd=='dancer' and F.select(v.cast,r))
+                calls=calls+1
+            end)
+            local state,act=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
+            local function npc(id,distance)
+                return {id=id,context=id+10,code='NPC_A',kind='Human NPC',name='Twin',distance=distance}
+            end
+            D.rows={npc(11,1),npc(22,2)}
+            local initial=state({tab='dancers',lang='en',virtual=false})
+            local click={tab='dancers',lang='en',virtual=false,cmd='assign',value=initial.people[1].index}
+            -- UpdateMotion has replaced the rows but REFF hasn't received a new snapshot.
+            D.rows={npc(22,2),npc(11,3)}
+            local reply=act(click)
+            assert(not reply.warning and calls==1 and v.cast[2].dancer==D.rows[2])
+            assert(reply.people[2].index==click.value and reply.people[2].used==2)
+            -- A poll can also finish while the click is waiting in the client queue.
+            click.value=initial.people[2].index
+            D.rows={npc(11,1),npc(22,2)}
+            state(click)
+            assert(not act(click).warning and calls==2 and v.cast[2].dancer==D.rows[2])
+            D.rows={npc(22,2)}
+            D.rows[1].reason='Busy'
+            assert(act(click).warning=='Busy' and calls==2)
+            D.rows={npc(22,2)}
+            D.rows[1].context=999
+            assert(act(click).warning=='Dancer unavailable' and calls==2)
+            D.rows=nil
+            assert(act(click).warning=='Dancer unavailable' and calls==2)
+        """)
+
     def test_live_identity_is_exclusive_but_duplicate_models_own_their_resources(self):
         self.lua.execute("""
             local c=F.new()

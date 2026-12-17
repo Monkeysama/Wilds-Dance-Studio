@@ -10,7 +10,7 @@ local L=require('WildsDanceStudio.player_text')
 local M={}
 local id='monkeysama.wds'
 local last_list,revision=nil,math.floor(os.clock()*1000)
-local last_rows,scan=nil,0
+local last_rows,nearby,serial=nil,{},-revision
 
 local function language(p)
     if C.global.reff_language~='auto' then return C.global.reff_language end
@@ -33,19 +33,39 @@ local function dancer_name(row,lang)
     return asset and Virtual.display_name(asset,lang) or row.name
 end
 
+-- The nearby list is sorted by distance and can change between a poll and
+-- a click. Keep an opaque selection ID for each still-present actor.
+local function sync_nearby()
+    if last_rows==Dancers.rows then return end
+    local next_rows={}
+    for _,r in ipairs(Dancers.rows or {}) do
+        local prior=nearby[r.id]
+        local old=prior and prior.row
+        local index
+        if old and old.context==r.context and old.unique==r.unique and old.code==r.code and old.kind==r.kind then
+            index=prior.index
+        else
+            serial=serial-1
+            index=serial
+        end
+        next_rows[r.id]={index=index,row=r}
+    end
+    last_rows,nearby=Dancers.rows,next_rows
+end
+
 local function dancers(v,p,out)
     local rows={}
     if not p.virtual then
         Dancers.request(false)
-        if last_rows~=Dancers.rows then last_rows=Dancers.rows;scan=scan+1 end
+        sync_nearby()
     end
     for i,r in ipairs(p.virtual and Virtual.catalog or Dancers.rows or {}) do
         local name=p.virtual and Virtual.display_name(r,out.lang) or dancer_name(r,out.lang)
-        rows[i]={index=i,name=name,kind=r.kind,code=r.code,distance=r.distance,
+        rows[i]={index=p.virtual and i or nearby[r.id].index,name=name,kind=r.kind,code=r.code,distance=r.distance,
             number=p.virtual and r.id or nil,addon=r.addon,reason=r.reason and L(r.reason,out.lang),
             used=not p.virtual and Formation.occupied(v.cast,r.kind~='Hunter' and r or nil) or nil}
     end
-    out.people,out.scan,out.virtual=rows,scan,p.virtual
+    out.people,out.virtual=rows,p.virtual
     out.scanError=Dancers.error and L(Dancers.error,out.lang)
 end
 
@@ -139,10 +159,18 @@ local function lineup(cast,p,dispatch)
         if p.virtual then
             local r=Virtual.catalog[x]
             if r and not r.reason then dispatch('dancer',Virtual.selection(r,r.name..L(' (virtual)'))) end
-        elseif scan==p.scan and last_rows==Dancers.rows and last_rows then
-            local r=last_rows[x]
-            if r and not r.reason then dispatch(r.kind=='Hunter' and 'hunter' or 'dancer',r) end
-        else return 'Refresh' end
+        else
+            sync_nearby()
+            for _,item in pairs(nearby) do
+                if item.index==x then
+                    local r=item.row
+                    if r.reason then return r.reason end
+                    dispatch(r.kind=='Hunter' and 'hunter' or 'dancer',r)
+                    return
+                end
+            end
+            return Dancers.error or 'Dancer unavailable'
+        end
     end
 end
 
