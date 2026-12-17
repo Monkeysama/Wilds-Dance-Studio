@@ -53,8 +53,12 @@ function M.anchors(track,fps,step)
                 x,z=x/(last-start+1),z/(last-start+1)
                 for k=math.max(previous and previous+1 or 1,start-2),math.min(#track,last+2) do
                     local row=track[k]
+                    row.held=k>=start and k<=last
                     local amount=smooth(math.min(k-start+3,last-k+3)/3)*row.weight
-                    local dx,dz=x-row.ankle.x,z-row.ankle.z
+                    -- Fade the correction at the edge, not the distance back to
+                    -- the anchor after the dancer has already taken a step.
+                    local p=track[math.max(start,math.min(last,k))].ankle
+                    local dx,dz=x-p.x,z-p.z
                     -- Release a travelling foot even if its source handle is stationary.
                     amount=amount*(1-smooth((math.sqrt(dx*dx+dz*dz)-.045)/.045))
                     -- Overlapping fades share the gap, never the planted endpoints.
@@ -65,6 +69,42 @@ function M.anchors(track,fps,step)
                 previous=last
             end
             start=nil
+        end
+    end
+    -- At adjoining holds there may be no frames available for a fade.
+    -- Ease out and back in on the source timeline, keeping still spans fixed.
+    local max_step=.30/fps
+    local function ease(x,neighbor)
+        if x>0 then return math.min(x,math.max(0,neighbor+max_step)) end
+        return math.max(x,math.min(0,neighbor-max_step))
+    end
+    local function limit(row,other)
+        row.dx=ease(row.dx,other.dx)
+        row.dz=ease(row.dz,other.dz)
+    end
+    for i=2,#track do
+        if step then step(i) end
+        limit(track[i],track[i-1])
+    end
+    for i=#track-1,1,-1 do
+        if step then step(i) end
+        limit(track[i],track[i+1])
+    end
+end
+
+-- Some clips have no foot handles. Remove isolated lateral reversals
+-- near the floor, leaving a travelling step and a steady glide alone.
+local function settle(track,fps,step)
+    for i=2,#track-1 do
+        if step then step(i) end
+        local a,b,c=track[i-1],track[i],track[i+1]
+        local weight=math.min(a.weight,b.weight,c.weight)
+        if weight>0 and not b.held then
+            local p,q,r=a.ankle,b.ankle,c.ankle
+            local speed=math.sqrt((r.x-p.x)^2+(r.z-p.z)^2)*fps*.5
+            local amount=.25*weight*(1-smooth((speed-.25)/.65))
+            b.dx=b.dx+(p.x+r.x-2*q.x)*amount
+            b.dz=b.dz+(p.z+r.z-2*q.z)*amount
         end
     end
 end
@@ -108,11 +148,17 @@ function M.prepare(clip,geometry,stand,originY,step)
             leg.track[i]={ankle=ankle,goal=goal,h=h,height=heights[i],dx=0,dz=0}
         end
         local floor=percentile(heights,.05)
+        -- Split the standing shoe correction between the clip baseline and
+        -- contact IK so takeoff neither drops the whole lift nor pins the heel.
+        local ref=leg.stand
+        local shoe=ref.sole and .5*(ref.idle-ref.bias) or 0
         for _,row in ipairs(leg.track) do
             row.weight=1-smooth((row.height-floor-.022)/.045)
-            if row.weight==1 then floors[#floors+1]=row.h end
+            if row.weight==1 then floors[#floors+1]=row.h+shoe end
         end
         M.anchors(leg.track,clip.fps,step)
+        leg.has_ik=clip.frames[1].bones[key..'Foot'].ik~=nil
+        if not leg.has_ik then settle(leg.track,clip.fps,step) end
     end
     plan.bias=-percentile(floors,.5)
     return plan
@@ -173,7 +219,7 @@ end
 
 function M.apply(plan,pose,offset,w,i,f)
     if plan.pose_height then offset.y=offset.y+plan.bias;return end
-    local sum,total,support,ceiling=0,0,0,math.huge
+    local sum,total,support=0,0,0
     for _,side in ipairs(sides) do
         local leg=plan[side]
         local a,b=leg.track[i],leg.track[i+1] or leg.track[i]
@@ -184,6 +230,7 @@ function M.apply(plan,pose,offset,w,i,f)
             gap=Shoe.gap(ref,{y=plan.originY+ankle.y+plan.bias},w[leg.key..'Foot'],gap,ref.rear,ref.front)
         end
         local weight=mix(a.weight,b.weight,f)
+        if not leg.has_ik then weight=math.min(weight,1-smooth((gap-.025)/.045)) end
         local target={x=ankle.x+mix(a.dx,b.dx,f),z=ankle.z+mix(a.dz,b.dz,f)}
         leg.ankle,leg.hip,leg.bend,leg.target=ankle,hip,bend,target
         leg.gap,leg.weight,leg.toe_pos=gap,weight,toe
@@ -193,22 +240,32 @@ function M.apply(plan,pose,offset,w,i,f)
         local reach=Q.distance(hip,bend)+Q.distance(bend,ankle)
         local height=math.sqrt(math.max(0,length*length-span))
         local limit=math.sqrt(math.max(0,reach*reach-span))
-        local desired=ankle.y-hip.y+(hip.y>=ankle.y and height or -height)-gap
+        -- A nearly horizontal leg cannot reliably determine pelvis height.
+        -- Fade its leverage before the vertical solution changes sign.
+        local drop=hip.y-ankle.y
+        local upright=smooth(drop/(.45*reach))
+        local desired=(height-drop)*upright-gap
         -- Near extension a small height error changes the knee angle most.
-        local strength=weight/(.015+limit-height)
+        local strength=weight^2*upright/(.015+limit-height)
         sum,total=sum+strength*desired,total+strength
-        support=math.max(support,weight)
-        if weight>0 then
-            ceiling=math.min(ceiling,(ankle.y-hip.y+limit)/weight-gap)
-        end
+        support=math.max(support,weight*upright)
+        leg.limit=limit-drop-gap
+        -- Leave up to 3 mm of bend when the other foot sets the hip height.
+        leg.reserve=math.min(.003,(limit-height)*.5*upright)
     end
-    -- A partially released sole follows the hip for the unplanted fraction.
-    local shift=math.min(total>0 and support*sum/total or 0,ceiling)
+    -- Only a planted leg imposes a hard reach limit. A releasing foot
+    -- takes up the remaining distance instead of pulling the pelvis down.
+    local wanted=total>0 and support*sum/total or 0
+    local shift=wanted
+    for _,side in ipairs(sides) do
+        local leg=plan[side]
+        shift=math.min(shift,mix(wanted,leg.limit,leg.weight^3))
+    end
     local lift=plan.bias+shift
     for _,side in ipairs(sides) do
         local leg=plan[side]
         local target,ankle,toe=leg.target,leg.ankle,leg.toe_pos
-        local free=math.max(0,leg.gap+shift)*(1-leg.weight)
+        local free=math.max(0,(leg.gap+shift)*(1-leg.weight),shift-leg.limit+leg.reserve)
         target.y=ankle.y+plan.bias-leg.gap+free
         if plan.contacts then
             leg.contact={x=target.x+.4*(toe.x-ankle.x),y=free,z=target.z+.4*(toe.z-ankle.z)}

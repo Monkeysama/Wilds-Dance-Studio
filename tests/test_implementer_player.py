@@ -357,6 +357,45 @@ class PlayerTests(unittest.TestCase):
             end
         """)
 
+    def test_adjacent_foot_holds_and_fast_release(self):
+        self.lua.execute("""
+            local feet=require('WildsDanceStudio.foot_plant')
+            local track={}
+            for i,x in ipairs({0,.005,.010,.015,.020,.025,.030,.038,.043,.048,.053,.058,.063,.068,.12,.18}) do
+                local p=Vector3f.new(x,0,0)
+                track[i]={ankle=p,goal=p,weight=1,dx=0,dz=0}
+            end
+            feet.anchors(track,30)
+            local function x(i)return track[i].ankle.x+track[i].dx end
+            assert(math.abs(x(4)-x(5))<.001)
+            assert(math.abs(x(8)-x(7))<.020,'jump between adjacent holds')
+            assert(x(15)-x(14)>.040,'departing foot pulled back to the old anchor')
+        """)
+
+    def test_horizontal_leg_does_not_snap_the_pelvis_when_crossing_hip_height(self):
+        self.lua.execute("""
+            local feet=require('WildsDanceStudio.foot_plant')
+            local p=Vector3f.new
+            local q={w=1,x=0,y=0,z=0}
+            local function sample(y)
+                local plan={bias=0,originY=.1}
+                local w,pose={Hip=q},{}
+                for _,side in ipairs({'L','R'}) do
+                    local key=side..'_'
+                    plan[side]={key=key,stand={foot=.1,toe=0},toe=p(0,-.1,.12),
+                        track={{weight=1,dx=0,dz=-.005}},
+                        geometry={Thigh=p(0,0,0),Knee=p(0,.1,.4),Shin=p(0,0,0),Foot=p(0,y-.1,.4)}}
+                    for _,bone in ipairs({'Thigh','Knee','Shin','Foot'}) do
+                        pose[key..bone],w[key..bone]=q,q
+                    end
+                end
+                local offset=p(0,0,0)
+                feet.apply(plan,pose,offset,w,1,0)
+                return offset.y
+            end
+            assert(math.abs(sample(.001)-sample(-.001))<.002)
+        """)
+
     def test_stance_corrects_clearance_and_drift_but_releases_a_lift(self):
         self.lua.execute("""
             local feet=require('WildsDanceStudio.foot_plant')
@@ -405,6 +444,17 @@ class PlayerTests(unittest.TestCase):
             assert(math.abs(ankle(9).x-ankle(8).x)<.001,'next step moved the planted ankle early')
             assert(math.abs(ankle(10).x-.115)<.001,'uneven transfer between anchors')
             assert(math.abs(ankle(11).x-ankle(12).x)<.001)
+            -- Without IK handles, soften a one-frame reversal in a steady slide.
+            for i,frame in ipairs(frames) do
+                frame.bones.Hip.wpos={-((i-1)*.012+(i==11 and .024 or 0)),0,0}
+                frame.bones.L_Foot.ik=nil
+                frame.bones.R_Foot.ik=nil
+            end
+            plan=feet.prepare(clip,geo,stand,1.08)
+            local peak=ankle(10).x
+            assert(math.abs(ankle(6).x-.172)<.001,'changed a uniform slide')
+            assert(peak>.220 and peak<.238,'missed the reversal or erased the step')
+            assert(math.abs(ankle(10).x-peak)<.00001,'seeking changed the correction')
         """)
 
     def test_sampling_and_natural_end(self):
