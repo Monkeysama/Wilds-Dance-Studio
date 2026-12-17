@@ -30,6 +30,15 @@ local shapes={
     ['真面目']={browBring=.65,browDown=.55},['にこり']={browInnerUp=.55,browOuterUp=.35},
     ['上']={browOuterUp=1},['下']={browDown=1},
 }
+-- ARKit separates the jaw from lip rounding. A funnel alone can leave
+-- the lips closed, unlike a dedicated U shape on a Japanese avatar.
+local arkit_vowels={
+    ['あ']={jawOpen=1},
+    ['い']={jawOpen=.38,stretch=.72},
+    ['う']={jawOpen=.5,funnel=.52,funnelTogether=.38},
+    ['え']={jawOpen=.68,stretch=.58},
+    ['お']={jawOpen=.81,funnel=.45,funnelTogether=.49},
+}
 local variants={
     ['い２']='い',['い2']='い',['にやり２']='にやり',['にやり2']='にやり',['にっこり']='にやり',
     ['ウィンク２']='ウィンク',['ウィンク2']='ウィンク',
@@ -100,25 +109,29 @@ local function fallback_signals(keys)
     signals.browInnerUp=keys.browinnerup
     signals.blink=keys.vrcblink or keys.eyemabataki
     signals.funnel=keys.mouthfunnel or keys.mouthpucker or keys.mouthu1 or keys.mouthu
+    signals.funnelTogether=keys.mouthpucker
     signals.jawOpen=keys.jawopen or keys['あ'] or keys.vaa or keys.vrcvaa
         or keys.moutha1 or keys.moutha
     signals.smile=keys['口角上げ']
     return signals
 end
 
-local function targets(source,keys,profile,fallback)
+local function targets(source,keys,profile,fallback,arkit)
     local exact=keys[normalize(source)]
     if source=='い２' then exact=exact or keys['い2'] end
     source=variants[source] or source
     exact=exact or keys[normalize(source)]
     for _,alias in ipairs(direct[source] or {}) do exact=exact or keys[normalize(alias)] end
+    local vowel=arkit and arkit_vowels[source]
     -- Some profiles use a vowel key as their only jaw opening control.
-    if exact and dedicated[source] and exact~=profile.jawOpen then return {[exact]=1} end
+    if exact and (dedicated[source] or vowel) and exact~=(profile.jawOpen or fallback.jawOpen) then
+        return {[exact]=1}
+    end
     local result,bound={},false
     local function add(name,gain)
         result[name]=math.max(result[name] or 0,gain)
     end
-    for signal,gain in pairs(shapes[source] or {}) do
+    for signal,gain in pairs(vowel or shapes[source] or {}) do
         local left,right=profile[signal..'.L'],profile[signal..'.R']
         local signals=profile
         if profile[signal] or left and right then
@@ -137,8 +150,15 @@ local function targets(source,keys,profile,fallback)
                 or signal=='blink.R' and name==signals['blink.L']) then add(name,gain) end
         end
     end
-    if exact and not bound then return {[exact]=1} end
-    if next(result) then return result end
+    if exact and not bound and not vowel then return {[exact]=1} end
+    if vowel then
+        -- A held idle pose can keep pressing the lips through every syllable.
+        -- An explicit closing track still wins over these neutral values.
+        if keys.mouthclose then add(keys.mouthclose,0) end
+        if keys.mouthpressleft then add(keys.mouthpressleft,0) end
+        if keys.mouthpressright then add(keys.mouthpressright,0) end
+    end
+    if next(result) then return result,vowel~=nil end
 end
 
 function M.open(raw)
@@ -171,11 +191,13 @@ local function resolve(s,api,now)
     if not api then s.status='ShapeKeySystem channels unavailable';return end
     local keys,signals,aliases=index_channels(api)
     local fallback=fallback_signals(keys)
+    local arkit=keys.jawopen and keys.mouthfunnel and keys.mouthpucker
+        and keys.mouthstretchleft and keys.mouthstretchright
     s.aliases=aliases
     local missing={}
     for _,track in ipairs(s.tracks) do
-        local weights=targets(track.name,keys,signals,fallback)
-        if weights then s.bindings[#s.bindings+1]={weights=weights,keys=track.keys,source=track.name}
+        local weights,vowel=targets(track.name,keys,signals,fallback,arkit)
+        if weights then s.bindings[#s.bindings+1]={weights=weights,keys=track.keys,source=track.name,vowel=vowel}
         else missing[#missing+1]=track.name end
     end
     s.status=string.format('%d/%d tracks',#s.bindings,#s.tracks)
@@ -210,10 +232,22 @@ function M.apply(s,time,now)
     local api=M.available()
     if api~=s.api or now>=s.next_scan then resolve(s,api,now) end
     if not api then return end
-    local desired={}
+    local desired,vowels,total={},nil,0
     for _,track in ipairs(s.bindings) do
         local weight=math.max(0,math.min(1,M.sample(track.keys,time)))
-        for name,gain in pairs(track.weights) do desired[name]=math.max(desired[name] or 0,weight*gain) end
+        if track.vowel then
+            vowels=vowels or {}
+            total=total+weight
+            for name,gain in pairs(track.weights) do vowels[name]=(vowels[name] or 0)+weight*gain end
+        else
+            for name,gain in pairs(track.weights) do desired[name]=math.max(desired[name] or 0,weight*gain) end
+        end
+    end
+    -- Crossfading vowels share one jaw. Preserve quiet syllables and cap
+    -- overlapping full-strength keys without attenuating other expressions.
+    if vowels then
+        local scale=math.max(1,total)
+        for name,value in pairs(vowels) do desired[name]=math.max(desired[name] or 0,value/scale) end
     end
     local applied={}
     local rejected=0

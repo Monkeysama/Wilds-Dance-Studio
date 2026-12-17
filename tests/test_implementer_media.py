@@ -138,6 +138,35 @@ class MediaTests(unittest.TestCase):
             assert(t.applied['ウィンク２']==.7 and t.applied['ｳｨﾝｸ２右']==.8)
         """)
 
+    def test_arkit_vowels_open_the_jaw_and_blend_through_transitions(self):
+        self.lua.execute("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local keys={{name='jawOpen'},{name='mouthFunnel'},{name='mouthPucker'},
+                {name='mouthClose'},{name='mouthPressLeft'},{name='mouthPressRight'},
+                {name='mouthStretchLeft'},{name='mouthStretchRight'},{name='eyeBlinkLeft'},{name='eyeBlinkRight'}}
+            ShapeKeySystemAPI={is_ready=function()return true end,channels=function()return keys end,
+                get=function()end,set=function()return true end,release=function()end}
+            local t=E.open({tracks={['う']={{0,.89},{1,1},{2,0},{3,1},{4,0}},
+                ['あ']={{0,0},{1,0},{2,1},{3,1},{4,0}},['まばたき']={{0,.7}},
+                mouthClose={{0,0},{3,0},{4,.8}}}})
+            E.apply(t,0,0)
+            local a=t.applied
+            assert(a.jawOpen>.4 and a.mouthFunnel>0 and a.mouthPucker>0)
+            assert(a.mouthClose==0 and a.mouthPressLeft==0 and a.mouthPressRight==0)
+            E.apply(t,1,.1)
+            local u=t.applied.jawOpen
+            E.apply(t,1.5,.2)
+            assert(t.applied.jawOpen==(u+1)/2 and t.applied.eyeBlinkLeft==.7)
+            E.apply(t,3,.3)
+            assert(t.applied.jawOpen==(u+1)/2 and t.applied.eyeBlinkRight==.7)
+            E.apply(t,4,.4)
+            assert(t.applied.jawOpen==0 and t.applied.mouthFunnel==0 and t.applied.mouthPucker==0)
+            assert(t.applied.mouthClose==.8)
+            keys[#keys+1]={name='v_ou'}
+            E.apply(t,1,2)
+            assert(t.applied.v_ou==1 and t.applied.jawOpen==0 and not t.applied.mouthFunnel)
+        """)
+
     def test_sks_public_api_respects_dedicated_shapes_and_other_owners(self):
         self.lua.execute("""
             local E=require('WildsDanceStudio.implementer_expression')
