@@ -36,13 +36,12 @@ shapes['い２']=shapes['い']
 local function normalize(name) return name:lower():gsub('[%s_.-]','') end
 
 local function index_channels(api)
-    local keys,signals={},{}
+    local keys,signals,aliases={},{},{}
     for _,channel in ipairs(api.channels()) do
         local key=normalize(channel.name)
         if keys[key]==nil then keys[key]=channel.name else keys[key]=false end
     end
-    -- SKS 1.21 exposes resolved profile nodes in its loaded UI state. Only
-    -- use them as hints for keys returned by the public API. Never load SKS.
+    -- Only use the loaded SKS profile for channels present in the public API.
     local core=package.loaded['ShapeKeySystem_Core.API']
     local state=type(core)=='table' and core.public==api and core.state
     local nodes=state and state.mapping and state.mapping.nodes
@@ -52,12 +51,21 @@ local function index_channels(api)
         -- Ignore conditional products and differences (e.g. 1 - blink).
         for _,child in ipairs(node.sum or node.min or node.max or {}) do index(child,name) end
     end
-    if nodes and state.expression then
+    if state and state.expression then
         for _,c in ipairs(state.expression.channels or {}) do
             if c.present then
                 local short=c.name:match('([^.]+)$') or c.name
-                local name=keys[normalize(short:gsub('_[Ll][Oo][Dd]%d+$',''))] or keys[normalize(c.name)]
-                if name then index(nodes[c.canonical],name) end
+                local name=keys[normalize(c.name)] or keys[normalize(short:gsub('_[Ll][Oo][Dd]%d+$',''))]
+                if name and c.canonical then
+                    -- SKS can accept a lease on a display name (v_aa) without
+                    -- resolving its expression slot (vrc.v_aa).
+                    if normalize(name)~=normalize(c.canonical) then
+                        aliases[c.canonical]=name
+                        keys[normalize(name)]=c.canonical
+                        name=c.canonical
+                    end
+                    if nodes then index(nodes[c.canonical],name) end
+                end
             end
         end
     end
@@ -80,7 +88,7 @@ local function index_channels(api)
     signals.jawOpen=signals.jawOpen or keys.jawopen or keys['あ'] or keys.vaa or keys.vrcvaa
         or keys.moutha1 or keys.moutha
     signals.smile=signals.smile or keys['口角上げ']
-    return keys,signals
+    return keys,signals,aliases
 end
 
 local function targets(source,keys,signals)
@@ -134,7 +142,8 @@ local function resolve(s,api,now)
     s.api=api
     s.bindings={}
     if not api then s.status='ShapeKeySystem channels unavailable';return end
-    local keys,signals=index_channels(api)
+    local keys,signals,aliases=index_channels(api)
+    s.aliases=aliases
     local missing={}
     for _,track in ipairs(s.tracks) do
         local weights=targets(track.name,keys,signals)
@@ -164,6 +173,11 @@ function M.sample(keys,time)
     return a[2]+(b[2]-a[2])*(time-a[1])/(b[1]-a[1])
 end
 
+local function occupied(api,name)
+    local _,controller=api.get(name)
+    return controller and controller:match('^external:') and controller~='external:'..owner
+end
+
 function M.apply(s,time,now)
     local api=M.available()
     if api~=s.api or now>=s.next_scan then resolve(s,api,now) end
@@ -179,9 +193,10 @@ function M.apply(s,time,now)
         if not desired[name] then api.release(owner,name) end
     end
     for name,weight in pairs(desired) do
-        local _,controller=api.get(name)
-        -- Leave another extension's active lease alone.
-        if not controller or not controller:match('^external:') or controller=='external:'..owner then
+        local alias=s.aliases[name]
+        if occupied(api,name) or alias and occupied(api,alias) then
+            if s.applied and s.applied[name] then api.release(owner,name) end
+        else
             if api.set(owner,name,weight,lease) then applied[name]=weight else rejected=rejected+1 end
         end
     end

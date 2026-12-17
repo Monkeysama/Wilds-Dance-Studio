@@ -56,6 +56,42 @@ class MediaTests(unittest.TestCase):
             assert(not E.supported(E.open({tracks={['ウィンク右']={{0,1}}}})))
         """)
 
+    def test_sks_short_name_lease_must_reach_the_profile_slot(self):
+        self.lua.execute("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local channel={name='v_aa',canonical='vrc.v_aa',present=true}
+            local held,mesh={},{}
+            local other
+            local api={is_ready=function()return true end,channels=function()return {{name=channel.name}} end,
+                get=function(k)if k==other then return .4,'external:other' end end,
+                set=function(_,k,w)
+                    assert(k~=other)
+                    held[k]=w
+                    -- SKS accepts a lease even if no expression slot resolves.
+                    if k==channel.canonical then mesh[k]=w end
+                    return true
+                end,
+                release=function(_,k)held[k]=nil end}
+            ShapeKeySystemAPI=api
+            package.loaded['ShapeKeySystem_Core.API']={public=api,state={
+                mapping={nodes={['vrc.v_aa']={s='jawOpen'},['vrc.v_e']={s='jawOpen'}}},
+                expression={channels={channel}}}}
+            local t=E.open({tracks={['あ']={{0,.88},{1,0}},['お']={{0,0},{1,1}}}})
+            E.apply(t,0,0)
+            assert(mesh['vrc.v_aa']==.88 and not held.v_aa)
+            E.apply(t,1,.1)
+            assert(mesh['vrc.v_aa']==.62)
+            other='v_aa'
+            E.apply(t,0,.2)
+            assert(not held['vrc.v_aa'] and mesh['vrc.v_aa']==.62)
+            other='vrc.v_aa'
+            E.apply(t,0,.3)
+            assert(not next(held))
+            channel.name,channel.canonical='v_e','vrc.v_e'
+            E.apply(t,0,2)
+            assert(mesh['vrc.v_e']==.88)
+        """)
+
     def test_sks_public_api_respects_dedicated_shapes_and_other_owners(self):
         self.lua.execute("""
             local E=require('WildsDanceStudio.implementer_expression')
