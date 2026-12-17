@@ -92,6 +92,52 @@ class MediaTests(unittest.TestCase):
             assert(mesh['vrc.v_e']==.88)
         """)
 
+    def test_sks_prefers_active_slots_and_primary_signals_over_lookalikes(self):
+        self.lua.execute("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local keys,channels,nodes={},{},{}
+            local function key(name,canonical,node)
+                keys[#keys+1]={name=name}
+                if not canonical then return end
+                channels[#channels+1]={name='Face.'..name..'_LOD1',canonical=canonical,present=true}
+                nodes[canonical]=node
+            end
+            key('まばたき') -- shared key disabled by the two individual lids
+            key('困る') -- unrelated mesh key with the same spelling as the track
+            key('mouth_a_1')
+            key('v_aa','vrc.v_aa',{s='jawOpen'})
+            key('ウィンク','ウィンク',{mul={{s='lowerLidRaise.L'},{s='mouthCornerUp.L'}}})
+            key('wink2','ウィンク２',{s='blink.L'})
+            key('wink_r','ｳｨﾝｸ２右',{s='blink.R'})
+            key('半目','じと目',{mul={{s='eyeSquint.L'},{sub={{const=1},{s='blink.L'}}}}})
+            key('mouthPucker','mouthPucker',{s='funnelTogether'})
+            key('LipFunnel','mouthFunnel',{s='funnel'})
+            for _,side in ipairs({'L','R'}) do
+                key('up'..side,'up'..side,{max={{s='browOuterUp.'..side},{s='browInnerUp.'..side,k=.5}}})
+                key('sad'..side,'sad'..side,{s='browInnerUp.'..side})
+                key('grin'..side,'grin'..side,{s='smile.'..side})
+            end
+            local api={is_ready=function()return true end,channels=function()return keys end,
+                get=function()end,set=function()return true end}
+            ShapeKeySystemAPI=api
+            package.loaded['ShapeKeySystem_Core.API']={public=api,state={
+                mapping={nodes=nodes},expression={channels=channels}}}
+            local t=E.open({tracks={['まばたき']={{0,.2}},['ウィンク']={{0,.9},{1,0}},
+                ['ウィンク２']={{0,0},{1,.7}},['ｳｨﾝｸ２右']={{0,0},{1,.8}},['じと目']={{0,.1}},
+                ['う']={{0,.45}},['困る']={{0,.5}},['にやり２']={{0,.4}},['にっこり']={{0,.3}},
+                ['あ']={{0,.72}}}})
+            E.apply(t,0,0)
+            local a=t.applied
+            assert(#t.bindings==10 and a['ウィンク２']==.9 and a['ｳｨﾝｸ２右']==.2)
+            assert(not a['まばたき'] and not a['ウィンク'] and a['じと目']==.1)
+            assert(a.mouthFunnel==.45 and not a.mouthPucker)
+            assert(a.sadL==.5 and a.sadR==.5 and not a.upL and not a.upR and not a['困る'])
+            assert(a['vrc.v_aa']==.72 and not a.mouth_a_1)
+            assert(a.grinL==.4 and a.grinR==.4)
+            E.apply(t,1,.1)
+            assert(t.applied['ウィンク２']==.7 and t.applied['ｳｨﾝｸ２右']==.8)
+        """)
+
     def test_sks_public_api_respects_dedicated_shapes_and_other_owners(self):
         self.lua.execute("""
             local E=require('WildsDanceStudio.implementer_expression')

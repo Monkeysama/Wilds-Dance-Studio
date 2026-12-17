@@ -4,8 +4,7 @@ local lease={ttl=.25}
 local direct={
     ['あ']={'v_aa','vrc.v_aa','mouth_a1','mouth_a','jawOpen'},
     ['い']={'v_ih','vrc.v_ih','mouth_i1','mouth_i'},
-    ['い２']={'い2','い','v_ih','vrc.v_ih','mouth_i1','mouth_i'},
-    ['う']={'v_ou','vrc.v_ou','mouth_u1','mouth_u','mouthPucker'},
+    ['う']={'v_ou','vrc.v_ou','mouth_u1','mouth_u'},
     ['え']={'v_ee','vrc.v_e','mouth_e1','mouth_e'},
     ['お']={'v_oh','vrc.v_oh','mouth_o1','mouth_o'},
     ['ウィンク']={'ウィンク２'},['ウィンク右']={'ｳｨﾝｸ２右'},
@@ -31,7 +30,17 @@ local shapes={
     ['真面目']={browBring=.65,browDown=.55},['にこり']={browInnerUp=.55,browOuterUp=.35},
     ['上']={browOuterUp=1},['下']={browDown=1},
 }
-shapes['い２']=shapes['い']
+local variants={
+    ['い２']='い',['い2']='い',['にやり２']='にやり',['にやり2']='にやり',['にっこり']='にやり',
+    ['ウィンク２']='ウィンク',['ウィンク2']='ウィンク',
+    ['ｳｨﾝｸ２右']='ウィンク右',['ウィンク２右']='ウィンク右',['ウィンク2右']='ウィンク右',
+}
+-- These have no single corresponding SKS signal. Keep dedicated poses
+-- ahead of approximations made by mixing several signals.
+local dedicated={
+    ['い']=true,['え']=true,['お']=true,['ん']=true,['ワ']=true,
+    ['笑い']=true,['真面目']=true,['にこり']=true,
+}
 
 local function normalize(name) return name:lower():gsub('[%s_.-]','') end
 
@@ -45,30 +54,36 @@ local function index_channels(api)
     local core=package.loaded['ShapeKeySystem_Core.API']
     local state=type(core)=='table' and core.public==api and core.state
     local nodes=state and state.mapping and state.mapping.nodes
-    local function index(node,name)
+    local function index(node,name,primary)
         if not node or (tonumber(node.k) or 1)<=0 then return end
-        if node.s then signals[node.s]=signals[node.s] or name end
+        -- A dedicated control wins over a secondary input to a composite.
+        if node.s and (primary or not signals[node.s]) then signals[node.s]=name end
         -- Ignore conditional products and differences (e.g. 1 - blink).
         for _,child in ipairs(node.sum or node.min or node.max or {}) do index(child,name) end
     end
     if state and state.expression then
+        local resolved={}
         for _,c in ipairs(state.expression.channels or {}) do
-            if c.present then
+            if c.present and c.canonical then
                 local short=c.name:match('([^.]+)$') or c.name
                 local name=keys[normalize(c.name)] or keys[normalize(short:gsub('_[Ll][Oo][Dd]%d+$',''))]
-                if name and c.canonical then
+                if name then
                     -- SKS can accept a lease on a display name (v_aa) without
                     -- resolving its expression slot (vrc.v_aa).
-                    if normalize(name)~=normalize(c.canonical) then
-                        aliases[c.canonical]=name
-                        keys[normalize(name)]=c.canonical
-                        name=c.canonical
-                    end
-                    if nodes then index(nodes[c.canonical],name) end
+                    if normalize(name)~=normalize(c.canonical) then aliases[c.canonical]=name end
+                    resolved[normalize(name)]=c.canonical
+                    resolved[normalize(c.canonical)]=c.canonical
+                    if nodes then index(nodes[c.canonical],c.canonical,true) end
                 end
             end
         end
+        for key,name in pairs(resolved) do keys[key]=name end
     end
+    return keys,signals,aliases
+end
+
+local function fallback_signals(keys)
+    local signals={}
     local function pair(signal,left,right)
         local l,r=keys[normalize(left)],keys[normalize(right)]
         if l then signals[signal..'.L']=signals[signal..'.L'] or l end
@@ -82,25 +97,36 @@ local function index_channels(api)
     pair('smile','mouthSmileLeft','mouthSmileRight')
     pair('frown','mouthFrownLeft','mouthFrownRight')
     pair('browBring','browDownLeft','browDownRight')
-    signals.browInnerUp=signals.browInnerUp or keys.browinnerup
-    signals.blink=signals.blink or keys.vrcblink or keys.eyemabataki
-    signals.funnel=signals.funnel or keys.mouthfunnel or keys.mouthpucker or keys.mouthu1 or keys.mouthu
-    signals.jawOpen=signals.jawOpen or keys.jawopen or keys['あ'] or keys.vaa or keys.vrcvaa
+    signals.browInnerUp=keys.browinnerup
+    signals.blink=keys.vrcblink or keys.eyemabataki
+    signals.funnel=keys.mouthfunnel or keys.mouthpucker or keys.mouthu1 or keys.mouthu
+    signals.jawOpen=keys.jawopen or keys['あ'] or keys.vaa or keys.vrcvaa
         or keys.moutha1 or keys.moutha
-    signals.smile=signals.smile or keys['口角上げ']
-    return keys,signals,aliases
+    signals.smile=keys['口角上げ']
+    return signals
 end
 
-local function targets(source,keys,signals)
+local function targets(source,keys,profile,fallback)
     local exact=keys[normalize(source)]
+    if source=='い２' then exact=exact or keys['い2'] end
+    source=variants[source] or source
+    exact=exact or keys[normalize(source)]
     for _,alias in ipairs(direct[source] or {}) do exact=exact or keys[normalize(alias)] end
-    if exact then return {[exact]=1} end
-    local result={}
+    -- Some profiles use a vowel key as their only jaw opening control.
+    if exact and dedicated[source] and exact~=profile.jawOpen then return {[exact]=1} end
+    local result,bound={},false
     local function add(name,gain)
         result[name]=math.max(result[name] or 0,gain)
     end
     for signal,gain in pairs(shapes[source] or {}) do
-        local left,right=signals[signal..'.L'],signals[signal..'.R']
+        local left,right=profile[signal..'.L'],profile[signal..'.R']
+        local signals=profile
+        if profile[signal] or left and right then
+            bound=true
+        else
+            signals=fallback
+            left,right=fallback[signal..'.L'],fallback[signal..'.R']
+        end
         if left and right then
             add(left,gain)
             add(right,gain)
@@ -111,6 +137,7 @@ local function targets(source,keys,signals)
                 or signal=='blink.R' and name==signals['blink.L']) then add(name,gain) end
         end
     end
+    if exact and not bound then return {[exact]=1} end
     if next(result) then return result end
 end
 
@@ -143,10 +170,11 @@ local function resolve(s,api,now)
     s.bindings={}
     if not api then s.status='ShapeKeySystem channels unavailable';return end
     local keys,signals,aliases=index_channels(api)
+    local fallback=fallback_signals(keys)
     s.aliases=aliases
     local missing={}
     for _,track in ipairs(s.tracks) do
-        local weights=targets(track.name,keys,signals)
+        local weights=targets(track.name,keys,signals,fallback)
         if weights then s.bindings[#s.bindings+1]={weights=weights,keys=track.keys,source=track.name}
         else missing[#missing+1]=track.name end
     end

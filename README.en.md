@@ -19,7 +19,7 @@ The base package includes 11 stages, 85 Kawaii poses, *Kawaikute Gomen - Full*, 
 
 **Both native facial expressions and facial shape keys on your hunter require [ShapeKeySystem (SKS)](https://github.com/Dimcirui/ShapeKeySystem).** Download the plugin from the [SKS releases page](https://github.com/Dimcirui/ShapeKeySystem/releases) and install it separately, including its `reframework/data` folder. Enable **Settings → Expression** before starting a track. Dance motions, music, and camera tracks work without SKS.
 
-For a replacement head, check that SKS has selected the matching facial profile for your hunter. The player prefers dedicated shape keys and can combine keys from the active SKS mapping to approximate vowels and smiling eyes. A single blink key shared by both eyes cannot produce a wink. The player skips expressions that have no matching keys.
+For a replacement head, check that SKS has selected the matching facial profile for your hunter. The player follows the active SKS bindings for blinks, brow raises, jaw opening, and mouth corners, falling back to key names when needed. For expressions that combine several movements, such as vowels and smiling eyes, it uses dedicated keys when available and otherwise blends existing channels. A single blink key shared by both eyes cannot produce a wink. The player skips expressions that have no matching channels.
 
 ### Use the REFF panel
 
