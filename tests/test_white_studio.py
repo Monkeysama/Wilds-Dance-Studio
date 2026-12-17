@@ -640,6 +640,26 @@ class WhiteStudioTests(unittest.TestCase):
             callbacks.reset();returned()
         """)
 
+    def test_stage_calibrates_on_the_plane_before_planting(self):
+        self.lua.execute("""
+            local rig=require('WildsDanceStudio.implementer_rig')
+            local feet=require('WildsDanceStudio.foot_plant')
+            local checked=false
+            rig.measure_ground=function(x)
+                return {id=x.id,L={foot=.15,floorFoot=.033,floorToe=.034},
+                    R={foot=.15,floorFoot=-.034,floorToe=-.045,sole={},rear=-.03,front=-.04}}
+            end
+            feet.prepare=function(_,_,ground)
+                checked=ground.L.floorFoot==0 and ground.L.floorToe==0
+                    and ground.R.floorFoot==0 and ground.R.floorToe==0
+                    and ground.R.rear==0 and ground.R.front==0
+                return {bias=0,ground=ground}
+            end
+            click('Back to hunter');click('Play');warmup()
+            assert(checked,'map heights leaked into the studio foot plan')
+            click('Stop');tick(time+.1);returned()
+        """)
+
     def test_solo_automatic_camera_and_recovery(self):
         self.lua.execute("""
             click('Back to hunter');click('Play');tick(.2)

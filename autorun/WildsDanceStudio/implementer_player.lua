@@ -457,13 +457,6 @@ local function bind_cast(request)
                     s.formation.points[s.link_seat or i].plant=a.plant
                 end
                 ground.read=function()return floor end
-                for _,side in ipairs({'L','R'}) do
-                    local ref=ground[side]
-                    if ref and ref.foot and not a.rig.cat then
-                        ref.floorFoot,ref.floorToe=0,0
-                        if ref.sole then ref.rear,ref.front=0,0 end
-                    end
-                end
             end
             if a.dancer and a.dancer.virtual then Virtual.place(a.dancer,s.formation.points[i].origin) end
         end
@@ -920,6 +913,15 @@ local function prepare(request)
             if row and row.monster then return end
             if row and row.cat then return Cat.measure(xf) end
             local measured=Rig.measure_ground(xf,nil,m.target)
+            -- Calibrate and play against the same plane, even if the hunter
+            -- was standing on a slope when the stage was opened.
+            if request.studio then
+                for _,side in ipairs({'L','R'}) do
+                    local ref=measured[side]
+                    ref.floorFoot,ref.floorToe=0,0
+                    if ref.sole then ref.rear,ref.front=0,0 end
+                end
+            end
             if request.clips then
                 local cog=xf:call('getJointByName','COG')
                 if cog then m.origin=cog:call('get_LocalPosition').y+xf:call('getJointByName','Hip'):call('get_LocalPosition').y end
