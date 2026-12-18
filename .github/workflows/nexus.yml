@@ -1,6 +1,14 @@
 name: Sync Nexus Mods
 on:
   workflow_call:
+    inputs:
+      tag:
+        type: string
+      upload_id:
+        type: string
+    secrets:
+      NEXUS_API_KEY:
+        required: true
   release:
     types: [published, released, edited]
   workflow_dispatch:
@@ -20,17 +28,20 @@ jobs:
     timeout-minutes: 40
     env:
       NEXUS_FILE: '8629041'
+      FILE_NAME: Wilds Dance Studio - Base
+      FILE_DESCRIPTION: Player, REFAudio, 11 stages, 85 poses and Kawaikute Gomen - Full. Requires REFramework. Extract reframework and natives into your game folder.
     steps:
       - name: Read the published GitHub release
         id: base
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
         run: |
           $path = 'latest'
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-              if ($env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid release tag' }
-              $path = "tags/$env:GITHUB_REF_NAME"
+          if ($env:TAG) {
+              if ($env:TAG -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid release tag' }
+              $path = "tags/$env:TAG"
           }
           $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/$path" | ConvertFrom-Json
           $tag = $release.tag_name
@@ -71,7 +82,7 @@ jobs:
           }
 
       - name: Download and verify the new base package
-        if: steps.compare.outputs.upload == 'true'
+        if: steps.compare.outputs.upload == 'true' && !inputs.upload_id
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,24 +96,49 @@ jobs:
           }
 
       - name: Publish a new version of Wilds Dance Studio - Base
-        id: publish
-        if: steps.compare.outputs.upload == 'true'
+        if: steps.compare.outputs.upload == 'true' && !inputs.upload_id
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ env.NEXUS_FILE }}
           filename: ${{ steps.base.outputs.filename }}
           version: ${{ steps.base.outputs.version }}
-          display_name: Wilds Dance Studio - Base
-          description: Player, REFAudio, 11 stages, 85 poses and Kawaikute Gomen - Full. Requires REFramework. Extract reframework and natives into your game folder.
+          display_name: ${{ env.FILE_NAME }}
+          description: ${{ env.FILE_DESCRIPTION }}
           category: main
           update_mod_version: true
           archive_existing_version: false
           allow_mod_manager_download: false
           primary_mod_manager_download: false
 
+      - name: Resume a completed Nexus transfer without uploading again
+        if: steps.compare.outputs.upload == 'true' && inputs.upload_id
+        shell: pwsh
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+          VERSION: ${{ steps.base.outputs.version }}
+          UPLOAD_ID: ${{ inputs.upload_id }}
+        run: |
+          $api = 'https://api.nexusmods.com/v3'
+          $headers = @{apikey=$env:NEXUS_API_KEY}
+          $id = [guid]::Parse($env:UPLOAD_ID)
+          $url = "$api/uploads/$id"
+          $upload = Invoke-RestMethod $url -Headers $headers
+          if ($upload.data.state -eq 'created') {
+              Invoke-RestMethod "$url/finalise" -Method Post -Headers $headers -ContentType application/json -Body '{}' | Out-Null
+              $upload = Invoke-RestMethod $url -Headers $headers
+          }
+          if ($upload.data.state -ne 'available') { throw "Upload $id is not ready: $($upload.data.state)" }
+          $body = @{
+              upload_id=$id; version=$env:VERSION; file_category='main'
+              name=$env:FILE_NAME; description=$env:FILE_DESCRIPTION; update_mod_version=$true
+              archive_existing_file=$false; allow_mod_manager_download=$false; primary_mod_manager_download=$false
+          } | ConvertTo-Json
+          $result = Invoke-RestMethod "$api/mod-files/$env:NEXUS_FILE/versions" -Method Post -Headers $headers -ContentType application/json -Body $body
+          Write-Host "Published Nexus file version $($result.data.version.id)"
+
       - name: Check out the changelog script
-        if: steps.compare.outputs.current == 'true' || steps.publish.outcome == 'success'
+        if: steps.compare.outputs.current == 'true' || steps.compare.outputs.upload == 'true'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
@@ -110,7 +146,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Sync English release notes to Nexus Mods
-        if: steps.compare.outputs.current == 'true' || steps.publish.outcome == 'success'
+        if: steps.compare.outputs.current == 'true' || steps.compare.outputs.upload == 'true'
         env:
           NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
           VERSION: ${{ steps.base.outputs.version }}

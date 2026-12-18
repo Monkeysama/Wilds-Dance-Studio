@@ -2,10 +2,21 @@ name: Tag release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag to resume on Nexus (vX.Y.Z)
+        type: string
+        required: true
+      upload_id:
+        description: Nexus upload ID from the completed multipart transfer
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
   lookup:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -36,7 +47,7 @@ jobs:
     uses: ./.github/workflows/checks.yml
   release:
     needs: [lookup, build]
-    if: ${{ !cancelled() && (needs.lookup.outputs.run_id != '' || needs.build.result == 'success') }}
+    if: ${{ !cancelled() && github.event_name == 'push' && (needs.lookup.outputs.run_id != '' || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -59,5 +70,12 @@ jobs:
   nexus:
     needs: release
     # Releases created with GITHUB_TOKEN do not trigger another release workflow.
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    if: >-
+      !cancelled() && (needs.release.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     uses: ./.github/workflows/nexus.yml
+    with:
+      tag: ${{ inputs.tag }}
+      upload_id: ${{ inputs.upload_id }}
+    secrets:
+      NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}

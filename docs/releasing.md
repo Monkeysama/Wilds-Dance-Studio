@@ -23,7 +23,9 @@
 
 上传使用 `nexus` 环境的 `NEXUS_API_KEY`，仅允许 `main` 分支和 `v*.*.*` 标签使用该环境。目标是基础包的固定文件 ID `8629041`，各版本的下载 ID 会变化。
 
-如果 GitHub 已发布而 Nexus 未更新，在 **Actions → Sync Nexus Mods → Run workflow** 选择 `main`，即可补同步 GitHub 标为 Latest 的正式版。若日志显示上传已完成但创建版本失败，先用日志中的上传 ID 检查 Nexus 处理状态，避免重复传输。
+如果 GitHub 已发布但尚未传输文件，或只需补英文日志，在 **Actions → Sync Nexus Mods → Run workflow** 选择 `main`，即可补同步 GitHub 标为 Latest 的正式版。
+
+如果日志显示 `Multipart upload completed`，但确认上传或创建版本失败，使用 **Actions → Tag release → Run workflow**，选择 `main`，填写已发布的标签和同一次运行中 `Created multipart upload` 后的上传 ID。核对两者属于同一安装包，Nexus 查询上传状态时不返回文件名或摘要。手动运行仅续发 Nexus 文件和同步英文日志，不会新建 GitHub Release 或再次传输文件。若 Nexus 仍在处理，等状态变为 `available` 后用原 ID 重试。
 
 ## 本机打包
 
