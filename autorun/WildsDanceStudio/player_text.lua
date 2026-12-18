@@ -44,6 +44,8 @@ local zh={
     Stage='舞台',['Current scene']='当前场景',['White studio']='白色摄影棚',Nocturne='星潮夜幕',
     Sakura='樱宵千本',Jade='云岫千灯',Eclipse='日蚀轨道',
     ['Studio camera']='空中舞台 · 未启用曲目镜头时自动取景',
+    ['Fixed camera']='固定镜头',
+    ['Mouse or right stick to orbit · Scroll to zoom']='收起菜单后用鼠标或右摇杆转动视角，滚轮调距离',
     ['Studio unavailable']='舞台加载失败，请检查舞台资源',
     ['Studio camera unavailable']='舞台镜头不可用',
     ['Auto framing']='自动取景',

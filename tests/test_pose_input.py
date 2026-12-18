@@ -50,6 +50,7 @@ class PoseInputTests(unittest.TestCase):
             end}
             local map={{_InputIndex='MOVE_RIGHT',_KeyIndex=73},{_InputIndex='MOVE_FRONT_SUB',_KeyIndex=44}}
             local manager={call=function(self,k,i)
+                if k=='get_MouseWheelDelta' then return wheel end
                 if k=='get_MouseRawDeltaPos' then return mouse end
                 if k=='get_PcPlayerInput' or k=='getMouseKeyboardInfo(System.Int32)' then return self end
                 if k=='getPadInfo(System.Int32)' then return pad end
@@ -132,6 +133,20 @@ class PoseInputTests(unittest.TestCase):
             mouse=nil;right_power=.1;step(true);near(m.look_x,.06)
             right_power=1;right_stick={x=1,y=0};step(true)
             near(m.look_x,.108);near(m.look_y,.03)
+        """)
+
+    def test_fixed_view_zooms_only_outside_menus(self):
+        self.lua.execute("""
+            local input=require('WildsDanceStudio.pose_input')
+            local v={zoom=1}
+            local focused=false
+            require('WildsDanceStudio.return_input').focused=function()return focused end
+            wheel=120;input.fixed_view(v,time);near(v.zoom,1)
+            focused=true
+            wheel=120;menu=true;input.fixed_view(v,time);near(v.zoom,1)
+            menu=false;input.fixed_view(v,time);near(v.zoom,1)
+            input.fixed_view(v,time+.02);near(v.zoom,.92)
+            wheel=-1;input.fixed_view(v,time);near(v.zoom,1)
         """)
 
     def test_native_camera_can_lock_unlock_and_restore_on_stop(self):

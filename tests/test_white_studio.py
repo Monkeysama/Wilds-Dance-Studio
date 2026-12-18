@@ -680,6 +680,40 @@ class WhiteStudioTests(unittest.TestCase):
             assert(report:find('Completed | Restored'),report)
         """)
 
+    def test_fixed_camera_ignores_cuts_and_movement_but_keeps_manual_controls(self):
+        self.lua.execute("""
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{name='Dance',source=2,path='song',camera=true}} end
+            data.camera={frames={{time=0,pos={0,1,3},rot={0,1,0,0},fov=55},
+                {time=.5,pos={1,2,4},rot={0,1,0,0},fov=32}}}
+            local Q=require('WildsDanceStudio.body_foot_orientation')
+            local g=require('WildsDanceStudio.playback_controls').global
+            g.camera=true
+            local hip=joints.Hip.call
+            function joints.Hip:call(m,k)
+                if m=='get_Position' then return {x=9,y=4,z=-6} end
+                return hip(self,m,k)
+            end
+            reframework={is_drawing_ui=function()return true end}
+            json.dump_file=function()return true end
+            click('Back to hunter');click('Library');click('Refresh');click('Play');warmup()
+            local a=group()[1]
+            assert(a.camera.last.fov~=50)
+            click('Stage setup');click('Fixed camera');tick(time+.03);callbacks.LockScene()
+            local start,view=eye,a.camera.fixed
+            assert(g.fixed_camera and view and a.camera.last.fov==50)
+            a.seek=.55;tick(time+.03)
+            assert(Q.distance(start,eye)<.00001 and a.camera.last.fov==50)
+            a.paused=true;view.look_x,view.look_y=.8,.1;tick(time+.03)
+            assert(Q.distance(start,eye)>1)
+            local turned=eye
+            view.zoom=.8;tick(time+.03)
+            assert(Q.distance(eye,a.formation.focus)<Q.distance(turned,a.formation.focus))
+            click('Fixed camera');tick(time+.03);callbacks.LockScene()
+            assert(not a.camera.fixed and a.camera.last.fov==32)
+            click('Stop');tick(time+.03);returned();assert(eye.y==4)
+        """)
+
     def test_pose_orbit_keeps_framing_when_turned_and_camera_still_when_translated(self):
         self.lua.execute("""
             local lib=require('WildsDanceStudio.implementer_library')

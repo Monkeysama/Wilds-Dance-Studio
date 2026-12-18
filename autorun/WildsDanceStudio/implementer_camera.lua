@@ -537,21 +537,32 @@ end
 
 function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move)
     local cam,xf=observe(plan)
-    local key=M.sample(plan.frames,time)
-    local shot=key.shot
+    local fixed=plan.fixed
     local group=plan.followers or plan.formation
-    if group then key=M.frame_group(group,key,offset or zero,plan.aspect) end
-    local p=key.p
     local anchor=plan.dance_origin or actor and Q.vec(actor:call('get_Position')) or plan.anchor
-    p=Q.add(anchor,Q.rotate(plan.yaw,p))
-    local q=Q.mul(plan.yaw,key.q)
+    local yaw,key,shot=plan.yaw
+    if fixed then
+        -- Frame once in stage space. Neither cuts nor moving seats can move this pivot.
+        group=fixed.group
+        if not fixed.frame then
+            fixed.frame=M.frame_group(group,{q={w=1,x=0,y=0,z=0},fov=50},zero,plan.aspect)
+        end
+        key,anchor,yaw,move=fixed.frame,group.origin,group.yaw,fixed
+    else
+        key=M.sample(plan.frames,time)
+        shot=key.shot
+        if group then key=M.frame_group(group,key,offset or zero,plan.aspect) end
+    end
+    local p=Q.add(anchor,Q.rotate(yaw,key.p))
+    local q=Q.mul(yaw,key.q)
     local tangent=math.tan(math.rad(key.fov/2))
     if plan.studio_height and offset and not group then
         local center={x=offset.x,y=plan.studio_height,z=offset.z}
         p=M.studio_eye(p,q,tangent,Q.add(anchor,Q.rotate(plan.yaw,center)),plan.studio_height)
     end
     local distance=distance_adjust or 1
-    if plan.followers then distance=math.max(1,distance) end
+    if fixed then distance=distance*fixed.zoom
+    elseif plan.followers then distance=math.max(1,distance) end
     if distance~=1 then
         local base=group and group.focus or Q.add(anchor,Q.rotate(plan.yaw,{x=0,y=plan.height,z=0}))
         local back=Q.rotate(q,{x=0,y=0,z=1})
@@ -559,7 +570,7 @@ function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move
         p=Q.add(p,scale(back,depth*(distance-1)))
     end
     p.y=p.y+(height_adjust or 0)
-    if plan.wings and actor and distance==1 then
+    if not fixed and plan.wings and actor and distance==1 then
         p=M.fit_wings(plan,p,q,tangent,actor,time,key.subject_depth)
     end
     if move and (move.look_x or move.turn) then

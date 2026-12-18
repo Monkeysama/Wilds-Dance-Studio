@@ -497,7 +497,12 @@ local function library(v,entry,y)
         local unity=entry.import and entry.source~=2
         if not entry.import then row('Motion',entry.path) end
         row('Music',entry.music)
-        row('Camera',v.cast.studio and not (entry.camera and g.camera) and L('Auto framing') or unity and entry.camera and 'camera.json' or entry.camera or #v.cast>1 and L('Group camera'))
+        local camera=unity and entry.camera and 'camera.json' or entry.camera or #v.cast>1 and L('Group camera')
+        if v.cast.studio then
+            if g.fixed_camera then camera=L('Fixed camera')
+            elseif not (entry.camera and g.camera) then camera=L('Auto framing') end
+        end
+        row('Camera',camera)
         row('Expression',unity and entry.expression and 'expression.json' or entry.expression)
         row('Background',unity and entry.background and 'background.json' or entry.background)
         if entry.import then
@@ -696,7 +701,12 @@ local function stage(v,y)
         if changed then i=choice;cast.studio=choice>1 and stages[choice] or nil end
     end
     W.text(20,y+57,L(descriptions[i]),W.peach,16,w-40)
-    if cast.studio then W.text(20,y+84,L('Studio camera'),W.muted,14,w-40) end
+    if cast.studio then
+        W.box(0,y+80,w,84,W.slate)
+        if W.switch('Fixed camera',20,y+80,w-40,g.fixed_camera) then set('fixed_camera',not g.fixed_camera) end
+        W.text(20,y+128,L(g.fixed_camera and 'Mouse or right stick to orbit · Scroll to zoom' or 'Studio camera'),W.muted,14,w-40)
+        y=y+45
+    end
     y=y+119
     if i>1 then y=lighting(y) end
     return y
@@ -722,7 +732,7 @@ local function dancers(v,y)
     local right=hunter and 134 or 0
     W.box(0,y,w,46,W.slate)
     if cast.studio or #cast>1 or not slot or selected and selected.virtual then
-        local hint=cast.studio and 'Studio camera' or (#cast>1 or not slot) and 'Group at hunter' or 'Summon at hunter on Play'
+        local hint=cast.studio and (g.fixed_camera and 'Fixed camera' or 'Studio camera') or (#cast>1 or not slot) and 'Group at hunter' or 'Summon at hunter on Play'
         W.text(20,y+9,L(hint),W.muted,15,w-40-right)
     elseif W.switch('NPC at hunter',20,y-3,w-40-right,g.npc_at_hunter) then set('npc_at_hunter',not g.npc_at_hunter) end
     if hunter and W.button('Back to hunter',w-144,y,124,32,nil,L(slot and 'Back to hunter' or 'Add hunter')) then v.action='hunter' end

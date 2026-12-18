@@ -4,6 +4,13 @@ local names={'ATTACK_00','ATTACK_01','ATTACK_SP','ATTACK_SP_B','DODGE','AIM','DA
     'INTERACT_ACTION_START','ITEM','SLINGER_SHOOT','WEAPON_ON','WEAPON_OFF','WEAPON_SP_ON',
     'MOVE_FRONT','MOVE_BACK','MOVE_LEFT','MOVE_RIGHT'}
 local devices
+local application
+
+function M.focused()
+    local app=sdk.get_native_singleton('via.Application')
+    application=application or sdk.find_type_definition('via.Application')
+    return app and sdk.call_native_func(app,application,'get_HasFocus')
+end
 
 local function bindings()
     local result={}

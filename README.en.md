@@ -122,6 +122,8 @@ Nearby performers include loaded NPCs, your active Palico, monsters, and wildlif
 
 Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stages below. Enable **Settings → Camera** to follow a song's camera track. Turn it off for automatic full-body or group framing on a stage. If a song's backdrop blocks the scenery, turn off **Background** under **Song settings**.
 
+Turn on **Stages → Fixed camera** to disable both the track camera and automatic following on a stage. You can switch during playback. Close the menu and use the mouse or right stick to orbit, and scroll to zoom. **Song settings** also lets you adjust camera height and distance. Turn off **Fixed camera** to restore the previous camera mode.
+
 | Stage | Scenery and effects |
 |---|---|
 | White studio | Arches, warm pendants, and pale stone flooring for full-body shots |

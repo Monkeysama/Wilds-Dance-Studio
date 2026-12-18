@@ -93,8 +93,14 @@ local function look(move,dt)
     local kb=m and m:call('getMouseKeyboardInfo(System.Int32)',0)
     local mouse=kb and kb:call('get_MouseRawDeltaPos')
     local x,y=mouse and mouse.x*.003 or 0,mouse and -mouse.y*.003 or 0
+    if move.zoom and kb then
+        local wheel=kb:call('get_MouseWheelDelta')
+        if wheel and wheel~=0 then
+            move.zoom=math.max(.35,math.min(2.5,move.zoom*(wheel>0 and .92 or 1/.92)))
+        end
+    end
     local cmd=Input.command()
-    local pad=cmd and cmd:get_address()==move.command and cmd:call('get_VirtualInput')
+    local pad=cmd and (not move.command or cmd:get_address()==move.command) and cmd:call('get_VirtualInput')
     local power=pad and pad:call('get_RStickMagnitude')
     if not power or power<=.18 then
         local pads=sdk.get_managed_singleton('ace.PadManager')
@@ -112,14 +118,28 @@ local function look(move,dt)
     end
 end
 
+local function in_menu()
+    local reff=rawget(_G,'reff_native')
+    return reframework:is_drawing_ui() or (reff and reff.is_input_blocking and reff.is_input_blocking())
+end
+
+function M.fixed_view(view,now)
+    if in_menu() or not Input.focused() or not allowed(sdk.get_managed_singleton('app.GUIManager')) then
+        view.input_time=nil
+        return
+    end
+    -- The first delta after switching windows can include a cursor warp.
+    if view.input_time then look(view,math.min(.05,now-view.input_time)) end
+    view.input_time=now
+end
+
 function M.step(move,now,orbit)
     if active~=move then return end
     local dt=math.min(.05,now-move.input_time)
     move.input_time=now
     local x,y,strength=move.input_x,move.input_y,move.strength
     move.input_x,move.input_y,move.strength=nil,nil,nil
-    local reff=rawget(_G,'reff_native')
-    if reframework:is_drawing_ui() or (reff and reff.is_input_blocking and reff.is_input_blocking()) then return end
+    if in_menu() then return end
     if orbit and allowed(sdk.get_managed_singleton('app.GUIManager')) then look(move,dt) end
     local source='command'
     if not x then

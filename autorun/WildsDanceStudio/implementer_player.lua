@@ -745,8 +745,15 @@ local function on_phase(phase)
         if s.link_room and s.link_room~=Link.room then finish('Room closed');return end
         if s.link_stage and Link.session~=s.link_stage then finish('Room closed');return end
         local now=os.clock()
+        if s.studio then
+            if s.options.fixed_camera then
+                local view=s.camera.fixed or {group=s.formation,zoom=1}
+                s.camera.fixed=view
+                if not s.placement or s.options.pose_orbit then PoseInput.fixed_view(view,now) end
+            else s.camera.fixed=nil end
+        end
         if s.placement then
-            PoseInput.step(s.placement,now,s.camera and s.options.pose_orbit)
+            PoseInput.step(s.placement,now,s.camera and not s.camera.fixed and s.options.pose_orbit)
             update_placement(s)
         end
         local at=s.prepared_time or sample_time(s,now)
