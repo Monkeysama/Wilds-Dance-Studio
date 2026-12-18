@@ -9,9 +9,17 @@
 
 基础包从 [MHWS-Voice-Controller 发布页](https://github.com/Monkeysama/MHWS-Voice-Controller/releases) 下载指定版本，校验 SHA-256 后仅取 `reframework/plugins/REFAudio.dll` 和 `reframework/data/REFAudio/REFAudio_BASS.dll`。更新依赖时一起修改 `tools/package_player.py` 的 `VOICE_VERSION` 和 `VOICE_SHA256`。下载或校验失败会中止打包。
 
-在私有仓库发布前同步 `player_panel.lua` 中的版本号，确认 main 上的检查通过。给同一提交推送匹配的 `v主版本.次版本.修订号` 标签会触发 **Tag release**。发布流程优先使用 main 推送检查成功后生成的 `player-base`，只接受与标签指向同一提交且未过期的包。找不到匹配的包时会重新运行 **Player checks**。两条路径都会核对包名中的版本号，只发布基础包。
+发布前同步 `player_panel.lua` 中的版本号，确认 main 上的检查通过。给同一提交推送匹配的 `v主版本.次版本.修订号` 标签会触发 **Tag release**。发布流程优先使用 main 推送检查成功后生成的 `player-base`，只接受与标签指向同一提交且未过期的包。找不到匹配的包时会重新运行 **Player checks**。两条路径都会核对包名中的版本号，只发布基础包。
 
 不要移动已发布的标签。《Kawaikute Gomen - Full》原始 ReadMe 禁止再分发，未经授权请勿公开仓库或转发安装包。
+
+## Nexus Mods 同步
+
+**Tag release** 创建 GitHub Release 后直接调用 [Sync Nexus Mods](../.github/workflows/nexus.yml)。通过 GitHub 网页发布正式版时，请在发布前附上同名基础包。同步任务根据标签下载 `Wilds-Dance-Studio-v版本号-base.zip`，核对 GitHub 提供的 SHA-256，再更新 [Nexus Mods 主文件](https://www.nexusmods.com/monsterhunterwilds/mods/5629?tab=files)及页面版本号。草稿、预发行版、相同或更旧的版本不会上传。保留旧版下载和独立的 K-pop 包，页面介绍、镜像和更新日志由作者维护。
+
+上传使用 `nexus` 环境的 `NEXUS_API_KEY`，仅允许 `main` 分支和 `v*.*.*` 标签使用该环境。目标是基础包的固定文件 ID `8629041`，各版本的下载 ID 会变化。
+
+如果 GitHub 已发布而 Nexus 未更新，在 **Actions → Sync Nexus Mods → Run workflow** 选择 `main`，即可补同步 GitHub 标为 Latest 的正式版。若日志显示上传已完成但创建版本失败，先用日志中的上传 ID 检查 Nexus 处理状态，避免重复传输。
 
 ## 本机打包
 

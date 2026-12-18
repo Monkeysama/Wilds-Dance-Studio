@@ -1,0 +1,86 @@
+name: Sync Nexus Mods
+on:
+  workflow_call:
+  release:
+    types: [published, released]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: >-
+      github.repository == 'Monkeysama/Wilds-Dance-Studio' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.ref_type == 'tag' && !github.event.release.prerelease))
+    runs-on: ubuntu-latest
+    environment: nexus
+    concurrency: nexus-base
+    timeout-minutes: 40
+    env:
+      NEXUS_FILE: '8629041'
+    steps:
+      - name: Verify the published GitHub base package
+        id: base
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $path = 'latest'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+              if ($env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid release tag' }
+              $path = "tags/$env:GITHUB_REF_NAME"
+          }
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/$path" | ConvertFrom-Json
+          $tag = $release.tag_name
+          if ($release.draft -or $release.prerelease -or $tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+              throw 'Expected a stable vMAJOR.MINOR.PATCH release'
+          }
+          $name = "Wilds-Dance-Studio-$tag-base.zip"
+          $asset = $release.assets | Where-Object name -CEQ $name
+          if ($asset.state -ne 'uploaded') { throw "Missing release asset: $name" }
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern $name
+          if ($LASTEXITCODE -ne 0 -or "sha256:$((Get-FileHash $name).Hash)" -ne $asset.digest) {
+              throw "Could not verify $name"
+          }
+          Write-Host "Verified $name ($($asset.size) bytes)"
+          "filename=$name" >> $env:GITHUB_OUTPUT
+          "version=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
+
+      - name: Compare with the current Nexus main file
+        id: compare
+        shell: pwsh
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+          VERSION: ${{ steps.base.outputs.version }}
+        run: |
+          $url = "https://api.nexusmods.com/v3/mod-files/$env:NEXUS_FILE/versions"
+          $result = Invoke-RestMethod $url -Headers @{apikey=$env:NEXUS_API_KEY} -TimeoutSec 30
+          $main = @($result.data.versions | Where-Object category -eq 'main')
+          if ($main.Count -ne 1 -or $main[0].file.id -ne $env:NEXUS_FILE) {
+              throw 'Expected one current Nexus base file'
+          }
+          $current = [version]$main[0].version
+          if ([version]$env:VERSION -le $current) {
+              Write-Host "Nexus already at $current. Skipping $env:VERSION."
+          } else {
+              Write-Host "Updating Nexus from $current to $env:VERSION"
+              "upload=true" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Publish a new version of Wilds Dance Studio - Base
+        if: steps.compare.outputs.upload == 'true'
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUS_API_KEY }}
+          file_id: ${{ env.NEXUS_FILE }}
+          filename: ${{ steps.base.outputs.filename }}
+          version: ${{ steps.base.outputs.version }}
+          display_name: Wilds Dance Studio - Base
+          description: Player, REFAudio, 11 stages, 85 poses and Kawaikute Gomen - Full. Requires REFramework. Extract reframework and natives into your game folder.
+          category: main
+          update_mod_version: true
+          archive_existing_version: false
+          allow_mod_manager_download: false
+          primary_mod_manager_download: false
