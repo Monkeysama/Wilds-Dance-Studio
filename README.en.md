@@ -84,7 +84,7 @@ Shortcuts still pass through to the game. While your hunter dances, the player b
 
 ### Free camera
 
-Turn off **Settings → Camera** or enable **Stages → Fixed camera**, then turn on **Settings → Free camera**. It's off by default. You can toggle it during playback or while paused. Close the menu and move with the game's movement keys (WASD by default) or the left stick. Use the mouse or right stick to look around. Tilt up or down and move forward to change height. Scroll to move in or out in small steps. Release the controls to hold the shot.
+**Settings → Free camera** is on by default. It takes effect when you turn off **Settings → Camera** or enable **Stages → Fixed camera**. You can toggle it during playback or while paused. Close the menu and move with the game's movement keys (WASD by default) or the left stick. Use the mouse or right stick to look around. Tilt up or down and move forward to change height. Scroll to move in or out in small steps. Release the controls to hold the shot.
 
 During poses, the movement keys control the free camera. Turn it off to move the dancers again. Stopping playback restores the game camera.
 
@@ -129,9 +129,9 @@ Nearby performers include loaded NPCs, your active Palico, monsters, and wildlif
 
 ## Stages and lighting
 
-Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stages below. Enable **Settings → Camera** to follow a song's camera track. Turn it off for automatic full-body or group framing on a stage. If a song's backdrop blocks the scenery, turn off **Background** under **Song settings**.
+Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stages below. Enable **Settings → Camera** to follow a song's camera track. Turning it off activates the free camera by default. Turn off **Free camera** as well for automatic full-body or group framing. If a song's backdrop blocks the scenery, turn off **Background** under **Song settings**.
 
-Turn on **Stages → Fixed camera** to disable both the track camera and automatic following on a stage. You can switch during playback. Close the menu and use the mouse or right stick to orbit, and scroll to zoom. **Song settings** also lets you adjust camera height and distance. Turn off **Fixed camera** to restore the previous camera mode.
+Turn on **Stages → Fixed camera** to disable both the track camera and automatic following on a stage. You can switch during playback. With **Free camera** off, close the menu and use the mouse or right stick to orbit the dancers. Scroll to zoom. **Song settings** also lets you adjust camera height and distance. Turn off **Fixed camera** to restore the previous camera mode.
 
 | Stage | Scenery and effects |
 |---|---|

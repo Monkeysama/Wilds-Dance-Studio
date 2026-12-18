@@ -8,7 +8,7 @@ local file='WildsDanceStudio/song_settings.json'
 local prefs='WildsDanceStudio/settings.json'
 M.speeds={.25,.5,.75,1,1.25,1.5,2}
 M.rates={'0.25x','0.5x','0.75x','1x','1.25x','1.5x','2x'}
-M.global={language='zh',reff_language='auto',midnight=false,music=true,camera=true,fixed_camera=false,free_camera=false,expression=true,contacts=true,speed=1,loop=false,
+M.global={language='zh',reff_language='auto',midnight=false,music=true,camera=true,fixed_camera=false,free_camera=true,expression=true,contacts=true,speed=1,loop=false,
     hide_ui=true,hide_pose_ui=false,pose_orbit=true,hide_equipment=true,shortcuts=false,order=1,npc_at_hunter=false}
 M.actions={'play','pause','stop','next'}
 M.bindings={mod={'Ctrl','Shift','Alt','–'},kbd={},pad={}}

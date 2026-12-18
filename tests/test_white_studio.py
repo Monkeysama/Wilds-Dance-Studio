@@ -684,7 +684,7 @@ class WhiteStudioTests(unittest.TestCase):
         self.lua.execute("""
             local Q=require('WildsDanceStudio.body_foot_orientation')
             local g=require('WildsDanceStudio.playback_controls').global
-            g.free_camera=true
+            assert(g.free_camera)
             click('Play');warmup()
             local a=group()[1]
             local start=eye
@@ -708,6 +708,7 @@ class WhiteStudioTests(unittest.TestCase):
             local Q=require('WildsDanceStudio.body_foot_orientation')
             local g=require('WildsDanceStudio.playback_controls').global
             g.camera=true
+            g.free_camera=false
             local hip=joints.Hip.call
             function joints.Hip:call(m,k)
                 if m=='get_Position' then return {x=9,y=4,z=-6} end
@@ -735,6 +736,7 @@ class WhiteStudioTests(unittest.TestCase):
 
     def test_pose_orbit_keeps_framing_when_turned_and_camera_still_when_translated(self):
         self.lua.execute("""
+            require('WildsDanceStudio.playback_controls').global.free_camera=false
             local lib=require('WildsDanceStudio.implementer_library')
             lib.scan=function()return {{source=4,name='pose',path='pose',pose=true}} end
             require('WildsDanceStudio.foot_plant').pose=function()end

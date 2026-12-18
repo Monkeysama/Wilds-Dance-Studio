@@ -31,6 +31,17 @@ class PreferencesTest(unittest.TestCase):
             c=reload()
         """)
 
+    def test_free_camera_defaults_on_and_preserves_opt_out(self):
+        self.lua.execute("""
+            assert(c.global.free_camera and c.global.camera)
+            saved[global]={camera=false}
+            c=reload()
+            assert(c.global.free_camera and not c.global.camera)
+            assert(c.set_global('free_camera',false))
+            c=reload()
+            assert(not c.global.free_camera and not c.global.camera)
+        """)
+
     def test_bindings_persist_and_reject_duplicates(self):
         self.lua.execute("""
             assert(c.global.kbd_play=='F5' and c.global.mod_pause=='Ctrl')

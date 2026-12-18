@@ -171,9 +171,9 @@ class PoseInputTests(unittest.TestCase):
         self.lua.execute("""
             local Q=require('WildsDanceStudio.body_foot_orientation')
             local g=require('WildsDanceStudio.playback_controls').global
-            assert(not g.free_camera)
+            assert(g.free_camera and not group()[1].free_view)
             g.camera=false
-            click('Settings');click('Free camera');move(.02)
+            click('Settings');move(.02)
             keys={MOVE_FRONT=true,MOVE_RIGHT=true};move(.05)
             near(pos.x,1+.1/math.sqrt(2));near(pos.z,3-.1/math.sqrt(2))
             near(joints.COG.p.x,.1);near(joints.COG.p.z,.3)
