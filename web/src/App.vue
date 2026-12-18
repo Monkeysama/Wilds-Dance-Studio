@@ -62,7 +62,8 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
           <p v-if="p.playing">{{ t('停止播放后可切换舞台','Stop playback to change stage') }}</p>
           <div v-if="p.stage>1" class="lighting">
             <button role="switch" :aria-checked="!!p.settings.fixed_camera" @click="send('global',!p.settings.fixed_camera,'fixed_camera')">{{ t('固定镜头','Fixed camera') }}<i/></button>
-            <p v-if="p.settings.fixed_camera">{{ t('收起菜单后用鼠标或右摇杆转动视角，滚轮调距离。','Close the menu to orbit with the mouse or right stick. Scroll to zoom.') }}</p>
+            <p v-if="p.settings.free_camera && (!p.settings.camera || p.settings.fixed_camera)">{{ t('自由相机已开启。移动键或左摇杆移动相机，鼠标或右摇杆转向。','Free camera is on. Move with WASD or the left stick and look with the mouse or right stick.') }}</p>
+            <p v-else-if="p.settings.fixed_camera">{{ t('收起菜单后用鼠标或右摇杆转动视角，滚轮调距离。','Close the menu to orbit with the mouse or right stick. Scroll to zoom.') }}</p>
             <Slider v-for="(label,k) in lights" :key="k" :label="label" :min="0" :max="p.lightMax" unit="%" :value="+p.settings[k]" :commit="value => send('global',value,k)"/>
             <details>
               <summary>{{ t('高级人物布光','Advanced lighting') }}<ChevronDown/></summary>

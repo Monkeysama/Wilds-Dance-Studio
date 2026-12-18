@@ -488,20 +488,43 @@ local function observe(plan)
     return cam,xf
 end
 
--- With no authored or stage camera the game already supplies free look.
--- Take ownership only while the user wants that view held still.
-function M.hold_view(move,locked)
-    local plan=move.locked_view
-    if not locked then
-        if plan then M.restore(plan);move.locked_view=nil end
+-- Fly from the last displayed transform. Yaw about world up, pitch about
+-- the lens's right axis, then translate in the new view without a pivot.
+local function fly(plan,view)
+    if not (view.look_x or view.dx or view.dolly) then return end
+    local last=plan.last
+    local p,q=last.p,last.q
+    if view.look_x then
+        local forward=Q.rotate(q,{x=0,y=0,z=-1})
+        local pitch=math.asin(math.max(-1,math.min(1,forward.y)))
+        local limit=math.rad(89)
+        local a=-view.look_x*.5
+        local b=(math.max(-limit,math.min(limit,pitch+view.look_y))-pitch)*.5
+        q=Q.quat(Q.mul({w=math.cos(a),x=0,y=math.sin(a),z=0},
+            Q.mul(q,{w=math.cos(b),x=math.sin(b),y=0,z=0})))
+        view.look_x,view.look_y=nil,nil
+    end
+    if view.dx or view.dolly then
+        p=Q.add(p,Q.rotate(q,{x=view.dx or 0,y=0,z=(view.dz or 0)+(view.dolly or 0)}))
+        if plan.base_floor then p.y=math.max(plan.base_floor+(last.clearance or .15),p.y) end
+        view.dx,view.dz,view.dolly=nil,nil,nil
+    end
+    plan.last={p=p,q=q,fov=last.fov,clearance=last.clearance}
+end
+
+function M.hold_view(s,locked)
+    local plan=s.locked_view
+    if not (locked or s.free_view) then
+        if plan then M.restore(plan);s.locked_view=nil end
     elseif not plan then
         local cam,xf=camera()
         if cam and xf then
-            move.locked_view={id=cam:get_address(),xf_id=xf:get_address(),scene=scene(),
+            s.locked_view={id=cam:get_address(),xf_id=xf:get_address(),scene=scene(),
                 native=read(cam,xf),last=read(cam,xf)}
         end
     else
         local cam,xf=observe(plan)
+        if s.free_view then fly(plan,s.free_view) end
         write(cam,xf,plan.last)
     end
 end
@@ -537,6 +560,11 @@ end
 
 function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move)
     local cam,xf=observe(plan)
+    if move and move.free and plan.last then
+        fly(plan,move)
+        write(cam,xf,plan.last)
+        return
+    end
     local fixed=plan.fixed
     local group=plan.followers or plan.formation
     local anchor=plan.dance_origin or actor and Q.vec(actor:call('get_Position')) or plan.anchor

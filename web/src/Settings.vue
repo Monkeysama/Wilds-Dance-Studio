@@ -11,7 +11,8 @@ const actions = computed(() => ({
 const kinds = ['mod','kbd','pad'] as const
 const editing = shallowRef('')
 const switches = computed(() => ({
-  music:t('音乐','Music'), camera:t('镜头','Camera'), expression:t('表情','Expression'),
+  music:t('音乐','Music'), camera:t('镜头','Camera'),
+  free_camera:t('自由相机','Free camera'), expression:t('表情','Expression'),
   contacts:t('自动接触','Auto contacts'),loop:t('单曲循环','Repeat track'),
   hide_ui:t('舞蹈时隐藏游戏界面','Hide HUD during dances'),hide_pose_ui:t('姿势时隐藏游戏界面','Hide HUD during poses'),
   pose_orbit:t('姿势时允许转动视角','Orbit during poses'),hide_equipment:t('播放时隐藏装备','Hide equipment'),
@@ -32,7 +33,10 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
         <button v-for="n in [.25,.5,.75,1,1.25,1.5,2]" :key="n" :aria-pressed="p.settings.speed===n" @click="send('global',n,'speed')">{{ n }}×</button>
       </div>
       <div class="fields">
-        <button v-for="(label,k) in switches" :key="k" role="switch" :aria-checked="!!p.settings[k]" @click="send('global',!p.settings[k],k)">{{ label }}<i/></button>
+        <template v-for="(label,k) in switches" :key="k">
+          <button role="switch" :aria-checked="!!p.settings[k]" @click="send('global',!p.settings[k],k)">{{ label }}<i/></button>
+          <p v-if="k==='free_camera' && p.settings.free_camera">{{ t('关闭镜头或开启舞台固定镜头后生效。收起菜单，用移动键或左摇杆移动相机，鼠标或右摇杆转向，滚轮前后微调。','Turn off Camera or enable Fixed camera on a stage. Close the menu. Move with WASD or the left stick, look with the mouse or right stick, and scroll to move in or out.') }}</p>
+        </template>
       </div>
       <div v-if="p.settings.shortcuts && p.bindings" class="bindings">
         <span/><small class="keyboard">{{ t('键盘','Keyboard') }}</small><small>{{ t('手柄','Controller') }}</small>

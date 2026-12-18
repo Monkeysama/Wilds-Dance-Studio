@@ -82,6 +82,12 @@ Close the menu before starting playback with a shortcut. Under **Settings → Pl
 
 Shortcuts still pass through to the game. While your hunter dances, the player blocks movement keys and left stick movement to keep facial animation running. You can still move during poses.
 
+### Free camera
+
+Turn off **Settings → Camera** or enable **Stages → Fixed camera**, then turn on **Settings → Free camera**. It's off by default. You can toggle it during playback or while paused. Close the menu and move with the game's movement keys (WASD by default) or the left stick. Use the mouse or right stick to look around. Tilt up or down and move forward to change height. Scroll to move in or out in small steps. Release the controls to hold the shot.
+
+During poses, the movement keys control the free camera. Turn it off to move the dancers again. Stopping playback restores the game camera.
+
 ### Global and song settings
 
 - In **Settings**, you can change speed (0.25× to 2×) and looping during playback. Changes to music, camera, expressions, and automatic contacts apply the next time you start a track.

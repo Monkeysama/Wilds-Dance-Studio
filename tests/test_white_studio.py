@@ -680,6 +680,25 @@ class WhiteStudioTests(unittest.TestCase):
             assert(report:find('Completed | Restored'),report)
         """)
 
+    def test_free_camera_overrides_stage_framing_until_disabled(self):
+        self.lua.execute("""
+            local Q=require('WildsDanceStudio.body_foot_orientation')
+            local g=require('WildsDanceStudio.playback_controls').global
+            g.free_camera=true
+            click('Play');warmup()
+            local a=group()[1]
+            local start=eye
+            assert(a.free_view and not g.camera)
+            a.free_view.dx=.5;tick(time+.05)
+            local moved=eye
+            assert(math.abs(Q.distance(start,moved)-.5)<.0001)
+            a.seek=.4;tick(time+.05);tick(time+.05)
+            assert(Q.distance(eye,moved)<.00001)
+            g.free_camera=false;tick(time+.05);tick(time+.05)
+            assert(not a.free_view and Q.distance(eye,moved)>.01)
+            click('Stop');tick(time+.03);returned();assert(eye.y==4)
+        """)
+
     def test_fixed_camera_ignores_cuts_and_movement_but_keeps_manual_controls(self):
         self.lua.execute("""
             local lib=require('WildsDanceStudio.implementer_library')

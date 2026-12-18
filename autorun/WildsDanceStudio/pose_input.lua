@@ -93,10 +93,11 @@ local function look(move,dt)
     local kb=m and m:call('getMouseKeyboardInfo(System.Int32)',0)
     local mouse=kb and kb:call('get_MouseRawDeltaPos')
     local x,y=mouse and mouse.x*.003 or 0,mouse and -mouse.y*.003 or 0
-    if move.zoom and kb then
+    if (move.zoom or move.free) and kb then
         local wheel=kb:call('get_MouseWheelDelta')
         if wheel and wheel~=0 then
-            move.zoom=math.max(.35,math.min(2.5,move.zoom*(wheel>0 and .92 or 1/.92)))
+            if move.free then move.dolly=wheel>0 and -.2 or .2
+            else move.zoom=math.max(.35,math.min(2.5,move.zoom*(wheel>0 and .92 or 1/.92))) end
         end
     end
     local cmd=Input.command()
@@ -139,12 +140,17 @@ end
 
 function M.step(move,now,orbit)
     if active~=move then return end
-    local dt=math.min(.05,now-move.input_time)
-    move.input_time=now
     local x,y,strength=move.input_x,move.input_y,move.strength
     move.input_x,move.input_y,move.strength=nil,nil,nil
-    if in_menu() then return end
-    if orbit and allowed(sdk.get_managed_singleton('app.GUIManager')) then look(move,dt) end
+    local dt=math.min(.05,now-(move.input_time or now))
+    if move.free then
+        M.fixed_view(move,now)
+        if not move.input_time then return end
+    else
+        move.input_time=now
+        if in_menu() then return end
+        if orbit and allowed(sdk.get_managed_singleton('app.GUIManager')) then look(move,dt) end
+    end
     local source='command'
     if not x then
         if not allowed(sdk.get_managed_singleton('app.GUIManager'),true) then return end
@@ -154,8 +160,10 @@ function M.step(move,now,orbit)
     end
     local length=math.sqrt(x*x+y*y)
     if length==0 then return end
-    local distance=dt*strength/length
+    local speed=move.free and 2 or 1
+    local distance=speed*dt*strength/length
     move.dx,move.dz=x*distance,-y*distance
+    if move.free then return end
     move.input_source=source
     move.changed=true
 end
@@ -186,7 +194,8 @@ function M.start(move)
         installed=true
     end
     if move then move.bindings=bindings() else move={} end
-    move.command,move.input_time=cmd:get_address(),os.clock()
+    move.command=cmd:get_address()
+    if not move.free then move.input_time=os.clock() end
     active=move
 end
 

@@ -149,9 +149,9 @@ class PoseInputTests(unittest.TestCase):
             wheel=-1;input.fixed_view(v,time);near(v.zoom,1)
         """)
 
-    def test_native_camera_can_lock_unlock_and_restore_on_stop(self):
+    def install_lens(self):
         self.lua.execute("""
-            local pos={x=1,y=2,z=3}
+            pos={x=1,y=2,z=3}
             local lens={get_address=function()return 99 end}
             function lens:call(k,v)
                 if k=='get_GameObject' or k=='get_Transform' then return self end
@@ -163,6 +163,55 @@ class PoseInputTests(unittest.TestCase):
             end
             sdk.get_primary_camera=function()return lens end
             json.dump_file=function()return true end
+            require('WildsDanceStudio.return_input').focused=function()return not background end
+        """)
+
+    def test_free_camera_routes_pose_input_and_turns_in_place(self):
+        self.install_lens()
+        self.lua.execute("""
+            local Q=require('WildsDanceStudio.body_foot_orientation')
+            local g=require('WildsDanceStudio.playback_controls').global
+            assert(not g.free_camera)
+            g.camera=false
+            click('Settings');click('Free camera');move(.02)
+            keys={MOVE_FRONT=true,MOVE_RIGHT=true};move(.05)
+            near(pos.x,1+.1/math.sqrt(2));near(pos.z,3-.1/math.sqrt(2))
+            near(joints.COG.p.x,.1);near(joints.COG.p.z,.3)
+            local before=pos
+            menu=true;move(.04);menu=false
+            background=true;move(.04);background=false
+            keys={};move(.04)
+            mouse={x=math.pi/.006,y=0};move(.02);mouse=nil
+            near(Q.distance(pos,before),0)
+            power=1;stick={x=0,y=1};move(.05);power=0
+            near(pos.x,before.x+.1);near(pos.z,before.z)
+            wheel=120;move(.02);wheel=0;move(.02)
+            near(pos.x,before.x+.3)
+            click('Free camera');move(.02);near(pos.x,1);near(pos.z,3)
+            keys={MOVE_FRONT=true};move(.05);near(joints.COG.p.z,.25)
+            click('Stop');tick(time+.02);returned()
+        """)
+
+    def test_free_camera_during_paused_dance_and_stop(self):
+        self.install_lens()
+        self.lua.execute("""
+            click('Stop');tick(time+.02)
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=2,name='dance',path='song'}} end
+            local g=require('WildsDanceStudio.playback_controls').global
+            g.camera=false;g.free_camera=true
+            click('Refresh');click('Play');tick(time+.02);move(.02)
+            group()[1].paused=true
+            mouse={x=0,y=-100};keys={MOVE_FRONT=true};move(.05)
+            assert(pos.y>2 and pos.z<3 and group()[1].free_view)
+            near(viewer.pos.x,0);near(viewer.pos.z,0)
+            click('Stop');tick(time+.02);returned()
+            near(pos.y,2);near(pos.z,3);near(view.w,1)
+        """)
+
+    def test_native_camera_can_lock_unlock_and_restore_on_stop(self):
+        self.install_lens()
+        self.lua.execute("""
             click('Settings');click('Rotate camera during poses');move(.02)
             pos.x=4;view={x=0,y=1,z=0,w=0};move(.02)
             near(pos.x,1);near(view.w,1)

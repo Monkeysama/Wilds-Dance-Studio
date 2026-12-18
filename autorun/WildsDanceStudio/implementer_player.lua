@@ -205,12 +205,12 @@ local function release_media(s)
             if ok then a.expression=nil;a.expression_status='Restored' else first_error=first_error or err end
         end
     end
-    local camera=s.camera or s.placement and s.placement.locked_view
+    local camera=s.camera or s.locked_view
     if camera then
         local ok,err=pcall(Camera.restore,camera)
         if ok then
             s.camera=nil;s.camera_status='Restored'
-            if s.placement then s.placement.locked_view=nil end
+            s.locked_view=nil
         else first_error=first_error or err end
     end
     if first_error then error(first_error) end
@@ -551,7 +551,6 @@ local function start(request)
         else s.camera_status=tostring(result) end
     end
     s.started=os.clock()
-    if s.placement or s.has_hunter then PoseInput.start(s.placement) end
     Clock.start(s,request.music,s.started)
     if not s.follow then Library.played(s.entry) end
     report(s,'Playing')
@@ -745,15 +744,23 @@ local function on_phase(phase)
         if s.link_room and s.link_room~=Link.room then finish('Room closed');return end
         if s.link_stage and Link.session~=s.link_stage then finish('Room closed');return end
         local now=os.clock()
+        local free=s.options.free_camera and (not s.options.camera or s.studio and s.options.fixed_camera) or false
+        if s.free_active~=free then
+            s.free_active=free
+            s.free_view=free and {free=true} or nil
+            PoseInput.stop()
+            if free or s.placement or s.has_hunter then PoseInput.start(s.free_view or s.placement) end
+        end
+        if free then PoseInput.step(s.free_view,now) end
         if s.studio then
             if s.options.fixed_camera then
                 local view=s.camera.fixed or {group=s.formation,zoom=1}
                 s.camera.fixed=view
-                if not s.placement or s.options.pose_orbit then PoseInput.fixed_view(view,now) end
+                if not free and (not s.placement or s.options.pose_orbit) then PoseInput.fixed_view(view,now) end
             else s.camera.fixed=nil end
         end
         if s.placement then
-            PoseInput.step(s.placement,now,s.camera and not s.camera.fixed and s.options.pose_orbit)
+            if not free then PoseInput.step(s.placement,now,s.camera and not s.camera.fixed and s.options.pose_orbit) end
             update_placement(s)
         end
         local at=s.prepared_time or sample_time(s,now)
@@ -1019,8 +1026,8 @@ re.on_pre_application_entry('LockScene',function()
         if not ok then finish('Ground sample failed: '..tostring(err));return end
     end
     local s=current
-    if s and not s.recovery and s.pose and s.placement and not s.camera then
-        local ok,err=pcall(Camera.hold_view,s.placement,not s.options.pose_orbit)
+    if s and not s.recovery and s.pose and not s.camera and (s.placement or s.free_view or s.locked_view) then
+        local ok,err=pcall(Camera.hold_view,s,s.placement and not s.options.pose_orbit)
         if not ok then finish(tostring(err));return end
     end
     if s and not s.recovery and s.pose and s.camera then
@@ -1035,7 +1042,7 @@ re.on_pre_application_entry('LockScene',function()
             local actor=Dancers.resolve(s.dancer)
             assert(actor and actor:get_address()==s.rig.id,'Camera target changed')
             if Link and (Link.session or s.camera.followers) then Link.frame_followers(s,actor) end
-            Camera.apply(s.camera,time,offset,s.options.height,s.options.distance,actor,s.options.avoid,s.placement)
+            Camera.apply(s.camera,time,offset,s.options.height,s.options.distance,actor,s.options.avoid,s.free_view or s.placement)
             if s.studio then
                 local time=s.time
                 if s.link_stage then Link.prepare_floor() end

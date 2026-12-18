@@ -289,7 +289,7 @@ local function settings(y,s)
     local w=W.width
     local col=(w-56)/2
     local right=36+col
-    W.box(0,y,w,472,W.slate)
+    W.box(0,y,w,484,W.slate)
     heading(y+19,L('All songs'),L('Saved automatically'))
     local zh=g.language=='zh'
     if W.button('Chinese',20,y+55,col,34,zh and 'primaryLang' or nil,(zh and '●  ' or '')..'简体中文') then set('language','zh') end
@@ -313,8 +313,16 @@ local function settings(y,s)
     switch('Hide UI during poses','hide_pose_ui',277)
     switch('Rotate camera during poses','pose_orbit',317)
     switch('Hide weapons during playback','hide_equipment',357)
-    switch('Playback shortcuts','shortcuts',397)
-    local row=y+441
+    switch('Free camera','free_camera',397)
+    local row=y+437
+    if g.free_camera then
+        W.box(0,row,w,56,W.slate)
+        W.text(24,row+4,L('Turn off Camera or enable Fixed camera'),W.peach,14,w-44)
+        W.text(24,row+27,L('Move keys / left stick · Mouse / right stick to look'),W.muted,14,w-44)
+        row=row+56
+    end
+    switch('Playback shortcuts','shortcuts',row-y)
+    row=row+44
     if g.shortcuts then row=shortcuts(row) end
     if s then
         W.box(0,row,w,30,W.slate)
@@ -517,7 +525,8 @@ local function library(v,entry,y)
         if not entry.import then row('Motion',entry.path) end
         row('Music',entry.music)
         local camera=unity and entry.camera and 'camera.json' or entry.camera or #v.cast>1 and L('Group camera')
-        if v.cast.studio then
+        if g.free_camera and (not g.camera or v.cast.studio and g.fixed_camera) then camera=L('Free camera')
+        elseif v.cast.studio then
             if g.fixed_camera then camera=L('Fixed camera')
             elseif not (entry.camera and g.camera) then camera=L('Auto framing') end
         end
@@ -723,7 +732,10 @@ local function stage(v,y)
     if cast.studio then
         W.box(0,y+80,w,84,W.slate)
         if W.switch('Fixed camera',20,y+80,w-40,g.fixed_camera) then set('fixed_camera',not g.fixed_camera) end
-        W.text(20,y+128,L(g.fixed_camera and 'Mouse or right stick to orbit · Scroll to zoom' or 'Studio camera'),W.muted,14,w-40)
+        local free=g.free_camera and (not g.camera or g.fixed_camera)
+        local hint=free and 'Move keys / left stick · Mouse / right stick to look'
+            or g.fixed_camera and 'Mouse or right stick to orbit · Scroll to zoom' or 'Studio camera'
+        W.text(20,y+128,L(hint),W.muted,14,w-40)
         y=y+45
     end
     y=y+119
