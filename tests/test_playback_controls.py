@@ -69,6 +69,41 @@ class PlaybackControlsTest(unittest.TestCase):
             end
         """)
 
+    def test_play_shortcut_starts_selected_track_once_with_menu_closed(self):
+        self.lua.execute("""
+            local C=require('WildsDanceStudio.playback_controls')
+            local Input=require('WildsDanceStudio.return_input')
+            local keyboard={}
+            reframework.is_key_down=function(_,k)return keyboard[k] end
+            local focus=true
+            Input.focused=function()return focus end
+            local lookup=sdk.get_managed_singleton
+            sdk.get_managed_singleton=function(name)
+                if name~='app.GUIManager' then return lookup(name) end
+            end
+            click('Settings');click('Playback shortcuts')
+            assert(C.global.shortcuts)
+            keyboard[17],keyboard[116]=true,true
+            tick(.01);tick(.02);assert(not position())
+            keyboard[116]=nil;menu=false;tick(.03)
+            keyboard[116]=true;focus=false;tick(.04);tick(.05);assert(not position())
+            keyboard[116]=nil;focus=true;tick(.06)
+            keyboard[116]=true;tick(.07);tick(.08);tick(.18)
+            near(position(),.1)
+            keyboard[116]=nil;keyboard[117]=true;tick(.2);tick(.3)
+            local paused=position();tick(.4);near(position(),paused)
+            keyboard[117]=nil;keyboard[118]=true;tick(.41)
+            assert(not position() and not menu)
+            keyboard[118]=nil;tick(.42)
+            assert(not C.rebind('kbd_play','F9'))
+            keyboard[116]=true;tick(.44);tick(.45);assert(not position())
+            keyboard[116]=nil;keyboard[120]=true;tick(.46)
+            keyboard[120]=nil;keyboard[118]=true;tick(.47);tick(.48)
+            assert(not position())
+            keyboard[118]=nil;keyboard[120]=true;tick(.49);tick(.50)
+            assert(position())
+        """)
+
     def test_reff_uses_the_same_playback_without_opening_the_ref_menu(self):
         self.lua.execute("""
             local methods

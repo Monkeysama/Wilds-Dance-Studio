@@ -123,8 +123,12 @@ local function in_menu()
     return reframework:is_drawing_ui() or (reff and reff.is_input_blocking and reff.is_input_blocking())
 end
 
+function M.can_start()
+    return not in_menu() and allowed(sdk.get_managed_singleton('app.GUIManager'))
+end
+
 function M.fixed_view(view,now)
-    if in_menu() or not Input.focused() or not allowed(sdk.get_managed_singleton('app.GUIManager')) then
+    if not M.can_start() or not Input.focused() then
         view.input_time=nil
         return
     end

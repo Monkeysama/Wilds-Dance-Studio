@@ -263,6 +263,28 @@ local function player(s,y)
     return y
 end
 
+local function shortcuts(y)
+    local w=W.width
+    local col=(w-128)/3
+    W.box(0,y,w,212,W.slate)
+    W.text(94,y+7,L('Keyboard'),W.muted,14,col*2)
+    W.text(94+col*2,y+7,L('Controller'),W.muted,14,col+12)
+    y=y+32
+    for i,action in ipairs(C.actions) do
+        W.text(24,y+8,L(({'Play','Pause','Stop','Next'})[i]),W.paper,15,68)
+        for j,kind in ipairs({'mod','kbd','pad'}) do
+            local k=kind..'_'..action
+            local items=C.bindings[kind]
+            local index
+            for n,name in ipairs(items) do if name==g[k] then index=n;break end end
+            local changed,value=W.combo(k,94+(j-1)*col,y,j==3 and col+14 or col-6,index,items)
+            if changed then notify(C.rebind(k,items[value]) or 'Saved') end
+        end
+        y=y+44
+    end
+    return y+4
+end
+
 local function settings(y,s)
     local w=W.width
     local col=(w-56)/2
@@ -293,10 +315,7 @@ local function settings(y,s)
     switch('Hide weapons during playback','hide_equipment',357)
     switch('Playback shortcuts','shortcuts',397)
     local row=y+441
-    if g.shortcuts then
-        W.text(24,row,'Ctrl + F6 / F7 / F8     ·     L3 + ↑ / ↓ / →     ·     '..L('Pause / Stop / Next'),W.muted,14,w-44)
-        row=row+25
-    end
+    if g.shortcuts then row=shortcuts(row) end
     if s then
         W.box(0,row,w,30,W.slate)
         W.text(24,row,L('Track switches take effect on next play.'),W.peach,14,w-44)

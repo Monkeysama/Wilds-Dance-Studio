@@ -10,6 +10,33 @@ M.speeds={.25,.5,.75,1,1.25,1.5,2}
 M.rates={'0.25x','0.5x','0.75x','1x','1.25x','1.5x','2x'}
 M.global={language='zh',reff_language='auto',midnight=false,music=true,camera=true,fixed_camera=false,expression=true,contacts=true,speed=1,loop=false,
     hide_ui=true,hide_pose_ui=false,pose_orbit=true,hide_equipment=true,shortcuts=false,order=1,npc_at_hunter=false}
+M.actions={'play','pause','stop','next'}
+M.bindings={mod={'Ctrl','Shift','Alt','–'},kbd={},pad={}}
+local vk,buttons={},{}
+local function key(name,code)
+    table.insert(M.bindings.kbd,name)
+    vk[name]=code
+end
+for i=1,12 do key('F'..i,0x6f+i) end
+for i=65,90 do key(string.char(i),i) end
+for i=48,57 do key(string.char(i),i) end
+for i=0,9 do key('Num '..i,0x60+i) end
+key('Space',32)
+local pad_buttons={'LLeft','LUp','LDown','LRight','RDown','RRight','RLeft','RUp'}
+for i,modifier in ipairs({'L3','R3','LB','RB'}) do
+    local field=({'LStickPush','RStickPush','LTrigTop','RTrigTop'})[i]
+    for j,label in ipairs({'←','↑','↓','→','A','B','X','Y'}) do
+        local name=modifier..' + '..label
+        table.insert(M.bindings.pad,name)
+        buttons[name]={field,pad_buttons[j]}
+    end
+end
+for i,action in ipairs(M.actions) do
+    M.global['mod_'..action]='Ctrl'
+    M.global['kbd_'..action]='F'..(i+4)
+    M.global['pad_'..action]=M.bindings.pad[i]
+end
+
 function M.reset_lights()
     for key,range in pairs(M.lights) do M.global[key]=range[3] end
 end
@@ -28,7 +55,11 @@ end
 
 local config=read(prefs)
 for k,v in pairs(M.global) do
-    if type(config[k])==type(v) then M.global[k]=config[k] end
+    local value=config[k]
+    local choices=M.bindings[k:match('^(%a+)_')]
+    if choices then
+        for _,name in ipairs(choices) do if value==name then M.global[k]=name;break end end
+    elseif type(value)==type(v) then M.global[k]=value end
 end
 for key,range in pairs(M.lights) do
     M.global[key]=math.max(range[1],math.min(range[2],M.global[key]))
@@ -87,15 +118,41 @@ function M.save_song(o)
     return false
 end
 
+local priority={'stop','pause','next','play'}
 local last_key,pad
+function M.rebind(k,value)
+    local kind,action=k:match('^(%a+)_(%a+)$')
+    local choices=M.bindings[kind]
+    local g=M.global
+    if not choices or not g[k] then return end
+    local valid=false
+    for _,name in ipairs(choices) do if value==name then valid=true;break end end
+    if not valid then return end
+    local mod=kind=='mod' and value or g['mod_'..action]
+    local key=kind=='kbd' and value or g['kbd_'..action]
+    for _,other in ipairs(M.actions) do
+        if other~=action then
+            local same=kind=='pad' and value==g['pad_'..other] or
+                kind~='pad' and mod==g['mod_'..other] and key==g['kbd_'..other]
+            if same then return 'Shortcut already in use' end
+        end
+    end
+    if not M.set_global(k,value) then return 'Save failed' end
+    pad=nil
+end
+
 local function gamepad()
     local manager=sdk.get_native_singleton('via.hid.GamePad')
     if not manager then return end
     if not pad then
-        local buttons=sdk.find_type_definition('via.hid.GamePadButton')
-        local function value(name)return buttons:get_field(name):get_data(nil) end
-        pad={type=sdk.find_type_definition('via.hid.GamePad'),modifier=value('LStickPush'),
-            pause=value('LUp'),stop=value('LDown'),next=value('LRight')}
+        local fields=sdk.find_type_definition('via.hid.GamePadButton')
+        local function value(name)return fields:get_field(name):get_data(nil) end
+        pad={type=sdk.find_type_definition('via.hid.GamePad')}
+        for _,action in ipairs(M.actions) do
+            local pair=buttons[M.global['pad_'..action]]
+            local a,b=value(pair[1]),value(pair[2])
+            if a and b then pad[action]=a | b end
+        end
     end
     local device=sdk.call_native_func(manager,pad.type,'get_MergedDevice')
     if not device or not device:call('get_Connecting') then
@@ -103,22 +160,25 @@ local function gamepad()
         return
     end
     local held=device:call('get_Button')
-    if pad.disconnected then
-        -- A reconnected pad can report the chord that was held at disconnect.
-        if held & pad.modifier~=0 and held & (pad.stop | pad.pause | pad.next)~=0 then return end
-        pad.disconnected=false
+    for _,action in ipairs(priority) do
+        local mask=pad[action]
+        if mask and held & mask==mask then
+            if not pad.disconnected then return action end
+            return
+        end
     end
-    if held & pad.modifier==0 then return end
-    if held & pad.stop~=0 then return 'stop' end
-    if held & pad.pause~=0 then return 'pause' end
-    if held & pad.next~=0 then return 'next' end
+    pad.disconnected=false
 end
+
 function M.shortcut()
     local key
-    if reframework:is_key_down(0x11) then
-        if reframework:is_key_down(0x76) then key='stop'
-        elseif reframework:is_key_down(0x75) then key='pause'
-        elseif reframework:is_key_down(0x77) then key='next' end
+    local mod=reframework:is_key_down(0x11) and 'Ctrl' or reframework:is_key_down(0x10) and 'Shift'
+        or reframework:is_key_down(0x12) and 'Alt' or '–'
+    for _,action in ipairs(priority) do
+        if M.global['mod_'..action]==mod and reframework:is_key_down(vk[M.global['kbd_'..action]]) then
+            key=action
+            break
+        end
     end
     if not key then
         local ok,result=pcall(gamepad)
@@ -128,6 +188,7 @@ function M.shortcut()
     last_key=key
     if key~=old then return key end
 end
+
 function M.range(o,duration)
     local last=o.last>0 and math.min(o.last,duration) or duration
     if o.first>=0 and o.first<last then return o.first,last end

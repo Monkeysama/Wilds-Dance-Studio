@@ -269,7 +269,7 @@ class LibraryTests(unittest.TestCase):
     def test_controller_shortcuts_fire_once(self):
         self.lua.execute("""
             local keys=require('WildsDanceStudio.playback_controls')
-            local bits={LStickPush=8,LUp=4,LRight=2,LDown=1}
+            local bits={LStickPush=8,LUp=4,LRight=2,LDown=1,LLeft=16,RStickPush=32,RDown=64}
             local held,connected=12,true
             reframework={is_key_down=function()return false end}
             sdk.get_native_singleton=function()return {}end
@@ -286,6 +286,11 @@ class LibraryTests(unittest.TestCase):
             held=0;assert(not keys.shortcut())
             held=12;assert(keys.shortcut()=='pause')
             held=0;assert(not keys.shortcut())
+            held=24;assert(keys.shortcut()=='play');assert(not keys.shortcut())
+            json.dump_file=function()return true end
+            assert(not keys.rebind('pad_play','R3 + A'))
+            assert(not keys.shortcut())
+            held=96;assert(keys.shortcut()=='play')
             reframework.is_key_down=function(_,n)return n==17 or n==118 end
             assert(keys.shortcut()=='stop')
         """)

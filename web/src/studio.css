@@ -253,6 +253,12 @@ main>.axes { padding-inline:var(--pad); border-radius:0 }
 .settings section+section { border-left:1px solid var(--line) }
 .settings .fields { grid-template-columns:1fr }
 .settings .text-action { margin-top:2.2em }
+.bindings { display:grid; grid-template-columns:1.4fr 1fr 1fr 1.3fr; align-items:center; gap:.45em; margin-top:1em }
+.bindings small { text-align:center; color:var(--sub) }
+.bindings .keyboard { grid-column:span 2 }
+.bindings button { background:var(--surface); padding:.45em .2em; font-size:.94em }
+.bindings button[aria-expanded=true],.bindings button[aria-pressed=true] { background:var(--active); color:var(--accent) }
+.binding-options { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(5.5em,1fr)); gap:.25em; max-height:12em; overflow:auto; padding:.4em; background:var(--raised); border-radius:var(--r) }
 .themes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr)); gap:1em }
 .themes button { display:block; text-align:left; padding:0; border:1px solid var(--line); overflow:hidden }
 .themes button[aria-pressed=true] { border-color:var(--accent) }

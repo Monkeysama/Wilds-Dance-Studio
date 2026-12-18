@@ -1076,18 +1076,35 @@ re.on_pre_application_entry('LockScene',function()
         end
     end
 end)
+
+local function cancel_playback()
+    if pending then pending.stop=true;status='Stopped' else queued=nil;status='Playlist stopped' end
+end
+
+local function shortcut(key)
+    if pending or queued then
+        if key=='stop' then cancel_playback() end
+    elseif not current then
+        if key=='play' and entries[index] and #cast>0 and not importing
+            and not (Link and (Link.room or Link.joined)) and not loading() and PoseInput.can_start() then
+            web_language=Controls.global.language
+            play(index)
+        end
+    elseif not current.recovery then
+        if key=='stop' then pending={stop=true}
+        elseif not current.end_rendered and not current.follow then
+            if key=='pause' then current.paused=not current.paused
+            elseif key=='next' and not current.link_room then skip(1) end
+        end
+    end
+end
+
 for _,phase in ipairs({'UpdateMotion','UpdateConstraintsEnd','UpdateHavok','PrepareRendering'}) do
     re.on_application_entry(phase,function()
         if phase=='UpdateMotion' then Audio.poll_stop(os.clock());Panel.flush() end
-        if phase=='UpdateMotion' and Controls.global.shortcuts and current and not current.recovery and not pending then
+        if phase=='UpdateMotion' and Controls.global.shortcuts then
             local ok,key=pcall(Controls.shortcut)
-            if ok then
-                if key=='stop' then pending={stop=true}
-                elseif not current.end_rendered and not current.follow then
-                    if key=='pause' then current.paused=not current.paused
-                    elseif key=='next' and not current.link_room then skip(1) end
-                end
-            end
+            if ok and key and Input.focused() then shortcut(key) end
         end
         if phase=='UpdateMotion' and importing and not current and not pending then poll_import() end
         if phase=='UpdateMotion' and not current and not pending then Dancers.update(loading) end
@@ -1177,8 +1194,7 @@ local function dispatch(action,value,language)
         follow(value)
         if pending then web_language=language end
     elseif action=='Stop' or action=='Retry restore' then pending={stop=true}
-    elseif action=='cancel' then
-        if pending then pending.stop=true;status='Stopped' else queued=nil;status='Playlist stopped' end
+    elseif action=='cancel' then cancel_playback()
     elseif action=='Pause' or action=='Resume' then current.paused=not current.paused
     elseif action=='Next' or action=='Previous' then
         local step=action=='Next' and 1 or -1

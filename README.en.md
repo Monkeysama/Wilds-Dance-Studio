@@ -73,11 +73,14 @@ During playback, **Transport** replaces **Library**. Pause, seek, jump five seco
 
 | Action | Keyboard | Controller |
 |---|---|---|
+| Play selected track or pose | Ctrl + F5 | Hold the left stick button and press D-pad left |
 | Pause or resume | Ctrl + F6 | Hold the left stick button and press D-pad up |
 | Stop | Ctrl + F7 | Hold the left stick button and press D-pad down |
 | Next track | Ctrl + F8 | Hold the left stick button and press D-pad right |
 
-The game still receives these inputs. After reconnecting a controller, release the shortcut buttons before pressing them again.
+Close the menu before starting playback with a shortcut. Under **Settings → Playback shortcuts**, change the keyboard and controller bindings for each action. Choose “–” for a single key. Changes save automatically. Each combination can only be assigned once. After reconnecting a controller, release the shortcut buttons before pressing them again.
+
+Shortcuts still pass through to the game. While your hunter dances, the player blocks movement keys and left stick movement to keep facial animation running. You can still move during poses.
 
 ### Global and song settings
 

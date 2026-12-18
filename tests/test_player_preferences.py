@@ -31,6 +31,24 @@ class PreferencesTest(unittest.TestCase):
             c=reload()
         """)
 
+    def test_bindings_persist_and_reject_duplicates(self):
+        self.lua.execute("""
+            assert(c.global.kbd_play=='F5' and c.global.mod_pause=='Ctrl')
+            assert(c.rebind('kbd_play','F6')=='Shortcut already in use')
+            assert(c.rebind('pad_pause',c.global.pad_next)=='Shortcut already in use')
+            assert(writes==0)
+            assert(not c.rebind('mod_play','Shift'))
+            assert(not c.rebind('kbd_play','F6'))
+            assert(not c.rebind('pad_stop','R3 + B'))
+            assert(c.rebind('mod_play','Ctrl')=='Shortcut already in use')
+            fail=true
+            assert(c.rebind('kbd_play','X')=='Save failed')
+            c=reload()
+            assert(c.global.kbd_play=='F6' and c.global.mod_play=='Shift' and c.global.pad_stop=='R3 + B')
+            reframework={is_key_down=function(_,k)return k==16 or k==117 end}
+            assert(c.shortcut()=='play')
+        """)
+
     def test_pose_options_default_independently_and_survive_reload(self):
         self.lua.execute("""
             assert(c.global.hide_ui and not c.global.hide_pose_ui and c.global.pose_orbit)

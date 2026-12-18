@@ -107,6 +107,7 @@ local function snapshot(v,p)
             out.stages[i]={name=L(name,lang),description=L(Panel.descriptions[i],lang)}
         end
     end
+    if p.tab=='settings' and C.global.shortcuts then out.bindings=C.bindings end
     if p.tab=='dancers' and not s and not busy then dancers(v,p,out) end
     if p.tab=='link' and v.link and not busy then out.lobby=v.link.web(v,lang) end
     if #v.errors>0 then
@@ -196,6 +197,7 @@ local function act(v,p,dispatch)
         return
     end
     if s and (s.follow or s.recovery or s.end_rendered) then return end
+    if cmd=='binding' then return C.rebind(k,x) end
     if cmd=='global' then
         if k=='lights' then
             C.reset_lights()

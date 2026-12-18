@@ -37,6 +37,7 @@ export interface Player {
   playing?: {time:number; first:number; last:number; frame:number; frames:number; duration:number
     paused:boolean; recovery:boolean; follow:boolean; room:boolean}
   pose?: Record<string, number>
+  bindings?: Record<'mod'|'kbd'|'pad',string[]>
   settings: Record<string, boolean|number|string> & { order:number; speed:number; midnight:boolean; reff_language:Language|'auto' }
   song?: Record<string, boolean|number> & {volume:number}
   seat: number; layout: number; spacing: number; unison: boolean

@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { Check } from 'lucide-vue-next'
 import { t, type Player, type Command } from './player'
 import Slider from './Slider.vue'
 import Credits from './Credits.vue'
 const props=defineProps<{ p:Player; send:Command; song:boolean }>()
+const actions = computed(() => ({
+  play:t('播放','Play'),pause:t('暂停 / 继续','Pause / resume'),stop:t('停止','Stop'),next:t('下一首','Next')
+}))
+const kinds = ['mod','kbd','pad'] as const
+const editing = shallowRef('')
 const switches = computed(() => ({
   music:t('音乐','Music'), camera:t('镜头','Camera'), expression:t('表情','Expression'),
   contacts:t('自动接触','Auto contacts'),loop:t('单曲循环','Repeat track'),
@@ -29,7 +34,20 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
       <div class="fields">
         <button v-for="(label,k) in switches" :key="k" role="switch" :aria-checked="!!p.settings[k]" @click="send('global',!p.settings[k],k)">{{ label }}<i/></button>
       </div>
-      <p v-if="p.settings.shortcuts">Ctrl + F6 / F7 / F8　·　L3 + ↑ / ↓ / →　·　{{ t('暂停 / 停止 / 下一首','Pause / Stop / Next') }}</p>
+      <div v-if="p.settings.shortcuts && p.bindings" class="bindings">
+        <span/><small class="keyboard">{{ t('键盘','Keyboard') }}</small><small>{{ t('手柄','Controller') }}</small>
+        <template v-for="(label,action) in actions" :key="action">
+          <span>{{ label }}</span>
+          <button v-for="kind in kinds" :key="kind" :aria-expanded="editing===kind+'_'+action"
+            @click="editing=editing===kind+'_'+action?'':kind+'_'+action">{{ p.settings[kind+'_'+action] }}</button>
+          <template v-for="kind in kinds" :key="'list'+kind">
+            <div v-if="editing===kind+'_'+action" class="binding-options">
+              <button v-for="name in p.bindings[kind]" :key="name" :aria-pressed="p.settings[editing]===name"
+                @click="send('binding',name,editing); editing=''">{{ name }}</button>
+            </div>
+          </template>
+        </template>
+      </div>
       <p v-if="p.playing">{{ t('音乐、镜头、表情和自动接触在下次播放时生效。','Track switches take effect on the next play.') }}</p>
     </section>
     <section>
