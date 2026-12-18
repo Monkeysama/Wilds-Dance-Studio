@@ -157,7 +157,7 @@ On **Nocturne**, **Music spectrum** follows audio delay, seeking, speed, and loo
 
 ## Link
 
-**Both players must exit the game, update to v1.2.1, and restart.** The new pairing protocol is incompatible with the v1.2.0 release. Update the scripts and `WDSLink.dll` together and install the same motions and stages on both computers.
+**v1.2.2 uses the same pairing protocol as v1.2.1 and is incompatible with v1.2.0.** When upgrading from v1.2.0, both players must exit the game, update to v1.2.2, and restart. Update the scripts and `WDSLink.dll` together and install the same motions and stages on both computers.
 
 **Link** is off by default. You can pair anywhere in the same Steam lobby. One side shows **Connecting** while the other shows **Waiting for partner**. Once connected, both players share the stage and progress of solo hunter performances. Move close enough for each hunter's model to load to see their dance.
 
