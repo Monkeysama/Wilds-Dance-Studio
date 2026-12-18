@@ -160,7 +160,7 @@ local function report(s,message)
     end
     if s.plant and s.plant.ground.shoe then text=text..'Sole '..s.plant.ground.shoe.material..'\n' end
     text=text..string.format('Speed %.2fx   Volume %.0f%%   Loop %s   Cycles %d\n',
-        s.options.speed,s.options.volume,s.options.loop and 'On' or 'Off',s.loops)
+        s.options.speed,Controls.volume_source(s.options).volume,s.options.loop and 'On' or 'Off',s.loops)
     if s.rig.target.model then
         text=text..'Skeleton '..s.rig.target.model..'  |  Fingertips '..(s.tip_source or 'Off')..'\n'
     end

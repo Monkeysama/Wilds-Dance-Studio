@@ -91,6 +91,7 @@ During poses, the movement keys control the free camera. Turn it off to move the
 ### Global and song settings
 
 - In **Settings**, you can change speed (0.25× to 2×) and looping during playback. Changes to music, camera, expressions, and automatic contacts apply the next time you start a track.
+- **Settings → Use one volume for all songs** is off by default. Turn it on to use the current track's volume for all songs. Changes in Song settings or the REFF playback bar carry over when you switch tracks. Turn it off to restore each song's saved volume.
 - **Library → Song settings** controls volume, camera height and distance, camera collision, pitch, music outro, and background. Set **Keep pitch**, **Music outro**, and **Background** before starting. Other available controls stay accessible during playback.
 - Under **Timing and range**, set the start and end points. An end value of 0 plays to the last frame. Music, camera, and expression tracks each have a delay. Positive values start that track later.
 - **Hide UI during dances** is on by default. **Hide UI during poses** is off. You can change either while paused. Compatible REFramework builds close the menu on playback and reopen it on stop. On other builds, use your menu key.

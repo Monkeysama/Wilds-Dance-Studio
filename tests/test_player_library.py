@@ -148,6 +148,24 @@ class LibraryTests(unittest.TestCase):
             assert(#volumes>n)
         """)
 
+    def test_shared_volume_follows_track_changes_and_restores_per_song_levels(self):
+        self.lua.execute("""
+            local W=require('WildsDanceStudio.player_widgets')
+            local slider,last=W.slider
+            W.slider=function(id,x,y,w,value,...)
+                if id=='Volume (%)' then last=value end
+                return slider(id,x,y,w,value,...)
+            end
+            slide('Volume (%)',37)
+            click('Settings');click('Use one volume for all songs');click('Library')
+            choose('Dance','b');click(nil);near(last,37)
+            slide('Volume (%)',14)
+            choose('Dance','a');click(nil);near(last,14)
+            click('Settings');click('Use one volume for all songs');click('Library')
+            click(nil);near(last,37)
+            choose('Dance','b');click(nil);near(last,100)
+        """)
+
     def test_link_nav_and_full_width_background_across_room_states(self):
         self.lua.execute("""
             wds_link={now=function()return 3 end}

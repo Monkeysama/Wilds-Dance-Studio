@@ -1,5 +1,6 @@
 -- One sample per UpdateMotion for the body, face, background and camera.
 local Audio=require('WildsDanceStudio.implementer_audio')
+local Controls=require('WildsDanceStudio.playback_controls')
 local M={}
 
 local function detach(s,reason)
@@ -10,11 +11,11 @@ end
 
 function M.start(s,music,now)
     s.last_clock=now
-    s.speed,s.volume=s.options.speed,s.options.volume
+    s.speed,s.volume=s.options.speed,Controls.volume_source(s.options).volume
     s.time=s.first
     if s.first>0 or s.options.music_delay<0 then s.seek=s.first end
     if music then
-        local audio,err=Audio.start(music,s.duration or s.clip.duration,now,s.options,s.studio and s.studio.night)
+        local audio,err=Audio.start(music,s.duration or s.clip.duration,now,s.options,s.studio and s.studio.night,s.volume)
         s.audio=audio
         if not audio then s.audio_status=err end
     end
@@ -34,7 +35,7 @@ function M.sample(s,now)
     end
     local dt=(hold or s.held) and 0 or math.max(0,now-s.last_clock)
     local time=seek or s.time+dt*s.speed
-    local rate,volume=s.options.speed,s.options.volume
+    local rate,volume=s.options.speed,Controls.volume_source(s.options).volume
     local audio=s.audio
     if audio and audio.stream then
         local delay=s.options.music_delay or 0

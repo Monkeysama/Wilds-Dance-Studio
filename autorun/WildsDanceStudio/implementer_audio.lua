@@ -25,10 +25,10 @@ local function command(action,values)
     return ok and wrote~=false and sequence or nil
 end
 
-function M.start(path,duration,now,options,analyze)
+function M.start(path,duration,now,options,analyze,volume)
     local api=rawget(_G,'wds_audio')
     if api then
-        local stream,length=api.open(path,options.volume/100,options.speed,options.pitch,true,analyze)
+        local stream,length=api.open(path,volume/100,options.speed,options.pitch,true,analyze)
         if not stream then return nil,length end
         return {api=api,stream=stream,seconds=0,last_advance=now,length=length}
     end
@@ -42,7 +42,7 @@ function M.start(path,duration,now,options,analyze)
         sequence=prev[1]==id and tonumber(prev[3]) or 0
     end
     stopping=nil
-    local request=command('load',{path,tostring(options.volume/100),tostring(options.speed),string.format('%.6f',duration)})
+    local request=command('load',{path,tostring(volume/100),tostring(options.speed),string.format('%.6f',duration)})
     if not request then return nil,'REFAudio command unavailable' end
     return {request=request,request_time=now,deadline=now+1,next_read=now,waiting=true,status='Starting'}
 end

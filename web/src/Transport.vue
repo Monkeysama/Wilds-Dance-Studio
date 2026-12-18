@@ -43,7 +43,7 @@ const play = computed(() => !live.value ? t('播放','Play') : live.value.paused
         <button :disabled="locked" :aria-pressed="!!p.settings.loop" :title="t('单曲循环','Repeat track')" @click="send('global',!p.settings.loop,'loop')"><Repeat1/></button>
         <template v-if="p.song && !p.track?.pose && !live?.follow && !live?.room">
           <Volume2 v-if="p.song.volume"/><VolumeX v-else/>
-          <Slider small :label="t('音量','Volume')" :value="p.song.volume" :min="0" :max="100" unit="%" :commit="value => send('song',value,'volume')"/>
+          <Slider small :label="p.settings.shared_volume ? t('全局音量','Global volume') : t('音量','Volume')" :value="p.song.volume" :min="0" :max="100" unit="%" :commit="value => send('song',value,'volume')"/>
         </template>
       </div>
     </div>

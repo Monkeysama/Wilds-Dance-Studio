@@ -114,6 +114,7 @@ local zh={
     ['Shortcut already in use']='该组合键已被其他操作占用',
     ['All songs']='全局设置',['Saved automatically']='自动保存',['Saved']='已保存',['Save failed']='保存失败',
     ['Track switches take effect on next play.']='轨道和接触开关在下次播放时生效。',Speed='播放速度',Loop='单曲循环',
+    ['Use one volume for all songs']='所有曲目共用音量',['Global volume (%)']='全局音量 (%)',
     ['Volume (%)']='音量 (%)',['Keep pitch']='变速保调',['Music outro']='播放音乐尾声',
     ['Timing and range']='选段与校时',['Hide timing']='收起校时',['Start (s)']='起点 (秒)',['End (s)']='终点 (秒)',
     ['Set start here']='设为起点',['Set end here']='设为终点',['Reset timing']='重置校时',

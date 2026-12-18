@@ -104,6 +104,26 @@ class PlaybackControlsTest(unittest.TestCase):
             assert(position())
         """)
 
+    def test_reff_and_native_volume_share_the_same_setting(self):
+        self.lua.execute("""
+            local methods
+            reff_native={is_visible=function()return true end}
+            package.loaded['reff.sdk']={register=function(_,web)methods=web.methods end}
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            require('WildsDanceStudio.implementer_player')
+            local read,send=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
+            assert(send({cmd='song',key='volume',value=37}).song.volume==37)
+            click('Settings');click('Use one volume for all songs')
+            assert(read({}).settings.shared_volume and read({}).song.volume==37)
+            assert(send({cmd='song',key='volume',value=0}).song.volume==0)
+            assert(saved=='WildsDanceStudio/settings.json')
+            click('Library');slide('Volume (%)',63)
+            assert(saved=='WildsDanceStudio/settings.json' and read({}).song.volume==63)
+            send({cmd='song',key='height',value=.3})
+            local state=send({cmd='global',key='shared_volume',value=false})
+            assert(state.song.volume==37 and state.song.height==.3)
+        """)
+
     def test_reff_uses_the_same_playback_without_opening_the_ref_menu(self):
         self.lua.execute("""
             local methods
@@ -413,6 +433,10 @@ class PlaybackControlsTest(unittest.TestCase):
             slide('Position (s)',.15);frame(.5);synced(.15);assert(paused)
             choose('Speed','2x');slide('Volume (%)',35);frame(.6)
             near(speed,2);near(volume,.35)
+            click('Settings');click('Use one volume for all songs');click('Library')
+            slide('Volume (%)',12);frame(.602);near(volume,.12)
+            click('Settings');click('Use one volume for all songs');click('Library')
+            frame(.604);near(volume,.35)
             click('Resume');frame(.61)
             slide('Position (s)',.9);frame(.65);synced(.9)
             frame(.76);synced(1)

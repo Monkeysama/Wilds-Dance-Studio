@@ -18,8 +18,8 @@ local function notify(msg)
     notice,expires=msg,os.clock()+2.5
 end
 
-local function set(key,value)
-    notify(C.set_global(key,value) and 'Saved' or 'Save failed')
+local function set(key,value,o)
+    notify(C.set_global(key,value,o) and 'Saved' or 'Save failed')
 end
 
 local unsaved,deadline
@@ -285,17 +285,17 @@ local function shortcuts(y)
     return y+4
 end
 
-local function settings(y,s)
+local function settings(y,s,o)
     local w=W.width
     local col=(w-56)/2
     local right=36+col
-    W.box(0,y,w,484,W.slate)
+    W.box(0,y,w,524,W.slate)
     heading(y+19,L('All songs'),L('Saved automatically'))
     local zh=g.language=='zh'
     if W.button('Chinese',20,y+55,col,34,zh and 'primaryLang' or nil,(zh and '●  ' or '')..'简体中文') then set('language','zh') end
     if W.button('English',right,y+55,col,34,not zh and 'primaryLang' or nil,(not zh and '●  ' or '')..'English') then set('language','en') end
     local function switch(id,key,offset,x)
-        if W.switch(id,x or 20,y+offset,x and col or w-40,g[key]) then set(key,not g[key]) end
+        if W.switch(id,x or 20,y+offset,x and col or w-40,g[key]) then set(key,not g[key],o) end
     end
     switch('Music','music',100,20)
     switch('Camera','camera',100,right)
@@ -308,6 +308,8 @@ local function settings(y,s)
     local width=math.min(116,col-78)
     local changed,next_rate=W.combo('Speed',right+col-width-6,y+183,width,i,C.rates)
     if changed then set('speed',C.speeds[next_rate]) end
+    switch('Use one volume for all songs','shared_volume',220)
+    y=y+40
     W.box(20,y+229,w-40,1,W.field)
     switch('Hide UI during dances','hide_ui',237)
     switch('Hide UI during poses','hide_pose_ui',277)
@@ -355,7 +357,10 @@ local function song(o,entry,s,y,multi)
     end
     if not entry.pose then
         W.box(0,y,w,70,W.slate)
-        slider('Volume (%)','volume',20,w-40,0,100,'%.0f%%')
+        local source=C.volume_source(o)
+        W.text(20,y,L(g.shared_volume and 'Global volume (%)' or 'Volume (%)'),W.muted,15,w-40)
+        local value=W.slider('Volume (%)',20,y+22,w-40,source.volume,0,100,'%.0f%%')
+        if value~=source.volume then source.volume=value;defer_save(source) end
         y=y+65
     end
     if entry.camera or multi then
@@ -806,7 +811,7 @@ local function body(v)
     y=header(v,s,entry)
     local playing=s and not s.end_rendered and not s.recovery
     if playing and not entry.pose then y=transport(s,y) end
-    if tab=='Settings' then y=settings(y,s)
+    if tab=='Settings' then y=settings(y,s,s and s.options or v.options)
     elseif tab=='Stage setup' then y=stage(v,y)
     elseif tab=='Dancers' then y=dancers(v,y)
     else

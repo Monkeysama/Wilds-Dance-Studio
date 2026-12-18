@@ -80,6 +80,12 @@ local function snapshot(v,p)
         spacing=cast.spacing,unison=not not cast.unison,stage=Formation.stage_index(cast.studio),
         lang=lang,status=L(Library.error or v.status,lang),link=not not v.link,
         canClean=not not (wds_import and wds_import.canClean),audio=not not v.audio_ready}
+    if out.song and C.global.shared_volume then
+        local song={}
+        for k,value in pairs(out.song) do song[k]=value end
+        song.volume=C.global.volume
+        out.song=song
+    end
     if s then
         -- UpdateMotion consumes the accepted seek on its next tick.
         out.playing={time=s.seek or s.time,first=s.first,last=s.entry.pose and 0 or s.last,duration=s.duration,frame=s.frame,
@@ -135,6 +141,9 @@ local function song_option(o,s,k,x)
         o.music_delay,o.camera_delay,o.expression_delay=0,0,0
     elseif k=='resetCamera' then o.height,o.distance=0,1
     elseif rawget(o,k)==nil or not valid(k,x,o) then return
+    elseif k=='volume' and C.global.shared_volume then
+        if not C.set_global(k,x) then return 'Save failed' end
+        return
     elseif k=='first' or k=='last' then
         if not C.set_range(o,s,k=='first' and x or o.first,k=='last' and x or o.last) then
             return 'Start must be before end'
@@ -202,7 +211,7 @@ local function act(v,p,dispatch)
         if k=='lights' then
             C.reset_lights()
             if not C.save_global() then return 'Save failed' end
-        elseif C.global[k]~=nil and valid(k,x,C.global) and not C.set_global(k,x) then return 'Save failed' end
+        elseif C.global[k]~=nil and valid(k,x,C.global) and not C.set_global(k,x,s and s.options or v.options) then return 'Save failed' end
     elseif cmd=='song' and entry and not v.importing then
         return song_option(s and s.options or v.options,s,k,x)
     elseif cmd=='Next' or cmd=='Previous' then

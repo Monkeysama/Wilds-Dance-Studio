@@ -12,6 +12,7 @@ const kinds = ['mod','kbd','pad'] as const
 const editing = shallowRef('')
 const switches = computed(() => ({
   music:t('音乐','Music'), camera:t('镜头','Camera'),
+  shared_volume:t('所有曲目共用音量','Use one volume for all songs'),
   free_camera:t('自由相机','Free camera'), expression:t('表情','Expression'),
   contacts:t('自动接触','Auto contacts'),loop:t('单曲循环','Repeat track'),
   hide_ui:t('舞蹈时隐藏游戏界面','Hide HUD during dances'),hide_pose_ui:t('姿势时隐藏游戏界面','Hide HUD during poses'),
@@ -93,7 +94,7 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
     <p v-if="p.track.music && !p.audio">{{ t('未检测到 REFAudio','REFAudio unavailable') }}</p>
     <fieldset :disabled="p.busy || p.importing || p.playing?.room || p.playing?.follow || p.playing?.recovery">
       <div v-if="!p.track.pose" class="fields">
-        <Slider :label="t('音量','Volume')" :min="0" :max="100" unit="%" :value="p.song.volume" :commit="value => send('song',value,'volume')"/>
+        <Slider :label="p.settings.shared_volume ? t('全局音量','Global volume') : t('音量','Volume')" :min="0" :max="100" unit="%" :value="p.song.volume" :commit="value => send('song',value,'volume')"/>
         <template v-if="!p.playing">
           <template v-for="(label,k) in songFlags" :key="k">
             <button v-if="k!=='background' || p.track.background" role="switch" :aria-checked="!!p.song[k]" @click="send('song',!p.song[k],k)">{{ label }}<i/></button>

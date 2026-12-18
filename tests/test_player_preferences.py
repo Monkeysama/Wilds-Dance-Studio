@@ -118,6 +118,26 @@ class PreferencesTest(unittest.TestCase):
             assert(c.select(first).height==.35 and c.select(first).volume==22)
         """)
 
+    def test_shared_volume_survives_reload_without_changing_song_values(self):
+        self.lua.execute("""
+            local a,b=c.select(first),c.select(second)
+            assert(not c.global.shared_volume and c.volume_source(a).volume==22)
+            fail=true
+            assert(not c.set_global('shared_volume',true,a))
+            assert(not c.global.shared_volume and c.global.volume==100)
+            fail=false
+            assert(c.set_global('shared_volume',true,a))
+            assert(c.volume_source(b).volume==22)
+            assert(c.set_global('volume',0))
+            b.height=.25
+            assert(c.save_song(b))
+            c=reload()
+            a,b=c.select(first),c.select(second)
+            assert(c.volume_source(a).volume==0 and c.volume_source(b).volume==0)
+            assert(c.set_global('shared_volume',false,b))
+            assert(c.volume_source(a).volume==22 and c.volume_source(b).volume==100 and b.height==.25)
+        """)
+
     def test_stage_brightness_is_shared_and_bounded(self):
         self.lua.execute("""
             assert(c.global.stage_brightness==100 and c.global.effect_brightness==100 and c.global.dancer_light==100)

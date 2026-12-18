@@ -9,6 +9,7 @@ local prefs='WildsDanceStudio/settings.json'
 M.speeds={.25,.5,.75,1,1.25,1.5,2}
 M.rates={'0.25x','0.5x','0.75x','1x','1.25x','1.5x','2x'}
 M.global={language='zh',reff_language='auto',midnight=false,music=true,camera=true,fixed_camera=false,free_camera=true,expression=true,contacts=true,speed=1,loop=false,
+    shared_volume=false,volume=100,
     hide_ui=true,hide_pose_ui=false,pose_orbit=true,hide_equipment=true,shortcuts=false,order=1,npc_at_hunter=false}
 M.actions={'play','pause','stop','next'}
 M.bindings={mod={'Ctrl','Shift','Alt','–'},kbd={},pad={}}
@@ -64,6 +65,7 @@ end
 for key,range in pairs(M.lights) do
     M.global[key]=math.max(range[1],math.min(range[2],M.global[key]))
 end
+M.global.volume=math.max(0,math.min(100,M.global.volume))
 local library=require('WildsDanceStudio.implementer_library')
 if not library.modes[M.global.order] then M.global.order=1 end
 if M.global.language~='en' then M.global.language='zh' end
@@ -85,12 +87,19 @@ function M.save_global()
     return save(prefs,M.global)
 end
 
-function M.set_global(key,value)
+function M.volume_source(o)
+    return M.global.shared_volume and M.global or o
+end
+
+function M.set_global(key,value,o)
     local old=M.global[key]
     if old==value then return true end
+    local volume=M.global.volume
+    if key=='shared_volume' and value and o then M.global.volume=o.volume end
     M.global[key]=value
     if M.save_global() then return true end
     M.global[key]=old
+    M.global.volume=volume
     return false
 end
 
