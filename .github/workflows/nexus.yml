@@ -2,7 +2,7 @@ name: Sync Nexus Mods
 on:
   workflow_call:
   release:
-    types: [published, released]
+    types: [published, released, edited]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
     env:
       NEXUS_FILE: '8629041'
     steps:
-      - name: Verify the published GitHub base package
+      - name: Read the published GitHub release
         id: base
         shell: pwsh
         env:
@@ -40,11 +40,8 @@ jobs:
           $name = "Wilds-Dance-Studio-$tag-base.zip"
           $asset = $release.assets | Where-Object name -CEQ $name
           if ($asset.state -ne 'uploaded') { throw "Missing release asset: $name" }
-          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern $name
-          if ($LASTEXITCODE -ne 0 -or "sha256:$((Get-FileHash $name).Hash)" -ne $asset.digest) {
-              throw "Could not verify $name"
-          }
-          Write-Host "Verified $name ($($asset.size) bytes)"
+          Set-Content "$env:RUNNER_TEMP/release-notes.md" -Value $release.body -Encoding utf8
+          "digest=$($asset.digest)" >> $env:GITHUB_OUTPUT
           "filename=$name" >> $env:GITHUB_OUTPUT
           "version=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
 
@@ -54,6 +51,7 @@ jobs:
         env:
           NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
           VERSION: ${{ steps.base.outputs.version }}
+          EVENT_ACTION: ${{ github.event.action }}
         run: |
           $url = "https://api.nexusmods.com/v3/mod-files/$env:NEXUS_FILE/versions"
           $result = Invoke-RestMethod $url -Headers @{apikey=$env:NEXUS_API_KEY} -TimeoutSec 30
@@ -62,14 +60,32 @@ jobs:
               throw 'Expected one current Nexus base file'
           }
           $current = [version]$main[0].version
-          if ([version]$env:VERSION -le $current) {
-              Write-Host "Nexus already at $current. Skipping $env:VERSION."
-          } else {
+          if ([version]$env:VERSION -eq $current) {
+              Write-Host "Nexus already at $current. Checking changelog only."
+              "current=true" >> $env:GITHUB_OUTPUT
+          } elseif ([version]$env:VERSION -gt $current -and $env:EVENT_ACTION -ne 'edited') {
               Write-Host "Updating Nexus from $current to $env:VERSION"
               "upload=true" >> $env:GITHUB_OUTPUT
+          } else {
+              Write-Host "Skipping $env:VERSION. Nexus is at $current."
+          }
+
+      - name: Download and verify the new base package
+        if: steps.compare.outputs.upload == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.base.outputs.version }}
+          FILENAME: ${{ steps.base.outputs.filename }}
+          DIGEST: ${{ steps.base.outputs.digest }}
+        run: |
+          gh release download "v$env:VERSION" --repo $env:GITHUB_REPOSITORY --pattern $env:FILENAME
+          if ($LASTEXITCODE -ne 0 -or "sha256:$((Get-FileHash $env:FILENAME).Hash)" -ne $env:DIGEST) {
+              throw "Could not verify $env:FILENAME"
           }
 
       - name: Publish a new version of Wilds Dance Studio - Base
+        id: publish
         if: steps.compare.outputs.upload == 'true'
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
@@ -84,3 +100,18 @@ jobs:
           archive_existing_version: false
           allow_mod_manager_download: false
           primary_mod_manager_download: false
+
+      - name: Check out the changelog script
+        if: steps.compare.outputs.current == 'true' || steps.publish.outcome == 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/nexus_changelog.py
+          sparse-checkout-cone-mode: false
+
+      - name: Sync English release notes to Nexus Mods
+        if: steps.compare.outputs.current == 'true' || steps.publish.outcome == 'success'
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+          VERSION: ${{ steps.base.outputs.version }}
+        run: python3 -I scripts/nexus_changelog.py "$VERSION" "$RUNNER_TEMP/release-notes.md"

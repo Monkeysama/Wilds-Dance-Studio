@@ -15,7 +15,11 @@
 
 ## Nexus Mods 同步
 
-**Tag release** 创建 GitHub Release 后直接调用 [Sync Nexus Mods](../.github/workflows/nexus.yml)。通过 GitHub 网页发布正式版时，请在发布前附上同名基础包。同步任务根据标签下载 `Wilds-Dance-Studio-v版本号-base.zip`，核对 GitHub 提供的 SHA-256，再更新 [Nexus Mods 主文件](https://www.nexusmods.com/monsterhunterwilds/mods/5629?tab=files)及页面版本号。草稿、预发行版、相同或更旧的版本不会上传。保留旧版下载和独立的 K-pop 包，页面介绍、镜像和更新日志由作者维护。
+**Tag release** 创建 GitHub Release 后直接调用 [Sync Nexus Mods](../.github/workflows/nexus.yml)。通过 GitHub 网页发布正式版时，请在发布前附上同名基础包。同步任务根据标签下载 `Wilds-Dance-Studio-v版本号-base.zip`，核对 GitHub 提供的 SHA-256，再更新 [Nexus Mods 主文件](https://www.nexusmods.com/monsterhunterwilds/mods/5629?tab=files)及页面版本号。草稿、预发行版、相同或更旧的版本不会上传。保留旧版下载和独立的 K-pop 包，页面介绍和镜像由作者维护。
+
+在 GitHub 发布说明中用单独一行 `## English` 标记英文部分。同步范围到下一个同级或更高级标题为止，包含英文小节和安装说明，略过含中文的行和双语导航。建议每条变更单独一行，不要引用中文部分的表格。
+
+新文件发布成功后，工作流把英文内容写入对应版本的 Nexus 更新日志。自动生成的说明没有英文小节时会跳过，之后编辑当前 GitHub 正式版并保存即可补同步，无需重新上传安装包。Nexus 接口只支持追加，同版已有日志时保留原文，后续修订请在 Nexus 编辑。
 
 上传使用 `nexus` 环境的 `NEXUS_API_KEY`，仅允许 `main` 分支和 `v*.*.*` 标签使用该环境。目标是基础包的固定文件 ID `8629041`，各版本的下载 ID 会变化。
 
