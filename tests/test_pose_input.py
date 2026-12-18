@@ -89,6 +89,22 @@ class PoseInputTests(unittest.TestCase):
             click('Refresh');click('Play');tick(.1)
         """)
 
+    def test_dance_consumes_locomotion_until_stop_without_pose_translation(self):
+        self.lua.execute("""
+            click('Stop');tick(time+.02)
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=2,name='dance',path='dance'}} end
+            click('Refresh');click('Play');tick(time+.02)
+            assert(group() and not group()[1].placement)
+            for _,key in ipairs({'MOVE_FRONT','MOVE_BACK','MOVE_LEFT','MOVE_RIGHT_SUB'}) do
+                keys={[key]=true};move(.02)
+            end
+            keys={};power=1;stick={x=.6,y=.8};move(.02)
+            assert(group() and cleared==5 and neutral==5)
+            click('Stop');tick(time+.02);returned()
+            hook({nil,92});assert(cleared==5)
+        """)
+
     def test_pose_ui_is_independent_of_dance_ui_and_updates_live(self):
         self.lua.execute("""
             json.dump_file=function()return true end

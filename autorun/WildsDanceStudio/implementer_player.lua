@@ -247,7 +247,7 @@ end
 local function finish(reason)
     local s=current
     if not s then return end
-    if s.placement then PoseInput.stop() end
+    PoseInput.stop()
     local slot=s.formation and s.active_slot
     if reason=='Completed' or reason=='Stopped' then slot=nil end
     local media_ok,media_error=pcall(release_media,s)
@@ -488,6 +488,7 @@ local function start(request)
         s.active_slot=i
         local xf=transforms[i]
         if not a.dancer then
+            s.has_hunter=true
             a.gear=Gear.bind(xf)
             if s.studio then a.stage_chains=StageChains.capture(xf,s.formation) end
         elseif s.studio and not a.dancer.virtual and not a.rig.monster then
@@ -550,7 +551,7 @@ local function start(request)
         else s.camera_status=tostring(result) end
     end
     s.started=os.clock()
-    if s.placement then PoseInput.start(s.placement) end
+    if s.placement or s.has_hunter then PoseInput.start(s.placement) end
     Clock.start(s,request.music,s.started)
     if not s.follow then Library.played(s.entry) end
     report(s,'Playing')
@@ -1109,6 +1110,7 @@ re.on_application_entry('BeginRendering',function()
     elseif not s.follow and s.time>=s.last and not s.end_rendered and not s.held and not s.outro then
         if s.options.loop then s.restart=true;return end
         s.end_rendered=true
+        PoseInput.stop()
         if s.link_room or s.formation or not s.plant or s.rig.cat or s.rig.monster then return end
         local ok,model=pcall(function()
             local xf=Dancers.resolve(s.dancer)

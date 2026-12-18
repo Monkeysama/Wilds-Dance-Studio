@@ -48,7 +48,8 @@ local function sample(cmd,move)
     cmd:call('clearLStick')
     if merged then merged:call('clearLStick') end
     cmd:call('lStickToWorldDir',Vector2f.new(0,0))
-    move.input_x,move.input_y,move.strength=x,y,strength
+    -- Entering locomotion suppresses facial joints even while the body is paused.
+    if move.bindings then move.input_x,move.input_y,move.strength=x,y,strength end
 end
 
 -- The voice panel can mask the command controller. Resolve the game's
@@ -160,7 +161,7 @@ function M.start(move)
         sdk.hook(cmd:get_type_definition():get_method('updateCommand'),hook)
         installed=true
     end
-    move.bindings=bindings()
+    if move then move.bindings=bindings() else move={} end
     move.command,move.input_time=cmd:get_address(),os.clock()
     active=move
 end
