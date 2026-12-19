@@ -135,6 +135,61 @@ print(#stages)
             self.assertEqual(json.loads(key.read_bytes())['expression']['tracks']['test'][0][1],i/3)
         self.assertEqual(self.scan()['接力摇'][0],'HIT')
 
+    @unittest.skipUnless(os.name=='nt','Windows file locking')
+    def test_unchanged_anim_skips_source_reads_across_processes(self):
+        import msvcrt
+        folder=self.songs.parent/'Unity/Dance'
+        folder.mkdir(parents=True)
+        motion=folder/'motion.anim'
+        motion.write_bytes(pose_source().replace(b'm_StopTime: 0',b'm_StopTime: 1'))
+        original=self.scan()['Dance'][1]
+        identity=self.ids['Dance']
+        # A byte-range lock permits file metadata queries but fails a full source read.
+        with motion.open('r+b') as stream:
+            msvcrt.locking(stream.fileno(),msvcrt.LK_NBLCK,1)
+            (folder/'music.ogg').touch()
+            self.assertEqual(self.scan()['Dance'],('HIT',original))
+            self.assertEqual(self.ids['Dance'],identity)
+            self.assertTrue(self.details['Dance'][0].endswith('music.ogg'))
+        original.unlink()
+        self.assertEqual(self.scan()['Dance'],('BUILT',original))
+        motion.unlink()
+        self.assertNotIn('Dance',self.scan(clean=True))
+        self.assertFalse(original.exists())
+
+    def test_anim_index_tracks_companions_and_preserved_mtime(self):
+        folder=self.songs.parent/'Unity/Dance'
+        folder.mkdir(parents=True)
+        motion=folder/'motion.anim'
+        motion.write_bytes(pose_source().replace(b'm_StopTime: 0',b'm_StopTime: 1'))
+        original=self.scan()['Dance'][1]
+        identity=self.ids['Dance']
+        face=folder/'expression.json'
+        face.write_text('{"tracks":{"eye":[[0,0.2]]}}')
+        first=self.scan()['Dance'][1]
+        self.assertNotEqual(first,original)
+        stamp=face.stat()
+        face.write_text('{"tracks":{"eye":[[0,0.5]]}}')
+        os.utime(face,ns=(stamp.st_atime_ns,stamp.st_mtime_ns))
+        second=self.scan()['Dance'][1]
+        self.assertNotEqual(first,second)
+        self.assertEqual(self.ids['Dance'],identity)
+        face.unlink()
+        self.assertEqual(self.scan()['Dance'],('HIT',original))
+        camera=folder/'camera.json'
+        camera.write_text('{"frames":[{"time":0}]}')
+        with_camera=self.scan()['Dance'][1]
+        self.assertNotEqual(with_camera,original)
+        self.assertEqual(self.ids['Dance'],identity)
+        (self.root/'Cache/anim-index.json').write_text('{')
+        self.assertEqual(self.scan()['Dance'],('HIT',with_camera))
+        camera.unlink()
+        self.assertEqual(self.scan()['Dance'],('HIT',original))
+        stamp=motion.stat()
+        motion.write_bytes(b'!'*stamp.st_size)
+        os.utime(motion,ns=(stamp.st_atime_ns,stamp.st_mtime_ns))
+        self.assertEqual(self.scan()['Dance'][0],'ERROR')
+
     def test_shared_motion_matches_renamed_tracks_without_camera_or_filename(self):
         folder=self.songs/'Duet'
         folder.mkdir()

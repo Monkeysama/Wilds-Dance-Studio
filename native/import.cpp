@@ -63,7 +63,24 @@ fs::path music_for(const fs::path& dir,const std::wstring& stem) {
     return {};
 }
 
-void publish(const fs::path& root,Entry& entry,const std::array<string,4>& inputs,bool anim=false,bool pose=false) {
+bool reuse(const fs::path& root,Entry& entry,const string& key) {
+    std::ifstream old(root/L"Cache"/(key+".json"),std::ios::binary);
+    string line;
+    if (old && std::getline(old,line) && line.size()>2 && line.back()==',') {
+        line.back()='}';
+        auto meta=nlohmann::json::parse(line,nullptr,false);
+        if (meta.contains("hasCamera") && meta.at("hasCamera").is_boolean() &&
+            meta.contains("hasExpression") && meta.at("hasExpression").is_boolean()) {
+            entry.camera=meta.at("hasCamera");entry.expression=meta.at("hasExpression");
+            entry.cached=true;
+            entry.path="WildsDanceStudio/Cache/"+key+".json";
+            return true;
+        }
+    }
+    return false;
+}
+
+string publish(const fs::path& root,Entry& entry,const std::array<string,4>& inputs,bool anim=false,bool pose=false) {
     auto key=cache_key({inputs[0],inputs[1],inputs[2],inputs[3]});
     // A separate camera, reference rig or contact profile is local to the viewer.
     // Compare source motions independently of those choices and of the filename.
@@ -71,20 +88,8 @@ void publish(const fs::path& root,Entry& entry,const std::array<string,4>& input
         entry.motionId=(inputs[1].empty() && inputs[2].empty() && inputs[3].empty())?
             key:cache_key({inputs[0],{},{},{}});
     }
-    auto name=key+".json";
-    auto target=root/L"Cache"/name;
-    std::ifstream old(target,std::ios::binary);
-    string line;
-    if (old && std::getline(old,line) && line.size()>2 && line.back()==',') {
-        line.back()='}';
-        auto meta=nlohmann::json::parse(line,nullptr,false);
-        if (meta.contains("hasCamera") && meta.contains("hasExpression")) {
-            entry.camera=meta.at("hasCamera");entry.expression=meta.at("hasExpression");
-            entry.cached=true;
-        }
-    }
-    old.close();
-    if (!entry.cached) {
+    if (!reuse(root,entry,key)) {
+        auto target=root/L"Cache"/(key+".json");
         auto work=target;work+=L".tmp";
         try {
             std::ofstream out(work,std::ios::binary|std::ios::trunc);
@@ -99,8 +104,9 @@ void publish(const fs::path& root,Entry& entry,const std::array<string,4>& input
             fs::remove(work,ec);
             throw;
         }
+        entry.path="WildsDanceStudio/Cache/"+key+".json";
     }
-    entry.path="WildsDanceStudio/Cache/"+name;
+    return key;
 }
 
 void import_one(const fs::path& root,const fs::path& item,bool nested,Entry& entry) {
@@ -180,7 +186,34 @@ void import_one(const fs::path& root,const fs::path& item,bool nested,Entry& ent
         }
     }
 }
-void import_anim(const fs::path& root,const fs::path& item,bool nested,Entry& entry){
+
+using Json=nlohmann::json;
+
+// ChangeTime also changes when an editor restores the previous LastWriteTime.
+// If metadata is unavailable, the content-based import remains authoritative.
+bool stamp(Json& stamps,const fs::path& path) {
+    if(path.empty()){stamps.push_back(nullptr);return true;}
+    auto file=CreateFileW(path.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                          nullptr,OPEN_EXISTING,0,nullptr);
+    if(file==INVALID_HANDLE_VALUE)return false;
+    FILE_BASIC_INFO info{};
+    BY_HANDLE_FILE_INFORMATION stat{};
+    bool ok=GetFileInformationByHandleEx(file,FileBasicInfo,&info,sizeof info) &&
+            GetFileInformationByHandle(file,&stat);
+    CloseHandle(file);
+    if(!ok || !info.ChangeTime.QuadPart)return false;
+    stamps.push_back(Json::array({stat.nFileIndexHigh,stat.nFileIndexLow,stat.nFileSizeHigh,stat.nFileSizeLow,
+                                  info.LastWriteTime.QuadPart,info.ChangeTime.QuadPart}));
+    return true;
+}
+
+bool valid_key(const Json& value) {
+    if(!value.is_string())return false;
+    const auto& key=value.get_ref<const string&>();
+    return key.size()==66 && key.compare(0,2,"2-")==0 && key.find_first_not_of("0123456789abcdef",2)==string::npos;
+}
+
+void import_anim(const fs::path& root,const fs::path& item,bool nested,Entry& entry,const Json& prior,Json& index){
     auto file=item;
     if(nested){
         file=item/L"motion.anim";
@@ -205,15 +238,35 @@ void import_anim(const fs::path& root,const fs::path& item,bool nested,Entry& en
     // REF's glob returns system code-page paths. Read sidecars with the
     // original wide path so Japanese and Chinese folders keep their tracks.
     auto sidecar=[&](const wchar_t* name) {
-        return nested && fs::is_regular_file(item/name)?read(item/name):string{};
+        return nested && fs::is_regular_file(item/name)?item/name:fs::path{};
     };
-    entry.background=sidecar(L"background.json");
-    publish(root,entry,{read(file),"humanoid-2/"+entry.category,sidecar(L"camera.json"),
-        sidecar(L"expression.json")},true,pose);
+    auto background=sidecar(L"background.json");
+    if(!background.empty())entry.background=read(background);
+    auto camera=sidecar(L"camera.json"),expression=sidecar(L"expression.json");
+    auto kind="humanoid-2/"+entry.category;
+    auto name=file.lexically_relative(root).generic_u8string();
+    Json inputs=Json::array({kind});
+    bool known=stamp(inputs,file) && stamp(inputs,camera) && stamp(inputs,expression);
+    auto old=prior.find(name);
+    if(known && old!=prior.end() && old->is_array() && old->size()==3 && old->at(0)==inputs &&
+       valid_key(old->at(1)) && (pose || valid_key(old->at(2))) && reuse(root,entry,old->at(1).get<string>())) {
+        if(!pose)entry.motionId=old->at(2).get<string>();
+        index[name]=*old;
+        return;
+    }
+    auto key=publish(root,entry,{read(file),kind,camera.empty()?string{}:read(camera),
+        expression.empty()?string{}:read(expression)},true,pose);
+    if(known)index[name]=Json::array({inputs,key,entry.motionId});
 }
 }
 Catalog scan(const fs::path& root,bool clean) {
     fs::create_directories(root/L"Cache");
+    const auto manifest=root/L"Cache"/L"anim-index.json";
+    Json prior=Json::object(),index=Json::object();
+    if(std::ifstream in{manifest,std::ios::binary};in){
+        auto parsed=Json::parse(in,nullptr,false);
+        if(parsed.is_object())prior=std::move(parsed);
+    }
     Catalog result;
     for(auto group:{"VMD","Unity","Poses"}){
         auto songs=root/L"Songs"/group;
@@ -228,9 +281,21 @@ Catalog scan(const fs::path& root,bool clean) {
             row.name=item.path().filename().u8string();
             try {
                 if(vmd)import_one(root,item.path(),nested,row);
-                else import_anim(root,item.path(),nested,row);
+                else import_anim(root,item.path(),nested,row,prior,index);
             } catch(const std::exception& err){row.error=err.what();}
             if(!row.path.empty() || !row.error.empty())result.entries.push_back(std::move(row));
+        }
+    }
+    // Rebuild only the index of live sources. A failed index write must not
+    // prevent playback or replace a usable index with a partial one.
+    if(index!=prior) {
+        auto temp=manifest;temp+=L".tmp";
+        std::ofstream out(temp,std::ios::binary|std::ios::trunc);
+        out<<index;
+        out.close();
+        if(!out || !MoveFileExW(temp.c_str(),manifest.c_str(),MOVEFILE_REPLACE_EXISTING)){
+            std::error_code ec;
+            fs::remove(temp,ec);
         }
     }
     if(clean) {
