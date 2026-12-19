@@ -44,6 +44,11 @@ void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Tar
     for number, code in zip(cases[1::2], cases[2::2]):
         if number == '2':
             code = RIBBON
+        elif number == '4':
+            # Keep the cone's mean gain without the moving radial stripes.
+            ripple = '.91+.09*sin(55*p.x/(1-.85*t)+k)'
+            assert ripple in code, 'Unexpected StageLight shaft profile'
+            code = code.replace(ripple, '.91')
         result.extend(['    { float strength=0,white=0,cover=0; float3 c=color.rgb;',
                        '        '+code.strip(),
                        '        float4 vout=float4((strength*c+white)*color.a,saturate(cover*color.a));',
