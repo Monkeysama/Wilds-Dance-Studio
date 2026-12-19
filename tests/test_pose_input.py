@@ -209,6 +209,35 @@ class PoseInputTests(unittest.TestCase):
             near(pos.y,2);near(pos.z,3);near(view.w,1)
         """)
 
+    def test_free_camera_recovers_when_hidden_reff_still_owns_a_key(self):
+        self.install_lens()
+        self.lua.execute("""
+            local g=require('WildsDanceStudio.playback_controls').global
+            local input=require('WildsDanceStudio.pose_input')
+            local shown=true
+            reff_native={is_visible=function()return shown end,
+                is_input_blocking=function()return true end}
+            g.camera=false
+            mouse={x=50,y=0};keys={MOVE_FRONT=true}
+            move(.04);move(.04)
+            near(pos.z,3);near(view.w,1)
+            shown=false
+            move(.04);near(view.w,1)
+            move(.04)
+            assert(pos.z<3 and view.w<1)
+            assert(not input.can_start())
+
+            local p,q=pos,view
+            shown=true;move(.04)
+            shown=false;background=true;move(.04)
+            background=false;menu=true;move(.04);menu=false
+            typing=true;move(.04);typing=false
+            blocked=true;move(.04);blocked=false
+            near(pos.z,p.z);near(view.w,q.w)
+            move(.04);near(view.w,q.w)
+            move(.04);assert(pos.z<p.z and view.w<q.w)
+        """)
+
     def test_native_camera_can_lock_unlock_and_restore_on_stop(self):
         self.install_lens()
         self.lua.execute("""
