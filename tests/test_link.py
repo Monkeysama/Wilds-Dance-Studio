@@ -16,6 +16,7 @@ class LinkTests(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("""
             package.path=base..';'..package.path
+            wds_import={hasDanceStudio=true}
             R=require('WildsDanceStudio.link_roster')
             S=require('WildsDanceStudio.link_sync')
             a='2-'..string.rep('a',64)

@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parents[1]
 DIST=ROOT/'dist'
 ENTRY=ROOT/'autorun/WildsDanceStudio.lua'
 RELEASE=ROOT/'release'
-PLUGINS=RELEASE/'reframework/plugins'
+PLUGINS=ROOT/'native/build/Release'
 ART=Path('natives/STM/Art/WildsDanceStudio')
 FLOOR=ART/'Scenes/Shared/floor.clsp.3'
 SONGS=Path('reframework/data/WildsDanceStudio/Songs')
@@ -27,8 +27,7 @@ def modules(path=ENTRY,seen=None):
         seen.add(path)
         for name in re.findall(r"""(?:require\(|pcall\(require,\s*)['"]WildsDanceStudio\.([A-Za-z0-9_]+)""",
                                path.read_text(encoding='utf8')):
-            if name!='preview_room':  # Installed with the local DanceStudio scenery pack.
-                modules(ROOT/'autorun/WildsDanceStudio'/(name+'.lua'),seen)
+            modules(ROOT/'autorun/WildsDanceStudio'/(name+'.lua'),seen)
     return seen
 
 

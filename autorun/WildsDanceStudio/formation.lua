@@ -4,10 +4,8 @@ local M={layouts={'Row','Column','Triangle','Circle'},limit=6}
 M.stages={'Current scene','White studio','Nocturne','Sakura','Jade','Eclipse','Rooftop','Garden','Dollhouse','Pumpkin Castle',
     'Sunset Studio','Moonlit Garden'}
 
--- The optional room module ships with its own shell, shader and REFF covers.
-local installed,preview=pcall(require,'WildsDanceStudio.preview_room')
-if installed then
-    M.preview=preview
+if wds_import and wds_import.hasDanceStudio then
+    M.preview=require('WildsDanceStudio.preview_room')
     M.stages[13],M.stages[14]='Dark stage','Blue preview'
 end
 

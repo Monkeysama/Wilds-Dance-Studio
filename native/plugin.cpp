@@ -81,6 +81,13 @@ void bind(lua_State* L) {
     lua_pushcfunction(L,read_cache);lua_setfield(L,-2,"read_cache");
     lua_pushcfunction(L,make_leg);lua_setfield(L,-2,"make_leg");
     lua_pushboolean(L,1);lua_setfield(L,-2,"canClean");
+    // Both preview stages share the same loose assets outside Lua's data directory.
+    const vmd::fs::path room=L"natives/STM/Art/WildsDanceStudio/Scenes/DanceStudio";
+    std::error_code ec;
+    const bool installed=vmd::fs::is_regular_file(room/"stage.mesh.241111606",ec)
+        && vmd::fs::is_regular_file(room/"stage.mdf2.45",ec)
+        && vmd::fs::is_regular_file(room/"room.mmtr.240906211",ec);
+    lua_pushboolean(L,installed);lua_setfield(L,-2,"hasDanceStudio");
     lua_setglobal(L,"wds_import");
 }
 }

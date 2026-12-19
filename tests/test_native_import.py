@@ -59,6 +59,27 @@ class NativeImport(unittest.TestCase):
         self.songs=self.root/'Songs/VMD'
         self.songs.mkdir(parents=True)
 
+    def test_preview_stages_require_all_three_room_assets(self):
+        room=self.cwd/'natives/STM/Art/WildsDanceStudio/Scenes/DanceStudio'
+        probe=self.cwd/'room.lua'
+        probe.write_text("""package.path=project..'/autorun/?.lua'
+local stages=require('WildsDanceStudio.formation').stages
+print(#stages)
+""",encoding='utf8')
+        def check(count):
+            lines=subprocess.check_output([HOST,probe,ROOT],cwd=self.cwd,text=True).splitlines()
+            self.assertEqual(lines,[str(count)]*2)
+        check(12)
+        room.mkdir(parents=True)
+        assets=[room/name for name in ('stage.mesh.241111606','stage.mdf2.45','room.mmtr.240906211')]
+        for path in assets:
+            path.touch()
+        check(14)
+        for path in assets:
+            path.unlink()
+            check(12)
+            path.touch()
+
     def scan(self,clean=False):
         host=subprocess.run([HOST,ROOT/'native/test_host.lua',ROOT],cwd=self.cwd,
                             env=dict(os.environ,CLEAN_UNUSED=str(int(clean)),TEST_MOTION_IDS='1'),

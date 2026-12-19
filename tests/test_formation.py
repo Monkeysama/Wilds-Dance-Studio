@@ -14,6 +14,7 @@ class LayoutTests(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("""
             package.path=base..';'..package.path
+            wds_import={hasDanceStudio=true}
             F=require('WildsDanceStudio.formation')
             Q=require('WildsDanceStudio.body_foot_orientation')
             viewer={call=function(_,method)
@@ -24,9 +25,8 @@ class LayoutTests(unittest.TestCase):
 
     def test_base_install_keeps_original_stages_without_local_room_pack(self):
         self.lua.execute("""
-            local name='WildsDanceStudio.preview_room'
-            package.loaded[name]=nil
-            package.preload[name]=function() error('room module not installed') end
+            assert(F.preview and #F.stages==14)
+            wds_import.hasDanceStudio=false
             package.loaded['WildsDanceStudio.formation']=nil
             local base=require('WildsDanceStudio.formation')
             assert(not base.preview and #base.stages==12)

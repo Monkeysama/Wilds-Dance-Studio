@@ -122,6 +122,7 @@ class PlayerTests(unittest.TestCase):
         self.g.base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("package.path=base..';'..package.path")
         self.lua.execute(HARNESS+ENGINE)
+        self.lua.execute("wds_import={hasDanceStudio=true}; require('WildsDanceStudio.formation'); wds_import=nil")
         self.lua.execute((ROOT/'autorun/WildsDanceStudio.lua').read_bytes())
         self.lua.execute("require('WildsDanceStudio.playback_controls').global.language='en'")
 

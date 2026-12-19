@@ -141,6 +141,8 @@ Nearby performers include loaded NPCs, your active Palico, monsters, and wildlif
 
 Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stages below. Enable **Settings → Camera** to follow a song's camera track. Turning it off activates the free camera by default. Turn off **Free camera** as well for automatic full-body or group framing. If a song's backdrop blocks the scenery, turn off **Background** under **Song settings**.
 
+The Fortnite dance pack adds **Dark stage** and **Blue preview**. Exit the game, install the v1.3.0 base package, then merge the pack's `reframework` and `natives` folders into the game directory. Both stages appear at the end of the list when the player finds all required scenery files at startup. If you installed an older pack, update the DLLs and Lua scripts from the new base package and keep those versions.
+
 Turn on **Stages → Fixed camera** to disable both the track camera and automatic following on a stage. You can switch during playback. With **Free camera** off, close the menu and use the mouse or right stick to orbit the dancers. Scroll to zoom. **Song settings** also lets you adjust camera height and distance. Turn off **Fixed camera** to restore the previous camera mode.
 
 | Stage | Scenery and effects |
@@ -169,7 +171,7 @@ On **Nocturne**, **Music spectrum** follows audio delay, seeking, speed, and loo
 
 ## Link
 
-**v1.2.3 uses the same pairing protocol as v1.2.1 and v1.2.2 and is incompatible with v1.2.0.** When upgrading from v1.2.0, both players must exit the game, update to v1.2.3, and restart. Update the scripts and `WDSLink.dll` together and install the same motions and stages on both computers.
+**v1.3.0 uses the same pairing protocol as v1.2.1 through v1.2.3 and is incompatible with v1.2.0.** When upgrading from v1.2.0, both players must exit the game, update to v1.3.0, and restart. Update the scripts and `WDSLink.dll` together and install the same motions and stages on both computers.
 
 **Link** is off by default. You can pair anywhere in the same Steam lobby. One side shows **Connecting** while the other shows **Waiting for partner**. Once connected, both players share the stage and progress of solo hunter performances. Move close enough for each hunter's model to load to see their dance.
 
