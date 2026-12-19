@@ -261,6 +261,13 @@ function M.draw(row,anchor,time,loops,options,clip,actor)
         local go=target(scene,part,w>0 and h>0 and a>.0001)
         if go then
             local base=bind and bind(string.unpack('<i2',data,keys+2*(i-1)),nil,true) or anchor
+            -- Give both ends of a line room for the shader's soft caps.
+            -- k is the fraction of the expanded half-length used by one cap.
+            if shape==2 then
+                local pad=.72*h
+                w=w+pad
+                k=pad/w
+            end
             place(go,part,base,x,y,z,qx,qy,qz,qw,w,h,1)
             paint(go,part,shape,k,power,r,g,b,a)
         end

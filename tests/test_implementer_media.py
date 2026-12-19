@@ -110,6 +110,7 @@ class MediaTests(unittest.TestCase):
             local function at(t,level) stage.draw(row,anchor,t,0,{effect_brightness=level},{}) end
             at(0,100)
             assert(parts[1].set_Position.x==6 and parts[2].parameters[2]==8)
+            assert(parts[2].set_LocalScale.x==1 and math.abs(parts[2].parameters[3]-.2)<1e-6)
             at(.04,100);assert(parts[1].visible and not parts[2].visible)
             at(0,100);assert(parts[2].visible)
             at(0,0);assert(parts[1].visible and not parts[2].visible)
@@ -169,6 +170,25 @@ class MediaTests(unittest.TestCase):
             assert(parts[2].set_Position.x==17 and parts[2].set_Position.y==4)
             draw(1/30)
             assert(not parts[1].visible and not parts[2].visible)
+
+            -- A short line and a long line of the same width must use the
+            -- same cap radius, retaining their authored endpoints at half fade.
+            local function line(w)
+                return string.pack('<I4fffffffffffffff',1,0,0,0,0,0,0,1,w,.125,2,0,1,1,1,1)
+            end
+            packed=line(.01)..line(.5)
+            row={}
+            stage.prepare(row,{props={},frames=2,samples=2,peak=1,period=1},'A/effects.json')
+            local beam=row.model.effects[1]
+            local function check(t,half)
+                at(t,100)
+                local size,k=beam.set_LocalScale,beam.parameters[3]
+                assert(beam.parameters[2]==2 and k>0 and k<1)
+                assert(math.abs(size.x*(1-k)-half)<1e-6 and size.y==.125)
+                return size.x*k
+            end
+            local pad=check(0,.01)
+            assert(math.abs(check(1/30,.5)-pad)<1e-6)
         """)
 
     def test_sks_profile_combines_visemes_and_independent_eyes(self):

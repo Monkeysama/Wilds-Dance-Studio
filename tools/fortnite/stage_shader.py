@@ -4,6 +4,21 @@ from pathlib import Path
 import re
 
 
+# Line quads meet at their centreline endpoints, leaving open wedges around
+# bends. Integrate the segment over two soft windows along its length. Adjacent
+# collinear segments then add to one, even when a segment is shorter than a cap.
+RIBBON = '''{
+            float pad=max(saturate(k),.00001);
+            float2 ends=p.x+float2(1-pad,pad-1);
+            float2 halo=smoothstep(-pad,pad,ends);
+            float2 core=smoothstep(-.27*pad,.27*pad,ends);
+            float y2=p.y*p.y;
+            strength=.56*exp(-5*y2)*(halo.x-halo.y)
+                     +.72*exp(-68*y2)*(core.x-core.y);
+            white=.32*exp(-56*y2)*(core.x-core.y);
+        }'''
+
+
 def fragment(shader):
     helpers = shader[shader.index('float edge('):shader.index('float4 frag(')]
     body = shader[shader.index('if(shape==0)'):shader.index('return float4((strength*c')]
@@ -27,6 +42,8 @@ void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Tar
     float4 result=0;''']
     # Splicing keeps the game's resource interface. No new control-flow edges.
     for number, code in zip(cases[1::2], cases[2::2]):
+        if number == '2':
+            code = RIBBON
         result.extend(['    { float strength=0,white=0,cover=0; float3 c=color.rgb;',
                        '        '+code.strip(),
                        '        float4 vout=float4((strength*c+white)*color.a,saturate(cover*color.a));',
