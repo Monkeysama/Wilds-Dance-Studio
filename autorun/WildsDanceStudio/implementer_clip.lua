@@ -27,13 +27,16 @@ function M.open(data)
     local frames=data.frames
     local duration=frames[#frames].time
     assert(frames[1].time==0 and duration>0 and duration<math.huge,'Invalid animation duration')
+    if data.loopStart~=nil then
+        assert(type(data.loopStart)=='number' and data.loopStart>=0 and data.loopStart<duration,'Invalid loop start')
+    end
     local inverse,offsets={},{}
     for i,key in ipairs(data.boneList) do
         inverse[key]=Q.inverse(rotation(data.bindMap[key]))
         offsets[key]=1+(i-1)*32
     end
     assert(inverse.Hip,'Missing Hip track')
-    return {frames=frames,duration=duration,fps=data.fps,keys=data.boneList,source_data=data,
+    return {frames=frames,duration=duration,loop_start=data.loopStart,fps=data.fps,keys=data.boneList,source_data=data,
         inverse=inverse,offsets=offsets,origin=frames[1].bones.Hip.wpos,arm_geometry=data.armGeometry,
         hand_geometry=data.handGeometry,hand_contacts=data.handContacts,camera_rig=data.cameraRig}
 end

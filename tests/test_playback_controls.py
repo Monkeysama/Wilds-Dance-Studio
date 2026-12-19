@@ -239,6 +239,37 @@ class PlaybackControlsTest(unittest.TestCase):
         """)
         self.h.restored()
 
+    def test_refrain_skips_the_intro_and_keeps_frame_overshoot(self):
+        self.lua.execute("""
+            data.loopStart=.25
+            choose('Loop','On');click('Play');tick(0);tick(1.04)
+            near(position(),.29)
+            tick(1.78);near(position(),.28)
+            click('Pause');tick(2);near(position(),.28)
+            click('Restart');tick(2.1);near(position(),0)
+            choose('Loop','Off');click('Resume');tick(2.2);tick(3.3);tick(3.4)
+            assert(report:find('Completed'))
+        """)
+        self.h.restored()
+
+    def test_decoder_wrap_is_not_a_seek(self):
+        self.lua.execute("""
+            local Clock=require('WildsDanceStudio.playback_clock')
+            local api={}
+            function api.set_loop(_,start) point=start;return true end
+            local at=0
+            function api.update(_,jump) last_seek=jump;return jump or at,'Playing' end
+            local s={time=0,first=0,last=16,loops=0,last_clock=0,speed=1,volume=50,
+                options={speed=1,volume=50,loop=true},clip={duration=16,loop_start=1},
+                audio={stream=1,seconds=0,api=api,length=16}}
+            s.time=Clock.sample(s,0);near(point,1)
+            at=15.98;s.time=Clock.sample(s,at)
+            at=1.02;s.time=Clock.sample(s,16.02)
+            near(s.time,1.02);assert(s.loops==1 and last_seek==nil)
+            s.seek=.2;s.time=Clock.sample(s,16.1);near(s.time,.2);assert(s.loops==1)
+            s.first=.1;s.last=8;s.time=Clock.sample(s,16.2);assert(point==nil)
+        """)
+
     def test_pause_freezes_the_last_presented_frame_while_bass_drains(self):
         self.lua.execute("""
             local Clock=require('WildsDanceStudio.playback_clock')
@@ -311,6 +342,7 @@ class PlaybackControlsTest(unittest.TestCase):
 
     def test_range_start_seek_loop_and_endpoint(self):
         self.lua.execute("""
+            data.loopStart=.35
             click('Song settings');click('Timing and range')
             slide('Start (s)',.2);slide('End (s)',.6)
             choose('Loop','On');click('Play');tick(0);near(position(),.2)

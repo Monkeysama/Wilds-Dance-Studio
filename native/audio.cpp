@@ -11,6 +11,7 @@ namespace {
 using Bytes=unsigned long long;
 constexpr DWORD unicode_file=0x80000000, byte_position=0, frequency=1, volume=2;
 constexpr DWORD stopped=0, paused=3;
+constexpr DWORD loop_position=17, sample_loop=4;
 constexpr DWORD decode=0x200000,prescan=0x20000,stream_end=0x80000000;
 struct ChannelInfo {DWORD hz,channels,flags,type,resolution,plugin,sample;const char* file;};
 constexpr auto stream_type="WildsDanceStudio.Audio";
@@ -24,10 +25,12 @@ struct Bass {
     BOOL (WINAPI *release)(DWORD);
     BOOL (WINAPI *play)(DWORD,BOOL);
     BOOL (WINAPI *pause)(DWORD);
+    BOOL (WINAPI *stop)(DWORD);
     DWORD (WINAPI *active)(DWORD);
     Bytes (WINAPI *position)(DWORD,DWORD);
     Bytes (WINAPI *length)(DWORD,DWORD);
     BOOL (WINAPI *seek)(DWORD,Bytes,DWORD);
+    DWORD (WINAPI *flags)(DWORD,DWORD,DWORD);
     double (WINAPI *seconds)(DWORD,Bytes);
     Bytes (WINAPI *bytes)(DWORD,double);
     BOOL (WINAPI *get)(DWORD,DWORD,float*);
@@ -45,10 +48,12 @@ struct Bass {
         RESOLVE(release,StreamFree);
         RESOLVE(play,ChannelPlay);
         RESOLVE(pause,ChannelPause);
+        RESOLVE(stop,ChannelStop);
         RESOLVE(active,ChannelIsActive);
         RESOLVE(position,ChannelGetPosition);
         RESOLVE(length,ChannelGetLength);
         RESOLVE(seek,ChannelSetPosition);
+        RESOLVE(flags,ChannelFlags);
         RESOLVE(seconds,ChannelBytes2Seconds);
         RESOLVE(bytes,ChannelSeconds2Bytes);
         RESOLVE(get,ChannelGetAttribute);
@@ -126,7 +131,7 @@ struct Stream {
     Spectrum spectrum{};
     Tempo* tempo=nullptr;
     float hz=0,rate=0,gain=-1;
-    double duration=0,origin=0;
+    double duration=0,origin=0,loop=-1;
     bool ended=false, parked=false;
 
     bool adjust(float speed,float level){
@@ -136,11 +141,16 @@ struct Stream {
         return true;
     }
 
-    double clock() const {
+    double output_time() const {
         auto pos=api.position(handle,byte_position);
-        if(pos==Bytes(-1))return -1;
-        double time=api.seconds(handle,pos);
-        return tempo?origin+time*rate:time;
+        return pos==Bytes(-1)?-1:api.seconds(handle,pos);
+    }
+
+    double clock() const {
+        double time=output_time();
+        if(!tempo || time<0)return time;
+        double source=origin+time*rate;
+        return loop>=0 && source>=duration ? loop+std::fmod(source-duration,duration-loop) : source;
     }
 
     bool locate(double seconds) {
@@ -148,6 +158,8 @@ struct Stream {
             if(!api.seek(handle,0,byte_position))return false;
             origin=seconds;
             tempo->reset((duration-origin)*hz,rate);
+            // A looping decoder also supplies the overlap across the splice.
+            if(loop>=0)tempo->total=LLONG_MAX;
         }
         DWORD source=tempo?decoder:handle;
         return api.seek(source,api.bytes(source,seconds),byte_position)!=0;
@@ -156,7 +168,7 @@ struct Stream {
     bool feed() {
         auto& t=*tempo;
         if(t.written==t.total)return true;
-        double until=(clock()-origin)/rate+.18;
+        double until=output_time()+.18;
         while(t.written<t.total && t.written<until*hz) {
             int samples=t.next(rate,[&](short* dst,int count) {
                 DWORD size=DWORD(count)*2;
@@ -235,6 +247,20 @@ int open_song(lua_State* L) {
     return 2;
 }
 
+// Set the decoder loop point before playback so the next buffer already
+// contains the first samples of the refrain when the render thread is late.
+int set_loop(lua_State* L) {
+    auto& s=stream(L);
+    double start=luaL_optnumber(L,2,-1);
+    if(!s.handle || !backend() || start>=s.duration)return 0;
+    DWORD channel=s.tempo?s.decoder:s.handle;
+    if(start>=0 && !s.api.seek(channel,s.api.bytes(channel,start),loop_position))return 0;
+    if(s.api.flags(channel,start>=0?sample_loop:0,sample_loop)==DWORD(-1))return 0;
+    s.loop=start;
+    lua_pushboolean(L,1);
+    return 1;
+}
+
 int update(lua_State* L) {
     auto& s=stream(L);
     if(!s.handle || !backend())return failure(L,"Audio channel unavailable");
@@ -245,7 +271,12 @@ int update(lua_State* L) {
     if(s.tempo && speed!=s.rate && !jump && !s.ended){dest=s.clock();jump=true;}
     if(!s.adjust(speed,level))return failure(L,"Audio adjustment failed");
     DWORD active=s.api.active(s.handle);
-    if((hold || (jump && (s.tempo || dest>=s.duration))) && active!=paused && active!=stopped) {
+    if(jump && s.tempo && active!=stopped) {
+        // A paused push stream can stall if the entire remainder (including
+        // the end marker) is queued before resume after a seek.
+        if(!s.api.stop(s.handle))return failure(L,"Music stop failed");
+        active=stopped;
+    } else if((hold || (jump && dest>=s.duration)) && active!=paused && active!=stopped) {
         if(!s.api.pause(s.handle))return failure(L,"Music pause failed");
         active=paused;
     }
@@ -295,6 +326,7 @@ void bind_audio(lua_State* L) {
     lua_newtable(L);
     lua_pushcfunction(L,open_song);lua_setfield(L,-2,"open");
     lua_pushcfunction(L,update);lua_setfield(L,-2,"update");
+    lua_pushcfunction(L,set_loop);lua_setfield(L,-2,"set_loop");
     lua_pushcfunction(L,spectrum);lua_setfield(L,-2,"spectrum");
     lua_pushcfunction(L,readback);lua_setfield(L,-2,"readback");
     lua_pushcfunction(L,close_song);lua_setfield(L,-2,"close");
