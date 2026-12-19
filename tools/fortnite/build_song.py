@@ -50,15 +50,20 @@ def bake_motion(path, frames, times, start):
     with path.open() as f:
         names = f.readline().strip().split('\t')
         samples = np.loadtxt(f).reshape(-1, len(names), 7)[1:]
+    q = np.stack([samples[:, names.index(source), 3:] for source, _ in channels().values()], axis=1)
+    return retarget(q, samples[:, names.index('pelvis'), :3], frames, times, start)
+
+
+def retarget(rotations, positions, frames, times, start):
     mapping = channels()
     tracks = {}
-    for name, (source, basis) in mapping.items():
-        q = samples[:, names.index(source), 3:]
+    for index, (name, (_, basis)) in enumerate(mapping.items()):
+        q = rotations[:, index]
         xyz, w = q[:, :3], q[:, 3:]
         v = np.array(basis[:3])
         result = np.column_stack((xyz*basis[3]+w*v+np.cross(xyz, v), w[:, 0]*basis[3]-xyz@v))
         tracks[name] = np.round(result, 7).tolist()
-    hips = samples[:, names.index('pelvis'), :3].round(7).tolist()
+    hips = positions.round(7).tolist()
     rows = []
     for f, t in zip(frames, times):
         bones = {key: {'wrot': r[f]} for key, r in tracks.items()}

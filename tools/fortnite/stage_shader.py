@@ -1,0 +1,50 @@
+"""Prepare the supplied Unity StageLight fragment for the Wilds ExpTransparent PS."""
+import argparse
+from pathlib import Path
+import re
+
+
+def fragment(shader):
+    helpers = shader[shader.index('float edge('):shader.index('float4 frag(')]
+    body = shader[shader.index('if(shape==0)'):shader.index('return float4((strength*c')]
+    body = re.sub(r'//[^\n]*', '', body)
+    cases = re.split(r'(?:else\s+)?if\(shape==(\d+)\)', body)
+    assert list(map(int, cases[1::2])) == list(range(22))
+    result = ['''//@INPUT_STRUCT
+cbuffer UserMaterial : register(b0) { float4 params[34]; }
+SamplerState BilinearWrap : register(s0);
+Texture2D<float4> BaseDielectricMap : register(t0);
+''', helpers, '''
+void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Target1) {
+    float2 uv=float2(i.a.w,i.b.x);
+    float2 p=uv*2-1;
+    p.x=-p.x;
+    float2 q=abs(p);
+    float r=length(p), k=params[8].z, g=exp(-5*r*r);
+    float shape=params[8].y;
+    float4 color=params[9];
+    float a=atan2(p.y,p.x+.000001), d=max(q.x,q.y);
+    float4 result=0;''']
+    # Splicing keeps the game's resource interface. No new control-flow edges.
+    for number, code in zip(cases[1::2], cases[2::2]):
+        result.extend(['    { float strength=0,white=0,cover=0; float3 c=color.rgb;',
+                       '        '+code.strip(),
+                       '        float4 vout=float4((strength*c+white)*color.a,saturate(cover*color.a));',
+                       f'        result=lerp(result,vout,1-step(.5,abs(shape-{number}))); }}'])
+    result.append('''
+    float3 tex=BaseDielectricMap.SampleLevel(BilinearWrap,uv,0).rgb;
+    float3 prop=lerp(1,tex,params[8].w)*color.rgb;
+    result=lerp(result,float4(prop,1),step(21.5,shape));
+    float alpha=max(result.a,saturate(.045*max(result.r,max(result.g,result.b))));
+    surface=float4(result.rgb/max(alpha,.0001),alpha);
+    mixWeight=1;
+}''')
+    return '\n'.join(result)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('shader', type=Path)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    args.output.write_text(fragment(args.shader.read_text(encoding='utf8')), encoding='utf8')
