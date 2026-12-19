@@ -61,9 +61,16 @@ local function present(active)
     end
 end
 
-local function filter()
-    local entry=entries[index]
-    entries,names,index=Library.filter(catalog,group,query,entry and (entry.id or entry.import and entry.name or entry.path))
+local function filter(keep_slot)
+    local entry=current and current.entry or entries[index]
+    local next_row=keep_slot and index or 1
+    entries,names,index=Library.filter(catalog,group,query,entry and Library.key(entry))
+    if current then
+        -- Keep playing outside the new results. After removal the successor
+        -- slides into the vacated slot. A different filter starts at row one.
+        current.next_row=entries[index]~=entry and next_row or nil
+        if current.next_row then index=math.max(1,math.min(next_row,#entries)) end
+    end
 end
 
 local function studio(name)
@@ -101,13 +108,22 @@ local function same_scene(s)
         and (s.studio and s.studio.name or nil)==cast.studio
 end
 
-local function skip(step)
-    if #entries<2 or current.recovery or pending then return end
+local function next_track(s,step)
+    local count,mode=#entries,Controls.global.order
+    if s.next_row and count>0 then
+        if not step and mode==4 then return math.random(count) end
+        return Library.next_index(s.next_row-1,count,mode,step==-1 and 0 or step)
+    end
+    return Library.next_index(index,count,mode,step)
+end
+
+local function skip(target)
+    if not target or (target==index and not current.next_row) or current.recovery or pending then return end
     if same_scene(current) then
-        play(Library.next_index(index,#entries,Controls.global.order,step),true)
+        play(target,true)
         return
     end
-    current.skip=step
+    current.skip=target
     pending={stop=true}
 end
 
@@ -318,7 +334,7 @@ local function finish(reason)
     if Link and not current then Link.ended(s) end
     if not s.follow and not s.link_room and not current and not s.advance_attempted
         and (reason=='Completed | Restored' or (s.skip and reason=='Stopped | Restored')) then
-        local next_index=Library.next_index(index,#entries,Controls.global.order,s.skip)
+        local next_index=s.skip or next_track(s)
         if next_index and not importing then
             queued={index=next_index,targets={},viewer=s.viewer,after=os.clock()+.35}
             for i,a in ipairs(s.actors) do queued.targets[i]={dancer=a.dancer,target=a.rig.target} end
@@ -1253,7 +1269,7 @@ local function shortcut(key)
         if key=='stop' then pending={stop=true}
         elseif not current.end_rendered and not current.follow then
             if key=='pause' then current.paused=not current.paused
-            elseif key=='next' and not current.link_room then skip(1) end
+            elseif key=='next' and not current.link_room then skip(next_track(current,1)) end
         end
     end
 end
@@ -1294,7 +1310,7 @@ re.on_application_entry('BeginRendering',function()
         if s.options.loop then s.restart=true;return end
         if pending then return end
         if same_scene(s) and not importing and not s.advance_attempted then
-            local next_index=Library.next_index(index,#entries,Controls.global.order)
+            local next_index=next_track(s)
             if next_index then
                 s.advance_attempted=true
                 play(next_index,true)
@@ -1342,21 +1358,23 @@ local function face_status(entry)
     return face_ready and 'Expression track ready' or 'Expression backend unavailable'
 end
 local function panel_state()
-    local entry=entries[index]
+    local entry=current and current.entry or entries[index]
+    local selected=current and current.next_row and 0 or index
     if entry and not current and not pending and not importing and not entry.pose
         and not (Link and (Link.room or Link.joined)) then Cache.prefetch(entry.path) end
     if entry and not current and not pending then options=Controls.select(entry,options) end
     return {
         link=Link,catalog=catalog,
         current=current,pending=pending,queued=queued,entries=entries,names=names,options=options,
-        index=index,group=group,query=query,total=#catalog,importing=importing,errors=import_errors,dancer=cast[1] and cast[1].dancer,cast=cast,
+        index=selected,group=group,query=query,total=#catalog,importing=importing,errors=import_errors,dancer=cast[1] and cast[1].dancer,cast=cast,
+        can_skip=#entries>(selected==0 and 0 or 1) and not (current and (current.entry.pose or current.link_room)),
         status=status,expression=entry and face_status(entry),
         audio_ready=rawget(_G,'wds_audio') or (entry and entry.music and Audio.available())
     }
 end
 
 local function dispatch(action,value,language)
-    local entry=entries[index]
+    local entry=current and current.entry or entries[index]
     if not action then return end
     if action=='follow' then
         follow(value)
@@ -1368,8 +1386,8 @@ local function dispatch(action,value,language)
     elseif action=='Next' or action=='Previous' then
         local step=action=='Next' and 1 or -1
         if current and current.link_room then status='Stop the room before changing songs'
-        elseif current then skip(step) else index=Library.next_index(index,#entries,Controls.global.order,step) end
-    elseif action=='switch' then skip(value-index)
+        elseif current then skip(next_track(current,step)) else index=Library.next_index(index,#entries,Controls.global.order,step) end
+    elseif action=='switch' then skip(value)
     elseif action=='Play' then
         web_language=language
         play(index)
@@ -1392,12 +1410,12 @@ local function dispatch(action,value,language)
     elseif action=='select' then index=value
     elseif action=='Favorite' or action=='Unfavorite' then
         Library.toggle('Favorites',entry)
-        if group==5 then filter() end
+        if group==5 then filter(true) end
     elseif action=='Add to playlist' or action=='Remove from playlist' then
         Library.toggle('Playlist',entry)
-        if group==7 then filter() end
+        if group==7 then filter(true) end
     elseif action=='up' or action=='down' then
-        Library.move(entry,action=='up' and -1 or 1);filter()
+        Library.move(entry,action=='up' and -1 or 1);filter(true)
     elseif action=='refresh' or action=='clean' then refresh(action=='clean') end
 end
 

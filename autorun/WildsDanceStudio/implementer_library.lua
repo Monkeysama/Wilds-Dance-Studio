@@ -27,6 +27,7 @@ end
 local function key(entry)
     return entry.id or entry.import and entry.name or entry.path
 end
+M.key=key
 
 function M.index(list,entry)
     local id=key(entry)
@@ -58,6 +59,7 @@ function M.played(entry)
 end
 
 function M.next_index(index,count,mode,manual)
+    if count==0 then return end
     if manual then return (index-1+manual)%count+1 end
     if mode==2 and index<count then return index+1 end
     if mode==3 then return index%count+1 end

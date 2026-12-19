@@ -9,7 +9,8 @@ const props = defineProps<{ p:Player; send:Command }>()
 const emit = defineEmits<{ open:[string] }>()
 const song = computed(() => props.p.track)
 const showArtist = computed(() => props.p.rows.some(row => artist(row)))
-const locked = computed(() => props.p.busy || props.p.importing || !!props.p.playing)
+const editLocked = computed(() => props.p.busy || props.p.importing || props.p.playing?.follow || props.p.playing?.recovery)
+const locked = computed(() => editLocked.value || props.p.playing?.room || (props.p.playing && props.p.track?.pose))
 const tracks = useTemplateRef('tracks')
 const search = shallowRef(props.p.query)
 let debounce = 0
@@ -45,10 +46,10 @@ function choose(index:number) {
       <div v-if="song" class="liner">
         <div class="row title">
           <h1 :class="{long:title(song).length>18}">{{ title(song) }}</h1>
-          <button :disabled="locked" :aria-pressed="song.favorite" :title="song.favorite ? t('取消收藏','Unfavorite') : source(5)" @click="send('Favorite')">
+          <button :disabled="editLocked" :aria-pressed="song.favorite" :title="song.favorite ? t('取消收藏','Unfavorite') : source(5)" @click="send('Favorite',song.id)">
             <Heart :fill="song.favorite ? 'currentColor':'none'"/>
           </button>
-          <button :disabled="locked" :aria-pressed="song.listed" :title="song.listed ? t('移出播放列表','Remove from playlist') : t('加入播放列表','Add to playlist')" @click="send('Add to playlist')">
+          <button :disabled="editLocked" :aria-pressed="song.listed" :title="song.listed ? t('移出播放列表','Remove from playlist') : t('加入播放列表','Add to playlist')" @click="send('Add to playlist',song.id)">
             <ListCheck v-if="song.listed"/><ListPlus v-else/>
           </button>
         </div>
@@ -60,9 +61,9 @@ function choose(index:number) {
         </div>
         <Credits :credits="song.credits"/>
         <button class="text-action" @click="emit('open','song')"><SlidersHorizontal/>{{ t('曲目详情与单曲设置','Track details & settings') }}<ChevronRight/></button>
-        <div v-if="p.group===7" class="row">
-          <button :disabled="locked || p.index===1" @click="send('up')"><ArrowUp/>{{ t('上移','Up') }}</button>
-          <button :disabled="locked || p.index===p.rows.length" @click="send('down')"><ArrowDown/>{{ t('下移','Down') }}</button>
+        <div v-if="p.group===7 && p.index>0" class="row">
+          <button :disabled="editLocked || p.index===1" @click="send('up',song.id)"><ArrowUp/>{{ t('上移','Up') }}</button>
+          <button :disabled="editLocked || p.index===p.rows.length" @click="send('down',song.id)"><ArrowDown/>{{ t('下移','Down') }}</button>
         </div>
       </div>
     </article>
@@ -71,7 +72,7 @@ function choose(index:number) {
         <h2>{{ t('曲库','Library') }}<small>{{ p.rows.length }}</small></h2>
         <label class="search"><Search/><input v-model="search" type="search" :disabled="locked"
           :placeholder="t('搜索歌曲或动作','Find a song or pose')" :aria-label="t('搜索','Search')"></label>
-        <button :disabled="locked" :aria-label="t('刷新曲库','Refresh library')" @click="send('refresh')"><RefreshCw :class="{spinning:p.importing}"/></button>
+        <button :disabled="locked || !!p.playing" :aria-label="t('刷新曲库','Refresh library')" @click="send('refresh')"><RefreshCw :class="{spinning:p.importing}"/></button>
       </div>
       <div class="row filters">
         <button v-for="i in filters" :key="i" :disabled="locked" :aria-pressed="i===p.group"
@@ -83,7 +84,7 @@ function choose(index:number) {
       </div>
       <div ref="tracks" class="tracks scroll">
         <button v-for="(row,i) in p.rows" :key="row.name+row.source" class="track"
-          :disabled="p.busy || p.importing || p.playing?.room || p.playing?.follow || (p.playing && p.track?.pose)"
+          :disabled="locked"
           :aria-pressed="p.index===i+1"
           @click="choose(i+1)">
           <span class="number"><i v-if="p.index===i+1" class="bars" :class="{pulse:p.playing && !p.playing.paused && !p.track?.pose}"><b/><b/><b/><b/></i><template v-else>{{ String(i+1).padStart(3,'0') }}</template></span>

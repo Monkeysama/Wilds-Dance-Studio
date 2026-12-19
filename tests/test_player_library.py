@@ -246,6 +246,70 @@ class LibraryTests(unittest.TestCase):
             assert(config.language=='en')
         """)
 
+    def test_edit_playing_song_from_both_panels_even_after_removing_its_row(self):
+        self.lua.execute("""
+            local methods
+            reff_native={is_visible=function()return true end}
+            package.loaded['reff.sdk']={register=function(_,web)methods=web.methods end}
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            require('WildsDanceStudio.implementer_player')
+            local read,send=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
+            local function edit(cmd,id) return send({cmd=cmd,value=id}) end
+            click('Add to playlist');choose('Dance','b');click('Add to playlist')
+            choose('Source','Playlist');choose('Dance','a')
+            click('Play');tick(.1);tick(.35)
+            local before=read({}).playing.time
+            local empty=edit('source',5)
+            assert(empty.index==0 and #empty.rows==0 and empty.track.name=='a')
+            assert(not edit('Favorite','b').track.favorite)
+            local added=edit('Favorite','a')
+            assert(added.track.favorite and added.index==1 and #added.rows==1 and saved=='WildsDanceStudio/library.json')
+            assert(edit('source',7).index==1)
+            local narrowed=edit('search','b')
+            assert(narrowed.index==0 and #narrowed.rows==1 and narrowed.track.name=='a')
+            assert(narrowed.playing.time==before and not narrowed.busy)
+            assert(edit('search','').index==1)
+            local moved=edit('down','a')
+            assert(moved.index==2 and moved.rows[1].name=='b')
+            click('Move up');assert(read({}).index==1)
+            local v=edit('Add to playlist','a')
+            assert(v.index==0 and #v.rows==1 and v.track.name=='a' and not v.track.listed)
+            assert(not v.busy and not v.playing.paused and v.playing.time==before)
+            click('Pause');click('Unfavorite');click('Add to playlist')
+            tick(.5)
+            v=read({})
+            assert(v.index==2 and v.rows[2].name=='a' and v.track.listed and not v.track.favorite)
+            assert(v.playing.paused and v.playing.time==before and motion.value==1)
+            click('Remove from playlist')
+            assert(edit('Favorite','a').track.favorite)
+            assert(edit('Next').busy);tick(.6);tick(.7)
+            v=read({})
+            assert(v.playing and v.track.name=='b' and v.index==1 and #v.rows==1)
+            assert(not edit('Favorite','a').track.favorite)
+            click('Stop');tick(.8)
+            choose('Source','Favorites');choose('Dance','a')
+        """)
+
+    def test_removing_active_favorite_keeps_successor_and_stops_on_empty_repeat(self):
+        self.lua.execute("""
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=2,name='a',path='a'},{source=2,name='b',path='b'},
+                {source=2,name='c',path='c'}}end
+            click('Refresh')
+            for _,name in ipairs({'a','b','c'}) do choose('Dance',name);click('Favorite') end
+            choose('Source','Favorites');choose('Dance','b');choose('Playback order','In order')
+            click('Play');tick(.1);click('Unfavorite')
+            tick(1.2);tick(1.3)
+            assert(position() and report:find('\\nc\\n'),report)
+            click('Unfavorite');click('Previous');tick(1.4);tick(1.5)
+            assert(position() and report:find('\\na\\n'),report)
+            require('WildsDanceStudio.playback_controls').global.order=3
+            click('Unfavorite');click('Next');tick(1.6)
+            assert(position() and motion.value==1)
+            tick(2.6);tick(2.8);tick(4)
+            assert(not position() and motion.value==0,report)
+        """)
+
     def test_playlist_keeps_motion_paused_between_songs_and_stop_cancels(self):
         self.lua.execute("""
             click('Favorite');click('Add to playlist');choose('Dance','b');click('Add to playlist')

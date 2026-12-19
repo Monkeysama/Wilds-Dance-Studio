@@ -7,6 +7,7 @@ const props=defineProps<{ p:Player; send:Command }>()
 const live = computed(() => props.p.playing)
 const locked = computed(() => props.p.busy || props.p.importing || !props.p.track ||
   live.value?.recovery || live.value?.follow || (live.value && props.p.track?.pose))
+const skipLocked = computed(() => locked.value || live.value?.room || props.p.rows.length < (props.p.index ? 2 : 1))
 const play = computed(() => !live.value ? t('播放','Play') : live.value.paused ? t('继续','Resume') : t('暂停','Pause'))
 </script>
 
@@ -29,14 +30,14 @@ const play = computed(() => !live.value ? t('播放','Play') : live.value.paused
           !p.seats.length ? t('请先添加舞者','Add a dancer first') : p.status }}</small>
       </div>
       <div class="row controls">
-        <button :disabled="locked || live?.room || p.rows.length<2" :aria-label="t('上一首','Previous')" @click="send('Previous')"><SkipBack fill="currentColor"/></button>
+        <button :disabled="skipLocked" :aria-label="t('上一首','Previous')" @click="send('Previous')"><SkipBack fill="currentColor"/></button>
         <button v-if="live?.recovery || (live && (p.track?.pose || live.follow)) || p.busy" class="primary" @click="send('Stop')">
           <Square fill="currentColor"/>{{ live?.recovery ? t('重试恢复','Retry') : t('停止','Stop') }}
         </button>
         <button v-else class="primary play" :aria-label="play" :title="play" :disabled="locked || !p.seats.length" @click="live ? send('pause',!live.paused) : send('Play')">
           <Pause v-if="live && !live.paused" fill="currentColor"/><Play v-else fill="currentColor"/>
         </button>
-        <button :disabled="locked || live?.room || p.rows.length<2" :aria-label="t('下一首','Next')" @click="send('Next')"><SkipForward fill="currentColor"/></button>
+        <button :disabled="skipLocked" :aria-label="t('下一首','Next')" @click="send('Next')"><SkipForward fill="currentColor"/></button>
         <button v-if="live && !locked" :aria-label="t('停止','Stop')" @click="send('Stop')"><Square fill="currentColor"/></button>
       </div>
       <div class="row sound">

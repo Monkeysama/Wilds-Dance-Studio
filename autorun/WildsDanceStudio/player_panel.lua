@@ -101,19 +101,18 @@ local function header(v,s,entry)
     end
     if s and entry.pose then
         control('Stop',128)
-        return 218
-    end
-    if not s and #v.cast==0 then
+    elseif not s and #v.cast==0 then
         local size=W.compact and 102 or 132
         if W.button('Choose next dancer',x,y,size,42,'primaryLang') then tab='Dancers' end
         x=x+size+8
     else
         control(s and (s.paused and 'Resume' or 'Pause') or 'Play',W.compact and 102 or 132,'primary')
     end
-    if #v.entries>1 and not (s and s.link_room) then control('Previous',42,'icon');control('Next',42,'icon') end
-    if s then
-        control('Stop',96)
-    else
+    if v.can_skip then control('Previous',42,'icon');control('Next',42,'icon') end
+    if s and not entry.pose then
+        if width<690 then control('Stop',42,'icon') else control('Stop',96) end
+    end
+    if not v.importing then
         local fav=Library.index('Favorites',entry)
         local listed=Library.index('Playlist',entry)
         control(fav and 'Unfavorite' or 'Favorite',42,fav and 'selected' or 'icon')
@@ -212,6 +211,13 @@ local function pose_position(s,y)
     W.text(20,y+6,L(hint),W.muted,14,w-115)
     W.text(w-92,y+6,clock(s.time),W.muted,14,72,'right')
     return y+36
+end
+
+local function playlist_order(v,y,span)
+    W.box(0,y,W.width,44,W.slate)
+    if W.button('Move up',20,y,span/2-4,32) then v.action='up' end
+    if W.button('Move down',24+span/2,y,span/2-4,32) then v.action='down' end
+    return y+44
 end
 
 local function player(s,y)
@@ -489,12 +495,7 @@ local function library(v,entry,y)
         W.text(20,y+46,hint or table.concat(names,'     '),W.muted,14,w-40)
         y=y+78
     end
-    if v.group==7 then
-        W.box(0,y,w,44,W.slate)
-        if W.button('Move up',20,y,span/2-4,32) then v.action='up' end
-        if W.button('Move down',24+span/2,y,span/2-4,32) then v.action='down' end
-        y=y+44
-    end
+    if v.group==7 then y=playlist_order(v,y,span) end
     W.box(0,y,w,54,W.slate)
     local x=20
     local function tag(label,available,enabled)
@@ -817,6 +818,7 @@ local function body(v)
     elseif tab=='Stage setup' then y=stage(v,y)
     elseif tab=='Dancers' then y=dancers(v,y)
     else
+        if playing and v.group==7 and v.index>0 then y=playlist_order(v,y,W.width-40) end
         if s then y=player(s,y) else y=library(v,entry,y) end
         if tab=='Library' and (not s or (playing and not s.link_room)) then
             y=song(s and s.options or v.options,entry,s,y,#v.cast>1 or v.cast.studio)

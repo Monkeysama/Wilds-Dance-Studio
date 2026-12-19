@@ -66,7 +66,9 @@ Use `motion_author` for the creator of the motion file and `camera_author` for t
 
 ## Playback and shortcuts
 
-In **Library**, filter by source or search by name. The star toggles a favorite. The adjacent list button adds or removes a track from **Playlist**, where you can reorder entries. Removing an entry leaves the files on disk. **Recent** keeps the last 20 tracks that started successfully.
+While playing or paused, use the star (heart in REFF) to toggle a favorite. The adjacent list button adds or removes the current track from **Playlist**, where you can reorder entries. Removing the current track keeps it playing. The next track follows the updated list. Removing an entry leaves its files on disk.
+
+In REFF, you can search, switch categories, and browse favorites during playback. Filtering keeps the current track playing until you select another one. **Recent** keeps the last 20 tracks that started successfully.
 
 **Playback order** applies to the filtered list. Choose **Once**, **In order**, **Repeat list**, or **Shuffle**. Shuffle avoids consecutive repeats when more than one track is available. **Loop** takes priority over the list order.
 

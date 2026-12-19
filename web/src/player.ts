@@ -13,6 +13,7 @@ export const source = (i: number) => ['',t('全部','All'),'VMD','Unity',t('姿�
 
 export interface Row { name: string; source: number }
 export interface Track extends Row {
+  id: string
   music?: string; camera?: string; motion?: string; reference?: string
   pose: boolean; expression: boolean; background: boolean; tracks?: number
   credits?: { motion_author?: string; camera_author?: string; original_credit?: string }

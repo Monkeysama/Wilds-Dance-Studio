@@ -20,7 +20,7 @@ end
 local function track(entry)
     if not entry then return end
     local row=entry.import or {}
-    return {name=entry.name,source=entry.source,pose=entry.pose,credits=entry.credits,
+    return {id=Library.key(entry),name=entry.name,source=entry.source,pose=entry.pose,credits=entry.credits,
         music=entry.music or nil,camera=row.cameraFile or (entry.camera and 'camera.json'),
         expression=not not entry.expression,background=not not entry.background,
         motion=row.motion or entry.path,reference=row.reference,tracks=entry.tracks and #entry.tracks,
@@ -190,7 +190,7 @@ local function act(v,p,dispatch)
         if (x=='auto' or x=='zh' or x=='en') and not C.set_global(k,x) then return 'Save failed' end
         return
     end
-    local entry=v.entries[v.index]
+    local entry=s and s.entry or v.entries[v.index]
     if v.pending or v.queued then
         if cmd=='Stop' then dispatch('cancel') end
         return
@@ -206,6 +206,15 @@ local function act(v,p,dispatch)
         return
     end
     if s and (s.follow or s.recovery or s.end_rendered) then return end
+    if cmd=='Favorite' or cmd=='Add to playlist' or v.group==7 and v.index>0 and (cmd=='up' or cmd=='down') then
+        -- A queued click can arrive after auto-advance. Only edit the track shown.
+        if entry and not v.importing and (not x or x==Library.key(entry)) then dispatch(cmd) end
+        return
+    end
+    if cmd=='source' and Library.sources[x] or cmd=='search' and type(x)=='string' then
+        if not v.importing and not (s and (s.link_room or s.entry.pose)) then dispatch(cmd,x) end
+        return
+    end
     if cmd=='binding' then return C.rebind(k,x) end
     if cmd=='global' then
         if k=='lights' then
@@ -215,7 +224,7 @@ local function act(v,p,dispatch)
     elseif cmd=='song' and entry and not v.importing then
         return song_option(s and s.options or v.options,s,k,x)
     elseif cmd=='Next' or cmd=='Previous' then
-        if #v.entries>1 and not v.importing and not (s and (s.entry.pose or s.link_room)) then dispatch(cmd) end
+        if v.can_skip and not v.importing then dispatch(cmd) end
     elseif s then
         if s.placement and cmd=='position' then
             local m=s.placement
@@ -233,11 +242,8 @@ local function act(v,p,dispatch)
         v.cast.studio=x>1 and Formation.stages[x] or nil
     elseif p.tab=='dancers' and cmd~='Play' then return lineup(v.cast,p,dispatch)
     elseif not v.importing then
-        if cmd=='source' and Library.sources[x] or cmd=='search' and type(x)=='string'
-            or cmd=='select' and v.entries[x] or cmd=='refresh'
+        if cmd=='select' and v.entries[x] or cmd=='refresh'
             or cmd=='clean' and wds_import and wds_import.canClean then dispatch(cmd,x)
-        elseif entry and (cmd=='Favorite' or cmd=='Add to playlist' or
-            v.group==7 and (cmd=='up' or cmd=='down')) then dispatch(cmd)
         elseif cmd=='Play' and entry and #v.cast>0 then dispatch('Play',nil,language(p)) end
     end
 end

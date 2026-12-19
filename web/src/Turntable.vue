@@ -26,7 +26,7 @@ const angle = computed(() => {
             <path id="label-index" fill="none" d="M6 90A84 84 0 0 0 174 90"/>
             <text text-anchor="middle">
               <textPath href="#label-type" startOffset="50%">WILDS DANCE STUDIO</textPath>
-              <textPath v-if="p.track" href="#label-index" startOffset="50%">{{ String(p.index).padStart(3,'0') }} / {{ String(p.rows.length).padStart(3,'0') }}</textPath>
+              <textPath v-if="p.track && p.index" href="#label-index" startOffset="50%">{{ String(p.index).padStart(3,'0') }} / {{ String(p.rows.length).padStart(3,'0') }}</textPath>
             </text>
           </svg>
         </div>
