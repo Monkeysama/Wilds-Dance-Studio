@@ -4,7 +4,8 @@ Use --prepare with an isolated DanceStudio copy at work/Unity. Include the
 original FBX meta files and BakeShows.cs under Assets/Editor. After running
 Unity, supply work/Faces/<move stem>.json with each sequence's original float
 curves as {name: [[seconds, weight], ...]}. An empty map means no curves.
-Run without --prepare to emit the songs, then bake_effects.py to add the stage.
+Run without --prepare to emit the songs. Run bake_sockets.py on the same
+Unity copy before bake_effects.py to add the stage and attachment tracks.
 """
 import argparse
 from collections import Counter

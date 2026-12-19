@@ -2,7 +2,7 @@
 local Virtual=require('WildsDanceStudio.virtual_dancer')
 local Stage=require('WildsDanceStudio.stage_track')
 local Q=require('WildsDanceStudio.body_foot_orientation')
-local M={}
+local M={bind=Stage.bind}
 local sin,cos,floor=math.sin,math.cos,math.floor
 local tau=2*math.pi
 local borders={{1,0,.86},{0,1,.077},{.04,.38,1},{1,.926,0}}
@@ -39,8 +39,8 @@ local function energy(score,t)
     return a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,a[3]+(b[3]-a[3])*f
 end
 
-function M.draw(row,anchor,time,loops,options,eye,clip)
-    if row.data then return Stage.draw(row,anchor,time,loops,options,clip) end
+function M.draw(row,anchor,time,loops,options,eye,clip,actor)
+    if row.data then return Stage.draw(row,anchor,time,loops,options,clip,actor) end
     local score,parts=row.score,row.model.effects
     local t=time+loops*score.period
     local music=t-options.music_delay

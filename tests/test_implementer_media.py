@@ -113,6 +113,62 @@ class MediaTests(unittest.TestCase):
             at(.04,100);assert(parts[1].visible and not parts[2].visible)
             at(0,100);assert(parts[2].visible)
             at(0,0);assert(parts[1].visible and not parts[2].visible)
+
+            -- Two 30 Hz frames. The prop moves 3 m, its socket moves 1 m,
+            -- and its tip moves 4 m relative to the socket.
+            local moved=string.pack('<ffffffffff',4,2,3,0,0,0,1,1,1,1)
+            local refs=string.pack('<ffffffffffff',1,0,0,4,0,0,2,0,0,0,0,0)
+            local packed=pose..moved..fx..string.pack('<i2',2)..fx..string.pack('<i2',-1)..refs
+            function io.open()return {read=function()return packed end,close=function()end}end
+            row={}
+            stage.prepare(row,{props={{kind='prop',material='Stage',color={1,1,1},socket=1}},
+                frames=2,samples=2,peak=1,period=1,sockets={'Hip'},emitters={1},bursts={{1,1}}},'A/effects.json')
+            local wrist={x=10,y=2,z=1}
+            local joint={call=function(_,op)
+                if op=='get_Name' then return 'Hip' end
+                if op=='get_Position' then return wrist end
+            end}
+            local actor={call=function(_,op,key) assert(key=='Hip');return joint end}
+            -- Clip.sample reflects X, so -4 source metres moves the actor +4.
+            local clip={fps=30,origin={0,0,0},duration=1,
+                frames={{time=0,bones={Hip={wpos={0,0,0}}}},{time=1/30,bones={Hip={wpos={-4,0,0}}}}}}
+            local zero={x=0,y=0,z=0}
+            stage.bind(row,actor,{clip=clip,rig={channels={},hip=zero,cog={position=zero}}})
+            parts=row.model.effects
+            local function draw(t)stage.draw(row,anchor,t,0,{effect_brightness=100},clip,actor)end
+            draw(1/60)
+            assert(parts[1].set_Position.x==11 and parts[2].set_Position.x==11)
+            wrist.x=13
+            draw(1/60)
+            assert(parts[1].set_Position.x==14 and parts[2].set_Position.x==14)
+            -- The impact stays at its precomputed position even on a seek.
+            draw(1/30)
+            assert(parts[1].set_Position.x==15 and parts[2].set_Position.x==7)
+            wrist.x=17
+            draw(0);draw(1/30)
+            assert(parts[1].set_Position.x==19 and parts[2].set_Position.x==7)
+
+            -- A spinning stick can disappear at the end of the loop. Its last
+            -- visible sample must rotate about the live grip and keep the glow
+            -- at the tip, even though there is no following visible pose.
+            local hidden=string.rep(string.char(0),40)
+            local glow=string.pack('<I4fffffffffffffff',1,1,2,0,0,0,0,1,1,1,8,.2,1,0,1,1)
+            refs=string.pack('<ffffffffffff',1,0,0,0,2,0,9,0,0,0,0,0)
+            packed=pose..hidden..glow..string.pack('<i2',2)..string.pack('<I4',0)..refs
+            row={}
+            stage.prepare(row,{props={{kind='stick',material='Stage',color={1,1,1},socket=1,grip=1,tip=3}},
+                frames=2,samples=2,peak=1,period=1,sockets={'L_Grip'},emitters={1},bursts={}},'A/effects.json')
+            actor.call=function(_,op,key)
+                assert(key=='L_MiddleF1' or key=='L_MiddleF3')
+                return joint
+            end
+            stage.bind(row,actor)
+            parts=row.model.effects
+            draw(1/60)
+            assert(parts[1].set_Position.x==17 and parts[1].set_Position.y==1)
+            assert(parts[2].set_Position.x==17 and parts[2].set_Position.y==4)
+            draw(1/30)
+            assert(not parts[1].visible and not parts[2].visible)
         """)
 
     def test_sks_profile_combines_visemes_and_independent_eyes(self):

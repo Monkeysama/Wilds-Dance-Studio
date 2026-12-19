@@ -572,6 +572,7 @@ local function start(request)
     current=s
     s.studio,request.studio=request.studio,nil
     s.concert,request.concert=request.concert,nil
+    if s.concert and not s.rig.monster then Concert.bind(s.concert,transforms[1],s) end
     if s.studio and s.studio.preview then
         local score=s.concert and s.concert.score
         s.studio.has_fx=score and (score.effect=='JadeTowel' or score.peak>0)
@@ -1100,8 +1101,11 @@ local function update_scene(s)
     if s.placement then update_placement(s) end
     if s.concert and not s.end_rendered then
         local anchor=s.stage or s.formation and s.formation.points[s.link_seat or 1]
+        local actor
+        if not anchor or s.concert.links then
+            actor=assert(Dancers.resolve(s.dancer),'Dancer unavailable')
+        end
         if not anchor then
-            local actor=assert(Dancers.resolve(s.dancer),'Dancer unavailable')
             anchor={origin=Q.vec(actor:call('get_Position')),yaw=Q.quat(actor:call('get_Rotation'))}
         end
         local eye=s.camera and s.camera.last and s.camera.last.p
@@ -1110,7 +1114,7 @@ local function update_scene(s)
             local go=camera and camera:call('get_GameObject')
             if go then eye=Q.vec(go:call('get_Transform'):call('get_Position')) end
         end
-        Concert.draw(s.concert,anchor,s.time,s.score_loops or 0,s.options,eye,s.clip)
+        Concert.draw(s.concert,anchor,s.time,s.score_loops or 0,s.options,eye,s.clip,actor)
     end
     if s.studio then return end
     for _,a in ipairs(s.actors) do

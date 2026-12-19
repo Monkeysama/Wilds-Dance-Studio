@@ -15,7 +15,9 @@ import tempfile
 import numpy as np
 
 from bake_library import catalog, save, timing, unpack, HZ
+from bake_sockets import read
 from build_effect import mesh
+from build_song import channels
 
 
 class Art:
@@ -112,15 +114,148 @@ class Art:
         return parts
 
 
+# The source rig uses both UE sockets and StagePlayer aliases. Preserve each
+# socket's authored offset from its anatomical landmark, including weapon bones
+# that have their own animation relative to the hand.
+def landmark(socket):
+    key = socket.lower()
+    side = 'L' if 'left' in key or key.endswith(('_l', '_lsocket')) or '_lsword' in key else 'R'
+    if key in ('head', 'neck_02'):
+        return 'Head'
+    if key in ('spine_04', 'fx_chest'):
+        return 'Spine_2'
+    if key.startswith('pelvis'):
+        return 'Hip'
+    if 'foot' in key:
+        return side+'_Foot'
+    if key.startswith(('toe_', 'ball_')):
+        return side+'_Toe'
+    if key.startswith('lowerarm'):
+        return side+'_Forearm'
+    if key.startswith('index_03'):
+        return side+'_IndexF3'
+    if key in ('fx_snap', 'hand_l', 'hand_r') or key.startswith('fx_contrail_hand'):
+        return side+'_Hand'
+    if any(k in key for k in ('hand', 'weapon', 'sword', 'middle_', 'ring_')):
+        return side+'_MiddleF1'
+
+
+# Some GLBs contain two independently animated handheld objects under a
+# single root. The joint numbers refer to skin.joints, not scene node ids.
+# These sides follow the hands in the sampled takes (the PPAP pens and Fang
+# Dance blades in particular cross over from their nominal sides).
+HAND_PARTS = {
+    'g088': {3:'L', 4:'R'},  # Miner's Shanty
+    'g103': {3:'L', 4:'R'},  # Sandstorm drumsticks
+    'g108': {10:'R', 'FX_HammerSwing':'R'},  # Ringer hammer and bell
+    'g130': {5:'R', 6:'L', 'JNT_L_Pen':'R', 'JNT_R_Pen':'L'},
+    'g145': {14:'L'},  # Moonlit Mystery arrow
+    'g146': {3:'L', 4:'R'},  # I Am Evil Homer forks
+    'g166': {i:'L' if i < 10 else 'R' for i in range(3, 17)},  # Frolic
+    'g222': {i:'L' for i in range(4, 18)},  # Cupid's Arrow bow
+}
+
+
+def attachments(take, points, layers, lights):
+    mapping = channels()
+    names, sources = [], []
+
+    def slot(name):
+        if not name:
+            return 0
+        if name not in names:
+            names.append(name)
+            # Glow sticks pivot on the source wrist. Place that pivot inside
+            # the closed hand, keeping the authored tip and trail together.
+            key = name.replace('_Grip', '_Hand')
+            sources.append(points[mapping[key][0]])
+        return names.index(name)+1
+
+    props, sticks = [], {}
+    for p in take['props']:
+        socket = p['socket']
+        model = Path(p['model']).name.split('_')[0]
+        name = landmark(socket)
+        other = None
+        if model == 'g164':
+            name = name[0]+'_Grip'
+            sticks[socket] = name
+        elif model in ('g324', 'g198'):
+            name, other = 'R_MiddleF1', 'L_MiddleF1'
+        elif model == 'g142':  # Fang Dance holds the blades crosswise.
+            name = 'R_MiddleF1' if socket == 'weapon_l' else 'L_MiddleF1'
+        elif model == 'g152':
+            name = 'L_MiddleF1' if socket.endswith('02') else 'R_MiddleF1'
+        elif model in ('g173', 'g174'):
+            name = 'L_Toe' if model == 'g173' else 'R_Toe'
+        elif model in ('g154', 'g157'):
+            name = 'L_MiddleF1'
+        elif model == 'g131':
+            name = 'R_MiddleF1'
+        elif model in ('g091', 'g223'):
+            name, other = 'R_MiddleF1', 'L_MiddleF1'
+        overrides = {k:slot(side+'_MiddleF1') for k, side in HAND_PARTS.get(model, {}).items()}
+        props.append((slot(name), slot(other), overrides))
+
+    ids, hits, emitters = [], {}, {}
+    for i, (groups, frame) in enumerate(zip(layers, lights)):
+        keys = np.zeros(len(frame), '<i2')
+        for start, end, socket, prop, layer, point in groups:
+            if prop:
+                base, _, overrides = props[prop-1]
+                key = overrides.get(socket, base)
+            else:
+                key = slot(sticks.get(socket) or landmark(socket))
+            if key and layer < 0:
+                # A burst stays at its first contact even when the dancer
+                # steps away. The layer id distinguishes overlapping impacts.
+                if layer not in hits:
+                    hits[layer] = (-len(hits)-1, key, i)
+                key = hits[layer][0]
+            elif key and (prop or socket in sticks):
+                # Two ends of one rotating prop can move in opposite
+                # directions between 30 Hz samples. Track each emitter.
+                if layer not in emitters:
+                    emitters[layer] = (key, np.full((len(lights), 3), np.nan, '<f4'))
+                emitters[layer][1][i] = point
+            keys[start:end] = key
+        ids.append(keys)
+    owners = []
+    for layer, (key, positions) in emitters.items():
+        relative = positions-sources[key-1]
+        if names[key-1].endswith('_Grip'):
+            # Absolute tip relative to the grip. Runtime rotates the rigid
+            # shaft about its grip, including the last partial sample.
+            track = relative
+        else:
+            track = np.pad(np.diff(relative, axis=0), ((0, 1), (0, 0)))
+        track[~np.isfinite(track)] = 0
+        if np.max(np.abs(track), initial=0) < .0001:
+            continue
+        owners.append(key)
+        sources.append(track)
+        for i, groups in enumerate(layers):
+            for start, end, _, _, source, _ in groups:
+                if source == layer:
+                    ids[i][start:end] = len(sources)
+    return props, ids, names, sources, [v[1:] for v in hits.values()], owners
+
+
 def convert(art, resources, work, eid, take, dest):
     poses, objects, lights = unpack(work/'Bake'/(eid+'.bin'), take['props'])
+    points, layers = read(work/'Sockets', eid, len(poses), lights)
+    bindings, ids, names, sources, hits, owners = attachments(take, points, layers, lights)
+    # Clip.sample centers motion on the initial hip in the horizontal plane.
+    origin = points['pelvis'][0].copy()
+    origin[1] = 0
     peak = max(map(len, lights))
     parts, matrices = [], []
-    for definition, transforms in zip(take['props'], objects):
+    for definition, transforms, (base, other, overrides) in zip(take['props'], objects, bindings):
         model = definition['model']
         for bone, name, material in art.prop(resources/(model+'.stageprop')):
             frames = transforms[:, bone].copy()
             frames[:, [0, 4, 5]] *= -1
+            frames[:, :3] -= origin
             valid = (np.abs(frames[:, 7:]).min(axis=1) > .00001) & np.isfinite(frames).all(axis=1)
             frames[~valid] = 0
             if not valid.any():
@@ -128,7 +263,16 @@ def convert(art, resources, work, eid, take, dest):
             color = [1, 1, 1] if material != 'Stage' else [.78, .82, .89]
             if model.endswith('Glow_Stick'):
                 color = [.2,1,1] if 'left' in definition['socket'].lower() else [1,.28,.69]
-            parts.append(dict(kind=name, material=material, color=color))
+            part = dict(kind=name, material=material, color=color)
+            socket = overrides.get(bone, base)
+            if socket:
+                part['socket'] = socket
+            if other:
+                part['support'] = other
+            if model.endswith('Glow_Stick'):
+                # Metres along local Y in StageEffects.PropInstance.Pose.
+                part.update(grip=.075, tip=.294)
+            parts.append(part)
             matrices.append(frames)
     assert not take['props'] or parts, eid
     assert not take['fx'] or peak, eid
@@ -137,14 +281,24 @@ def convert(art, resources, work, eid, take, dest):
         if parts:
             out.write(np.stack(matrices, axis=1).tobytes())
         if peak:
-            for frame in lights:
+            for frame, keys in zip(lights, ids):
                 assert np.isfinite(frame).all(), eid
                 out.write(struct.pack('<I', len(frame)))
+                frame = frame.copy()
+                frame[:, :3] -= origin
                 out.write(frame.tobytes())
+                if names:
+                    out.write(keys.tobytes())
+        if names:
+            refs = np.stack(sources, axis=1)
+            refs[:, :len(names)] -= origin
+            out.write(refs.tobytes())
     first, end = timing(take)
-    save(dest/'effects.json', dict(effect='Stage', props=parts, frames=len(poses),
-                                   peak=peak, samples=len(lights) if peak else 0,
-                                   start=first/HZ, period=(end-first)/HZ))
+    score = dict(effect='Stage', props=parts, frames=len(poses), peak=peak,
+                 samples=len(lights) if peak else 0, start=first/HZ, period=(end-first)/HZ)
+    if names:
+        score.update(sockets=names, bursts=hits, emitters=owners)
+    save(dest/'effects.json', score)
     print('BAKED', eid, peak, len(parts), flush=True)
 
 
