@@ -38,6 +38,22 @@ class MediaTests(unittest.TestCase):
             assert(a.eyeLookInLeft==.7 and a.eyeLookOutRight==.7)
         """)
 
+    def test_shared_iris_controls_follow_profile_axes(self):
+        self.lua.execute("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local names={{name='irisL',canonical='irisL',present=true},{name='irisR',canonical='irisR',present=true}}
+            ShapeKeySystemAPI={is_ready=function()return true end,channels=function()return names end,
+                get=function()end,set=function()return true end}
+            local function iris(sign)return {sum={{eye='L',axis='yaw',sign=sign,k=.5},
+                {eye='R',axis='yaw',sign=sign,k=.5}}}end
+            package.loaded['ShapeKeySystem_Core.API']={public=ShapeKeySystemAPI,state={
+                expression={channels=names},mapping={nodes={irisL=iris(1),irisR=iris(-1)}}}}
+            local t=E.open({tracks={look_right_pose={{0,.3}},look_left_pose={{0,.2}},
+                eye_convergence_pose={{0,.8}}}})
+            E.apply(t,0,0)
+            assert(t.applied.irisR==.3 and t.applied.irisL==.2)
+        """)
+
     def test_sks_profile_combines_visemes_and_independent_eyes(self):
         self.lua.execute("""
             local E=require('WildsDanceStudio.implementer_expression')

@@ -31,12 +31,24 @@ maps.look_right_pose={{8,1},{9,1}}
 maps.look_down_pose={{11,1},{12,1}}
 maps.look_up_pose={{13,1},{14,1}}
 maps.mouth_up_pose={{49,1}}
+maps.mouth_down_pose={{50,1}}
+maps.jaw_up_pose={{51,1}}
+maps.jaw_left_pose={{47,1}}
+maps.jaw_right_pose={{48,1}}
+maps.c_nose_wrinkler_pose={{23,1},{24,1}}
+maps.phoneme_mbp_pose={{45,1},{46,1},{177,1},{178,1}}
+maps.phoneme_ch_pose={{43,.6},{44,.6},{37,.3},{38,.3}}
+maps.phoneme_fv_pose={{59,.65},{29,.35},{30,.35}}
 maps.phoneme_oo_pose={{43,1},{44,1},{175,.65},{176,.65}}
 for side,offset in pairs({l=0,r=1}) do
     for key,id in pairs({blink=1,wide=3,brow_down=17,brow_up=21,smile=33,frown=39,
-        lip_corner_narrow=43,lip_corner_wide=37,lower_lip_down=41,lower_lip_up=45,upper_lip_lower=177}) do
+        lip_corner_narrow=43,lip_corner_wide=37,lower_lip_down=41,lower_lip_up=45,upper_lip_lower=177,
+        upper_lip_raiser=29,squint_inner=5,squeeze=5,upperliddown=1,brow_squeeze_in=15,
+        brow_inner=19,cheek_up=109,sneer=23,dimple=35,puff=78,look_up=13,look_down=11}) do
         maps[side..'_'..key..'_pose']={{id+offset,1}}
     end
+    maps[side..'_look_left_pose']={{7+offset,1}}
+    maps[side..'_look_right_pose']={{9+offset,1}}
 end
 
 -- On OtomoFace, 31/32 lift the corners, 33/34 widen the muzzle and

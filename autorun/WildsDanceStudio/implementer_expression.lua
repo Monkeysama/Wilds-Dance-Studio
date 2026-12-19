@@ -55,6 +55,16 @@ shapes.jaw_open_pose={jawOpen=1}
 shapes.c_glabella_down_pose={browBring=1}
 shapes.c_glabella_up_pose={browInnerUp=1}
 shapes.mouth_up_pose={['mouthMove.up']=1}
+shapes.mouth_down_pose={['mouthMove.down']=1}
+shapes.jaw_up_pose={chinRaise=1}
+shapes.jaw_left_pose={['mouthMove.left']=1}
+shapes.jaw_right_pose={['mouthMove.right']=1}
+shapes.jaw_forward_pose={jawForward=1}
+shapes.tongue_forward_pose={tongueOut=1}
+shapes.c_nose_wrinkler_pose={sneer=1}
+shapes.phoneme_mbp_pose={press=1,lipsTogether=1}
+shapes.phoneme_ch_pose={funnel=.6,stretch=.3}
+shapes.phoneme_fv_pose={lowerLipRoll=.65,upperLipUp=.35}
 shapes.phoneme_oo_pose={funnel=1,funnelTogether=.65}
 shapes.look_left_pose={eyeLookOutLeft=1,eyeLookInRight=1}
 shapes.look_right_pose={eyeLookInLeft=1,eyeLookOutRight=1}
@@ -64,8 +74,17 @@ shapes.eye_convergence_pose={eyeLookInLeft=1,eyeLookInRight=1}
 for _,side in ipairs({'L','R'}) do
     for key,signal in pairs({blink='blink',wide='eyeWide',brow_down='browDown',brow_up='browOuterUp',
         smile='smile',frown='frown',lip_corner_narrow='funnel',lip_corner_wide='stretch',
-        lower_lip_down='lowerLipDown',lower_lip_up='press',upper_lip_lower='lipsTogether'}) do
+        lower_lip_down='lowerLipDown',lower_lip_up='press',upper_lip_lower='lipsTogether',
+        upper_lip_raiser='upperLipUp',squint_inner='eyeSquint',squeeze='eyeSquint',
+        upperliddown='blink',brow_squeeze_in='browBring',brow_inner='browInnerUp',
+        cheek_up='cheekSquint',sneer='sneer',dimple='dimple',puff='puff'}) do
         shapes[side:lower()..'_'..key..'_pose']={[signal..'.'..side]=1}
+    end
+    local suffix=side=='L' and 'Left' or 'Right'
+    for _,dir in ipairs({'Up','Down','Left','Right'}) do
+        local eye=dir
+        if dir=='Left' or dir=='Right' then eye=dir==suffix and 'Out' or 'In' end
+        shapes[side:lower()..'_look_'..dir:lower()..'_pose']={['eyeLook'..eye..suffix]=1}
     end
 end
 
@@ -85,6 +104,15 @@ local function index_channels(api)
         if not node or (tonumber(node.k) or 1)<=0 then return end
         -- A dedicated control wins over a secondary input to a composite.
         if node.s and (primary or not signals[node.s]) then signals[node.s]=name end
+        if node.eye then
+            -- SKS gaze nodes use signed eye angles. Positive yaw is actor left.
+            local positive=(node.sign or 1)>0
+            local left=node.eye=='L'
+            local direction=node.axis=='pitch' and (positive and 'Up' or 'Down')
+                or (positive==left and 'Out' or 'In')
+            local key='eyeLook'..direction..(left and 'Left' or 'Right')
+            signals[key]=name
+        end
         -- Ignore conditional products and differences (e.g. 1 - blink).
         for _,child in ipairs(node.sum or node.min or node.max or {}) do index(child,name) end
     end
@@ -128,6 +156,15 @@ local function fallback_signals(keys)
     pair('browOuterUp','browOuterUpLeft','browOuterUpRight')
     pair('lowerLipDown','mouthLowerDownLeft','mouthLowerDownRight')
     pair('press','mouthPressLeft','mouthPressRight')
+    pair('upperLipUp','mouthUpperUpLeft','mouthUpperUpRight')
+    pair('cheekSquint','cheekSquintLeft','cheekSquintRight')
+    pair('sneer','noseSneerLeft','noseSneerRight')
+    pair('dimple','mouthDimpleLeft','mouthDimpleRight')
+    signals['mouthMove.left']=keys.jawleft or keys.mouthleft
+    signals['mouthMove.right']=keys.jawright or keys.mouthright
+    signals.jawForward=keys.jawforward
+    signals.tongueOut=keys.tongueout
+    signals.lowerLipRoll=keys.mouthrolllower
     for _,direction in ipairs({'In','Out','Up','Down'}) do
         for _,side in ipairs({'Left','Right'}) do
             local name='eyeLook'..direction..side
@@ -145,6 +182,9 @@ local function fallback_signals(keys)
 end
 
 local function targets(source,keys,profile,fallback,arkit)
+    -- A shared horizontal iris control cannot drive the eyes toward each other.
+    if source=='eye_convergence_pose' and profile.eyeLookInLeft
+        and profile.eyeLookInLeft==profile.eyeLookOutRight then return end
     local exact=keys[normalize(source)]
     if source=='い２' then exact=exact or keys['い2'] end
     source=variants[source] or source
