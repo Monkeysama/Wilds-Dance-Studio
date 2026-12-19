@@ -51,6 +51,24 @@ local dedicated={
     ['笑い']=true,['真面目']=true,['にこり']=true,
 }
 
+shapes.jaw_open_pose={jawOpen=1}
+shapes.c_glabella_down_pose={browBring=1}
+shapes.c_glabella_up_pose={browInnerUp=1}
+shapes.mouth_up_pose={['mouthMove.up']=1}
+shapes.phoneme_oo_pose={funnel=1,funnelTogether=.65}
+shapes.look_left_pose={eyeLookOutLeft=1,eyeLookInRight=1}
+shapes.look_right_pose={eyeLookInLeft=1,eyeLookOutRight=1}
+shapes.look_up_pose={eyeLookUpLeft=1,eyeLookUpRight=1}
+shapes.look_down_pose={eyeLookDownLeft=1,eyeLookDownRight=1}
+shapes.eye_convergence_pose={eyeLookInLeft=1,eyeLookInRight=1}
+for _,side in ipairs({'L','R'}) do
+    for key,signal in pairs({blink='blink',wide='eyeWide',brow_down='browDown',brow_up='browOuterUp',
+        smile='smile',frown='frown',lip_corner_narrow='funnel',lip_corner_wide='stretch',
+        lower_lip_down='lowerLipDown',lower_lip_up='press',upper_lip_lower='lipsTogether'}) do
+        shapes[side:lower()..'_'..key..'_pose']={[signal..'.'..side]=1}
+    end
+end
+
 local function normalize(name) return name:lower():gsub('[%s_.-]','') end
 
 local function index_channels(api)
@@ -106,6 +124,16 @@ local function fallback_signals(keys)
     pair('smile','mouthSmileLeft','mouthSmileRight')
     pair('frown','mouthFrownLeft','mouthFrownRight')
     pair('browBring','browDownLeft','browDownRight')
+    pair('browDown','browDownLeft','browDownRight')
+    pair('browOuterUp','browOuterUpLeft','browOuterUpRight')
+    pair('lowerLipDown','mouthLowerDownLeft','mouthLowerDownRight')
+    pair('press','mouthPressLeft','mouthPressRight')
+    for _,direction in ipairs({'In','Out','Up','Down'}) do
+        for _,side in ipairs({'Left','Right'}) do
+            local name='eyeLook'..direction..side
+            signals[name]=keys[name:lower()]
+        end
+    end
     signals.browInnerUp=keys.browinnerup
     signals.blink=keys.vrcblink or keys.eyemabataki
     signals.funnel=keys.mouthfunnel or keys.mouthpucker or keys.mouthu1 or keys.mouthu
@@ -138,6 +166,9 @@ local function targets(source,keys,profile,fallback,arkit)
             bound=true
         else
             signals=fallback
+            if signal=='funnel.L' or signal=='funnel.R' then
+                if fallback.funnel then add(fallback.funnel,gain) end
+            end
             left,right=fallback[signal..'.L'],fallback[signal..'.R']
         end
         if left and right then

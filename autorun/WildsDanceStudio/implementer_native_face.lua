@@ -21,6 +21,24 @@ local maps={
 }
 maps['い２']=maps['い']
 
+-- Fortnite's facial curves are independent on each side of the face.
+maps.jaw_open_pose={{52,1}}
+maps.c_glabella_down_pose={{15,1},{16,1}}
+maps.c_glabella_up_pose={{19,1},{20,1}}
+maps.eye_convergence_pose={{9,1},{10,1}}
+maps.look_left_pose={{7,1},{10,1}}
+maps.look_right_pose={{8,1},{9,1}}
+maps.look_down_pose={{11,1},{12,1}}
+maps.look_up_pose={{13,1},{14,1}}
+maps.mouth_up_pose={{49,1}}
+maps.phoneme_oo_pose={{43,1},{44,1},{175,.65},{176,.65}}
+for side,offset in pairs({l=0,r=1}) do
+    for key,id in pairs({blink=1,wide=3,brow_down=17,brow_up=21,smile=33,frown=39,
+        lip_corner_narrow=43,lip_corner_wide=37,lower_lip_down=41,lower_lip_up=45,upper_lip_lower=177}) do
+        maps[side..'_'..key..'_pose']={{id+offset,1}}
+    end
+end
+
 -- On OtomoFace, 31/32 lift the corners, 33/34 widen the muzzle and
 -- 37/38 lower the corners. A full jaw input opens by about 39 degrees.
 -- The upper lids still expose the iris at the native input maximum.

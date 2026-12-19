@@ -21,6 +21,23 @@ class MediaTests(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("package.path=base..';'..package.path; Camera=require('WildsDanceStudio.implementer_camera')")
 
+    def test_fortnite_face_preserves_asymmetric_curves(self):
+        self.lua.execute("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local keys={{name='mouthSmileLeft'},{name='mouthSmileRight'},{name='eyeBlinkLeft'},
+                {name='eyeBlinkRight'},{name='jawOpen'},{name='eyeLookInLeft'},{name='eyeLookOutRight'}}
+            ShapeKeySystemAPI={is_ready=function()return true end,channels=function()return keys end,
+                get=function()end,set=function()return true end}
+            local t=E.open({tracks={l_blink_pose={{0,1},{1,0}},r_blink_pose={{0,0}},
+                l_smile_pose={{0,.1}},r_smile_pose={{0,.8}},jaw_open_pose={{0,.3}},
+                look_right_pose={{0,.7}}}})
+            E.apply(t,.25,0)
+            local a=t.applied
+            assert(a.eyeBlinkLeft==.75 and a.eyeBlinkRight==0)
+            assert(a.mouthSmileLeft==.1 and a.mouthSmileRight==.8 and a.jawOpen==.3)
+            assert(a.eyeLookInLeft==.7 and a.eyeLookOutRight==.7)
+        """)
+
     def test_sks_profile_combines_visemes_and_independent_eyes(self):
         self.lua.execute("""
             local E=require('WildsDanceStudio.implementer_expression')
