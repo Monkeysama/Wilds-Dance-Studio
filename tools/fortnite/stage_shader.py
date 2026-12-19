@@ -32,7 +32,9 @@ void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Tar
                        '        float4 vout=float4((strength*c+white)*color.a,saturate(cover*color.a));',
                        f'        result=lerp(result,vout,1-step(.5,abs(shape-{number}))); }}'])
     result.append('''
-    float3 tex=BaseDielectricMap.SampleLevel(BilinearWrap,uv,0).rgb;
+    // The mesh writer flips GLB V. Restore the atlas coordinates only for
+    // prop textures, leaving StageLight's procedural quad space unchanged.
+    float3 tex=BaseDielectricMap.SampleLevel(BilinearWrap,float2(uv.x,1-uv.y),0).rgb;
     float3 prop=lerp(1,tex,params[8].w)*color.rgb;
     // INTERPOLATOR0.xyz carries the world normal. Keep untextured props
     // legible in both the white studio and dark stages.

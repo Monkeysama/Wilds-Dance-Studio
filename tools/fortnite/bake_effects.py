@@ -2,7 +2,7 @@
 
 Generate the fragment with stage_shader.py using the project's StageLight.shader.
 Use the same ExpTransparent splice as build_effect.py, naming the result
-StageLit.mmtr.240906211 in natives/STM/Art/WildsDanceStudio/Fortnite.
+StageSurface.mmtr.240906211 in natives/STM/Art/WildsDanceStudio/Fortnite.
 """
 import argparse
 import importlib
@@ -40,7 +40,7 @@ class Art:
         from png_to_tex import convert
         preset = self.Preset(Path(__file__).resolve().parents[2]/'natives/STM/Art/WildsDanceStudio/Nocturne/sweep.mdf2.45')
         mat = preset.add('Concert')
-        mat.master = self.path+'StageLit.mmtr'
+        mat.master = self.path+'StageSurface.mmtr'
         mat.props.update(ColorParam=[0,0,0,1], Emissive_Intensity=[.36],
                          VFX_Param1=[0,0,0,0], VFX_Param2=[1,1,1,1])
         if png:
