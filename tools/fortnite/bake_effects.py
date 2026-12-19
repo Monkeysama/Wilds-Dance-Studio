@@ -2,7 +2,7 @@
 
 Generate the fragment with stage_shader.py using the project's StageLight.shader.
 Use the same ExpTransparent splice as build_effect.py, naming the result
-Stage.mmtr.240906211 in natives/STM/Art/WildsDanceStudio/Fortnite.
+StageLit.mmtr.240906211 in natives/STM/Art/WildsDanceStudio/Fortnite.
 """
 import argparse
 import importlib
@@ -40,7 +40,7 @@ class Art:
         from png_to_tex import convert
         preset = self.Preset(Path(__file__).resolve().parents[2]/'natives/STM/Art/WildsDanceStudio/Nocturne/sweep.mdf2.45')
         mat = preset.add('Concert')
-        mat.master = self.path+'Stage.mmtr'
+        mat.master = self.path+'StageLit.mmtr'
         mat.props.update(ColorParam=[0,0,0,1], Emissive_Intensity=[.36],
                          VFX_Param1=[0,0,0,0], VFX_Param2=[1,1,1,1])
         if png:
@@ -53,8 +53,12 @@ class Art:
                     slot[1] = self.path+name+'.tex'
         preset.write(self.directory/(name+'.mdf2.45'))
 
-    def write(self, name, xyz, uv, faces):
+    def write(self, name, xyz, uv, faces, normals=None, tangents=None):
         model = mesh(self.parsed, xyz, uv, faces)
+        if normals is not None:
+            part = model.mainMeshLODList[0].visconGroupList[0].subMeshList[0]
+            part.normalList = normals
+            part.tangentList = np.rint(tangents.clip(-1, 1)*127).astype(np.int8)
         result = self.writer.ParsedREMeshToREMesh(model, 241111606)
         self.writer.writeREMesh(result, str(self.directory/(name+'.mesh.241111606')))
 
@@ -85,6 +89,8 @@ class Art:
                 self.material(tag, data[offset:offset+view['byteLength']])
             at = part['attributes']
             xyz = array(at['POSITION'], 3)
+            normals = array(at['NORMAL'], 3)
+            tangents = array(at['TANGENT'], 4)
             uv = array(at['TEXCOORD_0'], 2)
             faces = array(part['indices'], 1).reshape(-1, 3)
             # Carry rigid components on their animated joints. Assign each
@@ -99,7 +105,8 @@ class Art:
             for bone in np.unique(joint):
                 indices, local = np.unique(faces[joint == bone], return_inverse=True)
                 name = tag+'b'+str(bone)
-                self.write(name, xyz[indices], uv[indices], local.reshape(-1, 3))
+                self.write(name, xyz[indices], uv[indices], local.reshape(-1, 3),
+                           normals[indices], tangents[indices])
                 parts.append((int(bone), name, tag if tex is not None else 'Stage'))
         self.models[file] = parts
         return parts
