@@ -22,6 +22,48 @@ class LayoutTests(unittest.TestCase):
             end}
         """)
 
+    def test_base_install_keeps_original_stages_without_local_room_pack(self):
+        self.lua.execute("""
+            local name='WildsDanceStudio.preview_room'
+            package.loaded[name]=nil
+            package.preload[name]=function() error('room module not installed') end
+            package.loaded['WildsDanceStudio.formation']=nil
+            local base=require('WildsDanceStudio.formation')
+            assert(not base.preview and #base.stages==12)
+            for i,name in ipairs(base.stages) do assert(F.stages[i]==name) end
+        """)
+
+    def test_preview_framing_preserves_custom_cameras(self):
+        self.lua.execute("""
+            local scene={name='Dark stage'}
+            local key={time=0,pos={0,1.24,4.25},rot={0,1,-.022,0},fov=36}
+            local raw={source='unity',frames={key}}
+            local plan={studio_height=1,frames={{}}}
+            local function radius()
+                F.preview.frame(scene,plan,raw)
+                local f=plan.frames[1]
+                assert(f.fov==32)
+                return f.p.z/math.cos(math.rad(6))
+            end
+            assert(math.abs(radius()-6.05)<.001)
+            assert(not plan.studio_height)
+            scene.name='Blue preview'
+            local plain=radius()
+            scene.has_fx=true
+            assert(radius()>plain)
+            key.pos[3]=8
+            assert(math.abs(radius()-8)<.001)
+            plan.frames[1]={}
+            plan.studio_height=1
+            key.rot[3]=-.05
+            F.preview.frame(scene,plan,raw)
+            assert(not plan.frames[1].p and plan.studio_height==1)
+            key.rot[3]=-.022
+            raw.frames[2]=key
+            F.preview.frame(scene,plan,raw)
+            assert(not plan.frames[1].p)
+        """)
+
     def test_all_layouts_have_separate_centred_places_and_turn_with_hunter(self):
         self.lua.execute("""
             for layout=1,#F.layouts do

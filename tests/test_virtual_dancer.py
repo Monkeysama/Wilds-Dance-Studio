@@ -30,7 +30,7 @@ function sdk.create_resource(kind,path)
     if kind:find('via.motion.',1,true) and not secondary then return end
     local theme,item=path:match('^Art/WildsDanceStudio/Scenes/(%a+)/([^/]+)$')
     local sets={Veranda=true,Festival=true,Dock=true,Rooftop=true,Garden=true,Dollhouse=true,Castle=true,
-        Sundown=true,Moonlit=true,Shared=true}
+        Sundown=true,Moonlit=true,Shared=true,DanceStudio=true}
     assert(sets[theme] and item:match('^%l+%d*%.m') or path=='Art/Model/Character/ch90/021/0000/ch90_021_0000.mesh' or
         kind=='via.character.CollisionShapePresetResource' and path=='Art/WildsDanceStudio/Scenes/Shared/floor.clsp' or
         path=='Art/Model/Character/ch90/021/0000/ch90_021_0000.mdf2' or
@@ -56,7 +56,7 @@ function create(name)
     local stage=name=='WDS Veranda' or name=='WDS Festival' or name=='WDS Dock'
         or name=='WDS Rooftop' or name=='WDS Garden'
         or name=='WDS Dollhouse' or name=='WDS Castle'
-        or name=='WDS Sundown' or name=='WDS Moonlit'
+        or name=='WDS Sundown' or name=='WDS Moonlit' or name=='WDS DanceStudio'
     local effect=stage or name:match('^WDS %l+%d* %d+$')
     local a=animal(raw)
     a.code=name;a.id=800+created
@@ -92,6 +92,14 @@ function create(name)
                 end
                 if m=='get_MaterialLinked' then return not unlinked end
                 if m=='get_Material' then return mesh.set_Material end
+                if name=='WDS DanceStudio' then
+                    if m=='getMaterialVariableNum' then return 9 end
+                    if m=='getMaterialVariableName' and y>=3 then
+                        return ({'Ripple_Emit_Pos','Ripple_Color','Detail_Color_R','Detail_Color_G',
+                            'Detail_Color_B','Detail_Color_A'})[y-2]
+                    end
+                    if m=='setMaterialFloat4' then mesh[y]=z;return end
+                end
                 if effect or name=='WDS Nocturne' or name=='WDS White Studio' or name:match('Studio Shade') then
                     if m=='getMaterialVariableNum' then return 3 end
                     if m=='getMaterialVariableName' then

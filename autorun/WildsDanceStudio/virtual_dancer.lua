@@ -320,7 +320,7 @@ function M.prepare_studio(row,viewer,members,step_slots)
     m.material=holder(m,'via.render.MeshMaterialResource',shell..'.mdf2')
     -- Feathered alpha keeps the underlying grain, seams and reflections visible.
     local shade,shade_material
-    if row.theme or not row.night then
+    if (row.theme or not row.night) and (not row.preview or #members>1) then
         local shared='Art/WildsDanceStudio/Scenes/Shared/shade'
         shade=holder(m,'via.render.MeshResource',shared..'.mesh')
         shade_material=holder(m,'via.render.MeshMaterialResource',shared..'.mdf2')
@@ -329,7 +329,7 @@ function M.prepare_studio(row,viewer,members,step_slots)
     m.slots={}
     for i=1,#members do
         m.slots[i]={}
-        if shade then
+        if shade and (not row.preview or i>1) then
             m.slots[i].shade={name='WDS Studio Shade '..i,scene=m.scene,mesh=shade,material=shade_material,slot_name='Ambient'}
         end
     end
@@ -338,7 +338,8 @@ function M.prepare_studio(row,viewer,members,step_slots)
         members={table.unpack(members)}
         for i=#members+1,step_slots do members[i]={} end
     end
-    if row.theme then Sets.prepare(row,path,holder,members)
+    if row.preview then row.clearance=21
+    elseif row.theme then Sets.prepare(row,path,holder,members)
     elseif row.night then Nocturne.prepare(m,path,holder,members) end
 end
 
@@ -356,6 +357,7 @@ function M.studio_ready(row)
         if night then row.banks=Nocturne.bind(mesh) end
         if row.night then
             Nocturne.bind_light(mesh,part)
+            if row.preview and part==m then row.preview.bind(mesh,part) end
         elseif part==m then
             -- The gallery and its pendants share one mesh, with separate material slots.
             row.gallery={}
@@ -391,7 +393,7 @@ end
 local rims={
     Veranda={1,.50,.28},Garden={1,.56,.22},Rooftop={.33,.53,1},
     Dollhouse={.86,.55,1},Castle={1,.36,.09},Sundown={1,.62,.34},
-    Moonlit={.38,.62,1},Festival={1,.39,.22},Dock={.16,.66,1},
+    Moonlit={.38,.62,1},Festival={1,.39,.22},Dock={.16,.66,1},DanceStudio={.52,.90,1},
     Nocturne={.50,.32,1},['White studio']={.82,.91,1},
 }
 local lamps={
@@ -407,7 +409,7 @@ local function studio_lights(row,slot,i,output)
     local warm=theme=='Garden' or theme=='Veranda' or theme=='Sundown' or theme=='Castle'
     local colors={
         key=warm and {1,.88,.78} or {1,.94,.88},
-        fill=cool and {.77,.87,1} or theme=='Dollhouse' and {1,.86,.95} or {.93,.96,1},
+        fill=row.preview and {.59,.79,1} or cool and {.77,.87,1} or theme=='Dollhouse' and {1,.86,.95} or {.93,.96,1},
         rim=rims[theme or row.name],
     }
     local wide=slot.r>2.5 and (theme=='Dock' or theme=='Festival')
@@ -415,7 +417,7 @@ local function studio_lights(row,slot,i,output)
     local ev=m.exposure.fixed_ev
     if m.effects and m.exposure.auto~=m.exposure.mode then ev=ev-.85 end
     local power=slot.r>2.5 and 1.85 or 1.12
-    if theme then power=power*(theme=='Veranda' and 1.72 or theme=='Dock' and 1.61 or 1.56) end
+    if theme then power=power*(row.preview and .87 or theme=='Veranda' and 1.72 or theme=='Dock' and 1.61 or 1.56) end
     -- Use the actual lamp-to-torso distance so changing elevation does not
     -- also change exposure. Split the old frontal illumination across two lights.
     local base=2.0^ev*d*d*power*(row.night and 1.55 or 1)*.52
@@ -574,7 +576,8 @@ function M.show_studio(row,group,eye,offset,time,levels,camera_pose)
         row.size=depth/clearance
         xf:call('set_LocalScale',Vector3f.new(row.size,row.size,row.size))
     end
-    if row.theme then Sets.draw(row,go,group,time,levels,resolve,prefs,eye)
+    if row.preview then row.preview.draw(row,go,group,prefs,eye,offset)
+    elseif row.theme then Sets.draw(row,go,group,time,levels,resolve,prefs,eye)
     elseif row.night then Nocturne.draw(row,go,group,time,levels,resolve,prefs)
     elseif row.model.brightness~=prefs.stage_brightness or row.effects_level~=prefs.effect_brightness then
         local mesh=go:call('getComponent(System.Type)',sdk.typeof('via.render.Mesh'))

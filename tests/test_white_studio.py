@@ -609,6 +609,27 @@ class WhiteStudioTests(unittest.TestCase):
             end
         """)
 
+    def test_preview_rooms_switch_and_return(self):
+        self.lua.execute("""
+            Vector4f={new=function(x,y,z,w)return {x=x,y=y,z=z,w=w}end}
+            click('Back to hunter')
+            for i=13,14 do
+                imgui.combo=function(k)
+                    if k=='##Stage' then return true,i end
+                    return false,1
+                end
+                click('Stage setup');click('Dancers')
+                imgui.combo=function()return false,1 end
+                click('Play');warmup()
+                local obj=objects['WDS DanceStudio']
+                assert(obj.draw and not objects['WDS Studio Shade 1'])
+                assert(obj.mesh[3].z==(i==13 and 0 or 1))
+                assert(obj.mesh[4] and obj.mesh[5] and obj.mesh[8])
+                click('Stop');tick(time+.05);returned()
+                assert(not next(objects) and requests==releases)
+            end
+        """)
+
     def test_cancel_during_light_loading_keeps_hunter_visible(self):
         self.lua.execute("""
             click('Back to hunter');night();click('Play')

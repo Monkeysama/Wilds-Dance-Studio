@@ -136,7 +136,9 @@ class PlaybackControlsTest(unittest.TestCase):
             require('WildsDanceStudio.implementer_player')
             local read,send=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
             local state=read({lang='zh'})
-            assert(#state.rows==1 and #state.stages==12 and not read({revision=state.revision}).rows)
+            assert(#state.rows==1 and #state.stages==14 and not read({revision=state.revision}).rows)
+            assert(state.stages[12].name=='月夜花园' and state.stages[13].name=='深色舞台')
+            assert(state.stages[14].name=='蓝色预览')
             assert(send({cmd='global',key='midnight',value=true}).settings.midnight)
             menu=false
             assert(send({cmd='Play'}).busy);tick(0)

@@ -394,15 +394,21 @@ class LinkTests(unittest.TestCase):
     def test_stage_is_local_catalog_index_and_fixed_during_free_follow(self):
         self.lua.execute("""
             p.paused=true;p.loop=true
-            for stage=1,12 do
+            for stage=1,14 do
                 p.stage=stage
                 assert(S.receive(peer,S.packet(stage,1,10,p),10))
                 assert(peer.play.stage==stage and peer.play.paused and peer.play.loop)
-                p.stage=stage%12+1
+                p.stage=stage%14+1
                 assert(not S.receive(peer,S.packet(stage,2,10,p),10))
             end
-            p.stage=13
-            assert(not S.receive(peer,S.packet(13,1,10,p),10))
+            p.stage=15
+            assert(not S.receive(peer,S.packet(15,1,10,p),10))
+            local stages=require('WildsDanceStudio.formation').stages
+            stages[13],stages[14]=nil,nil
+            for stage=13,14 do
+                p.stage=stage
+                assert(not S.receive(peer,S.packet(16+stage,1,10,p),10))
+            end
         """)
 
     def test_three_seats_receive_stage_names_track_changes_and_readiness(self):
@@ -433,13 +439,17 @@ class LinkTests(unittest.TestCase):
             assert(math.abs(rig.cog.stage.y-96.9)<.001)
             plan.points[2].origin.x=30
             assert(not pcall(Room.place,rig,viewer,plan.points[2]))
-            for i,studio in ipairs({'Sunset Studio','Moonlit Garden'}) do
+            for i,studio in ipairs({'Sunset Studio','Moonlit Garden','Dark stage','Blue preview'}) do
                 assert(Room.configure(r,duet,1,1,{1,1,1},10+i))
                 assert(Room.plan(offer(2),viewer).studio==studio)
             end
-            assert(not Room.configure(r,duet,1,1,{1,1,1},13))
+            assert(not Room.configure(r,duet,1,1,{1,1,1},15))
             local msg=Room.offer(r,3)
             for n=0,#msg-1 do assert(not Room.read_offer(msg:sub(1,n),{duet})) end
+            local stages=require('WildsDanceStudio.formation').stages
+            stages[13],stages[14]=nil,nil
+            assert(not Room.read_offer(msg,{duet}))
+            assert(not Room.configure(r,duet,1,1,{1,1,1},13))
         """)
 
     def test_room_readiness_seats_and_disconnect(self):

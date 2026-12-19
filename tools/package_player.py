@@ -27,7 +27,8 @@ def modules(path=ENTRY,seen=None):
         seen.add(path)
         for name in re.findall(r"""(?:require\(|pcall\(require,\s*)['"]WildsDanceStudio\.([A-Za-z0-9_]+)""",
                                path.read_text(encoding='utf8')):
-            modules(ROOT/'autorun/WildsDanceStudio'/(name+'.lua'),seen)
+            if name!='preview_room':  # Installed with the local DanceStudio scenery pack.
+                modules(ROOT/'autorun/WildsDanceStudio'/(name+'.lua'),seen)
     return seen
 
 

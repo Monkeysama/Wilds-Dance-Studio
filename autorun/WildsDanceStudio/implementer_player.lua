@@ -554,6 +554,9 @@ local function start(request)
                 plan.anchor=s.formation.origin
                 if not group and not s.rig.cat and not s.rig.monster then
                     plan.studio_height=math.max(.75,plan.height)
+                    if s.studio.preview and s.entry.name:match('^Fortnite %- ') then
+                        s.studio.preview.frame(s.studio,plan,camera)
+                    end
                 end
             end
             return plan
@@ -934,6 +937,11 @@ local function prepare(request)
         local room=request.link_room or request.follow and request.follow.invite
         -- Free partners can join after the stage meshes have finished loading.
         local step_slots=request.link_stage and not room and (request.follow and 2 or Formation.limit)
+        if request.studio.theme=='DanceStudio' then
+            local score=request.concert and request.concert.score
+            request.studio.preview=Formation.preview
+            request.studio.has_fx=score and (score.effect=='JadeTowel' or score.peak>0)
+        end
         Virtual.prepare_studio(request.studio,request.viewer,room and room.seats or request.members,step_slots)
         return
     end
@@ -1092,7 +1100,7 @@ re.on_pre_application_entry('LockScene',function()
                 local time=s.time
                 if s.link_stage then Link.prepare_floor() end
                 local levels
-                if s.studio.night then
+                if s.studio.night and not s.studio.preview then
                     local audio=s.audio
                     if audio and audio.stream and audio.api.spectrum then
                         local delay=s.options.music_delay or 0

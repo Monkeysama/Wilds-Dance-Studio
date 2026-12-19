@@ -714,12 +714,14 @@ end
 
 local stages=Formation.stages
 M.themes={Sakura='Veranda',Jade='Festival',Eclipse='Dock',Rooftop='Rooftop',Garden='Garden',
-    Dollhouse='Dollhouse',['Pumpkin Castle']='Castle',['Sunset Studio']='Sundown',['Moonlit Garden']='Moonlit'}
+    Dollhouse='Dollhouse',['Pumpkin Castle']='Castle',['Sunset Studio']='Sundown',['Moonlit Garden']='Moonlit',
+    ['Dark stage']='DanceStudio',['Blue preview']='DanceStudio'}
 local descriptions={'Original location','Soft shadows and neutral light','Mirror floor and music spectrum',
     'Cherry boughs above a moonlit lake','Lantern festival above the city','Orbital dock and a rising planet',
     'Cafe lights above the city skyline','Sunset through the conservatory arches',
     'A lavender dollhouse with soft lights','Floating pumpkins and a moonlit iron gate',
-    'Sunset clouds and suspended lights','White roses and moonlight on wet stone'}
+    'Sunset clouds and suspended lights','White roses and moonlight on wet stone',
+    'Cyan ring and a fading grid','Blue backdrop with a soft central glow'}
 M.descriptions=descriptions
 local function stage(v,y)
     local w,cast=W.width,v.cast
