@@ -45,7 +45,7 @@ Click **Library → Refresh** after adding files. The player also scans the libr
 - **Unity motions** must be text-format Humanoid AnimationClips. The importer reads body and finger curves, root translation, and rotation. Extract `.anim` files from archives or `.unitypackage` files first. A single animation can keep its original name. If the folder has multiple clips, name the one you want `motion.anim`. Binary clips, Generic animations, hand-only clips, weighted tangents, and external constraints are unsupported.
 - **Music** can be an OGG, MP3, or WAV file with the same stem as a standalone motion. In a track folder, use `music.ogg`, `music.mp3`, or `music.wav`.
 - **Camera, expressions, and backgrounds** can use `camera.json`, `expression.json`, and `background.json`. VMD motions can include camera keys and facial expressions. A separate `camera.vmd` also works. For a preconverted motion, place `Song/motion.json` under the appropriate category.
-- **Track effects** load from `effects.json` in the song folder. The first supported effect, JadeTowel, requires the dance pack's `natives` files. The ring and spotlights follow the timeline even with music off. Set effect brightness to zero to hide them.
+- **Track effects and props** load from `effects.json` in the song folder. Keep the accompanying `stage.bin` if present and install the dance pack's `natives` files. Effects and props follow the dancer when you pause or seek. Effects still play with music off. Set effect brightness to zero to hide effects while keeping props visible.
 - **Multi-track VMD dances** can share one folder. Put `Motion 1.vmd`, `Motion 2.vmd`, `Cam.vmd`, and one soundtrack together. The library shows a single entry. Use two to six motion files numbered consecutively from 1. If `motion.vmd` is present, the player uses that file alone.
 
 ## Track credits
@@ -71,6 +71,8 @@ In **Library**, filter by source or search by name. The star toggles a favorite.
 **Playback order** applies to the filtered list. Choose **Once**, **In order**, **Repeat list**, or **Shuffle**. Shuffle avoids consecutive repeats when more than one track is available. **Loop** takes priority over the list order.
 
 A preconverted song can set `loopStart` in seconds at the top level of `motion.json`. With **Loop** on and the full track selected, the intro plays once. Playback then returns to that point at the end of each cycle. A custom range loops within its own boundaries. Choose **Restart** to hear the intro again.
+
+If one musical phrase spans several dance cycles, also set `scoreDuration` (full playback length) and `motionLoop` (dance loop start) in seconds. Motion and expressions return to `motionLoop` at the last animation frame. The music completes its phrase before looping back to `loopStart`.
 
 During playback, **Transport** replaces **Library**. Pause, seek, jump five seconds in either direction, restart, or switch tracks. Pause to step through individual frames. Enable **Settings → Playback shortcuts** to use the following controls. They are off by default.
 
