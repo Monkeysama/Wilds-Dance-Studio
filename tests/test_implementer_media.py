@@ -54,6 +54,67 @@ class MediaTests(unittest.TestCase):
             assert(t.applied.irisR==.3 and t.applied.irisL==.2)
         """)
 
+    def test_motion_cursor_is_independent_of_musical_phrase(self):
+        self.lua.execute("""
+            local Clip=require('WildsDanceStudio.implementer_clip')
+            local clip=Clip.open({fps=1,frameCount=2,scoreDuration=11.25,loopStart=.5,motionLoop=1,
+                bindMap={Hip={0,0,0,1}},boneList={'Hip'},frames={
+                    {time=0,bones={Hip={wpos={0,0,0}}}},
+                    {time=4,bones={Hip={wpos={0,4,0}}}}}})
+            local function check(t,y)
+                local _,offset=Clip.sample(clip,t,{})
+                assert(math.abs(offset.y-y)<.00001)
+            end
+            assert(clip.duration==11.25 and clip.motion_end==4)
+            check(.5,.5);check(4,1);check(7.25,1.25)
+            check(11.25,2.25);check(11.5,2.5)
+        """)
+
+    def test_stage_track_seeks_and_hides_bursts_without_hiding_props(self):
+        self.lua.execute("""
+            local row={}
+            local function part(index)
+                return {id=index,renderer=index,params='parameters',color='rgba',gain='power',
+                    call=function(self,op,a,b,c)
+                        if op=='get_Valid' then return true end
+                        if op:match('^get') then return self end
+                        if c then self[b]=c else self[op]=a end
+                    end,
+                    get_address=function(self)return self.id end}
+            end
+            local objects={part(1),part(2)}
+            package.loaded['WildsDanceStudio.virtual_dancer']={
+                prepare_effects=function(_,path,parts)
+                    for i,p in ipairs(parts)do
+                        for k,v in pairs(objects[i])do p[k]=v end
+                        p.name=i
+                    end
+                    row.model={effects=parts}
+                end,
+                effect_scene=function()return {call=function(_,_,i)return row.model.effects[i]end}end}
+            Vector3f={new=function(x,y,z)return {x=x,y=y,z=z}end}
+            Vector4f={new=function(...)return {...}end}
+            Quaternion={new=Vector4f.new}
+            sdk={typeof=function(t)return t end}
+            local pose=string.pack('<ffffffffff',1,2,3,0,0,0,1,1,1,1)
+            local fx=string.pack('<I4fffffffffffffff',1,0,0,0,0,0,0,1,1,1,8,.2,1,0,1,1)
+            function io.open(path,mode)
+                assert(path=='A/stage.bin' and mode=='rb')
+                return {read=function()return pose..pose..fx..string.pack('<I4',0)end,close=function()end}
+            end
+            local stage=require('WildsDanceStudio.stage_track')
+            stage.prepare(row,{props={{kind='prop',material='Stage',color={1,1,1}}},
+                frames=2,samples=2,peak=1,period=1},'A/effects.json')
+            local anchor={origin={x=5,y=2,z=1},yaw={w=1,x=0,y=0,z=0}}
+            local parts=row.model.effects
+            local function at(t,level) stage.draw(row,anchor,t,0,{effect_brightness=level},{}) end
+            at(0,100)
+            assert(parts[1].set_Position.x==6 and parts[2].parameters[2]==8)
+            at(.04,100);assert(parts[1].visible and not parts[2].visible)
+            at(0,100);assert(parts[2].visible)
+            at(0,0);assert(parts[1].visible and not parts[2].visible)
+        """)
+
     def test_sks_profile_combines_visemes_and_independent_eyes(self):
         self.lua.execute("""
             local E=require('WildsDanceStudio.implementer_expression')

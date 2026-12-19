@@ -1,5 +1,6 @@
 -- The score is sampled independently of volume and the live spectrum.
 local Virtual=require('WildsDanceStudio.virtual_dancer')
+local Stage=require('WildsDanceStudio.stage_track')
 local Q=require('WildsDanceStudio.body_foot_orientation')
 local M={}
 local sin,cos,floor=math.sin,math.cos,math.floor
@@ -11,7 +12,8 @@ local blue,beam,pool,ray={.002,.355,.73},{.01,.77,1},{.01,.16,.32},{.15,1,.9}
 local ground={w=math.sqrt(.5),x=math.sqrt(.5),y=0,z=0}
 local intensity={[0]=.68,.53,.72,.39,.46,.115}
 
-function M.prepare(row,score)
+function M.prepare(row,score,path)
+    if score and score.effect=='Stage' then return Stage.prepare(row,score,path) end
     assert(score and score.effect=='JadeTowel' and score.period>0 and #score.levels>0,'Invalid concert score')
     row.score=score
     local parts={{kind='ring'}}
@@ -37,7 +39,8 @@ local function energy(score,t)
     return a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,a[3]+(b[3]-a[3])*f
 end
 
-function M.draw(row,anchor,time,loops,options,eye)
+function M.draw(row,anchor,time,loops,options,eye,clip)
+    if row.data then return Stage.draw(row,anchor,time,loops,options,clip) end
     local score,parts=row.score,row.model.effects
     local t=time+loops*score.period
     local music=t-options.music_delay

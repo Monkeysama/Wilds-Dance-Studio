@@ -110,9 +110,14 @@ local function follow(f)
 end
 
 local function sample_time(s,now)
-    if s.seek and s.concert then s.concert.seek_loops=s.loops end
+    if s.seek then s.seek_loops=s.loops end
     if s.follow then return Sync.drive(s,now,Clock.sample) end
-    return Clock.sample(s,now)
+    local time=Clock.sample(s,now)
+    s.score_loops=s.first==0 and s.last==s.clip.duration and s.loops-(s.seek_loops or 0) or 0
+    if s.clip.motion_loop then
+        s.motion_offset=s.score_loops*(s.clip.duration-s.clip.loop_start)
+    end
+    return time
 end
 
 local function refresh(clean)
@@ -564,7 +569,7 @@ local function start(request)
 end
 
 local function sample_face(s,time,now)
-    time=math.max(0,time-s.options.expression_delay)
+    time=Clip.cursor(s.clip,math.max(0,time+(s.motion_offset or 0)-s.options.expression_delay))
     if s.expression then
         Expression.apply(s.expression,time,now)
         s.expression_status='SKS '..s.expression.status
@@ -638,7 +643,7 @@ local function drive(s,phase,shared,move)
             s.pose,s.position=pose,position
             if changed then report(s,'Returning') end
         else
-            local pose,offset,frame,world,f=Clip.sample(s.clip,s.time,s.rig.tracks or s.rig.channels,shared)
+            local pose,offset,frame,world,f=Clip.sample(s.clip,s.time+(s.motion_offset or 0),s.rig.tracks or s.rig.channels,shared)
             if s.camera or s.entry.tracks then s.camera_offset=(s.formation or s.entry.tracks) and {x=offset.x,y=offset.y,z=offset.z} or offset end
             if s.rig.monster then
                 s.pose,s.local_hip=Monster.pose(s.plant,pose,offset,frame,f)
@@ -781,6 +786,9 @@ local function on_phase(phase)
         local at=s.prepared_time or sample_time(s,now)
         if not at then finish('Leader stopped');return end
         s.time=at
+        if s.clip.motion_loop then
+            for _,a in ipairs(s.actors) do a.motion_offset=s.motion_offset end
+        end
         if s.has_face and not s.prepared_time then
             for _,a in ipairs(s.actors) do sample_face(a,s.time,now) end
         end
@@ -858,7 +866,10 @@ re.on_pre_application_entry('UpdateMotion',function()
         local now=os.clock()
         s.prepared_time=sample_time(s,now)
         if not s.prepared_time then finish('Leader stopped');return end
-        for _,a in ipairs(s.actors) do sample_face(a,s.prepared_time,now) end
+        for _,a in ipairs(s.actors) do
+            a.motion_offset=s.motion_offset
+            sample_face(a,s.prepared_time,now)
+        end
     end)
     if not ok then finish('Expression: '..tostring(err)) end
 end)
@@ -916,7 +927,7 @@ local function prepare(request)
     end
     if request.entry.effects and not request.concert then
         request.concert={}
-        Concert.prepare(request.concert,json.load_file(request.entry.effects))
+        Concert.prepare(request.concert,json.load_file(request.entry.effects),request.entry.effects)
         return
     end
     if request.studio and not request.studio.ready then
@@ -997,8 +1008,7 @@ local function update_scene(s)
             local go=camera and camera:call('get_GameObject')
             if go then eye=Q.vec(go:call('get_Transform'):call('get_Position')) end
         end
-        local loops=s.first==0 and s.last==s.clip.duration and s.loops-(s.concert.seek_loops or 0) or 0
-        Concert.draw(s.concert,anchor,s.time,loops,s.options,eye)
+        Concert.draw(s.concert,anchor,s.time,s.score_loops or 0,s.options,eye,s.clip)
     end
     if s.studio then return end
     for _,a in ipairs(s.actors) do

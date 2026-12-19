@@ -25,8 +25,13 @@ function M.open(data)
     assert(data and data.bindMap and data.boneList and data.frames,'Expected motion.json with bindMap, boneList and frames')
     assert(#data.frames==data.frameCount and #data.frames>=2 and data.fps>0,'Invalid frame count or rate')
     local frames=data.frames
-    local duration=frames[#frames].time
-    assert(frames[1].time==0 and duration>0 and duration<math.huge,'Invalid animation duration')
+    local ending=frames[#frames].time
+    local duration=data.scoreDuration or ending
+    assert(frames[1].time==0 and ending>0 and duration>0 and duration<math.huge,'Invalid animation duration')
+    if data.scoreDuration or data.motionLoop then
+        assert(data.loopStart and type(data.motionLoop)=='number'
+            and data.motionLoop>=0 and data.motionLoop<ending,'Invalid motion loop')
+    end
     if data.loopStart~=nil then
         assert(type(data.loopStart)=='number' and data.loopStart>=0 and data.loopStart<duration,'Invalid loop start')
     end
@@ -36,15 +41,24 @@ function M.open(data)
         offsets[key]=1+(i-1)*32
     end
     assert(inverse.Hip,'Missing Hip track')
-    return {frames=frames,duration=duration,loop_start=data.loopStart,fps=data.fps,keys=data.boneList,source_data=data,
+    return {frames=frames,duration=duration,loop_start=data.loopStart,motion_loop=data.motionLoop,
+        motion_end=ending,fps=data.fps,keys=data.boneList,source_data=data,
         inverse=inverse,offsets=offsets,origin=frames[1].bones.Hip.wpos,arm_geometry=data.armGeometry,
         hand_geometry=data.handGeometry,hand_contacts=data.handContacts,camera_rig=data.cameraRig}
+end
+
+-- A song can run for several dances, or wrap in the middle of one.
+function M.cursor(clip,time)
+    if clip.motion_loop and time>=clip.motion_end then
+        return clip.motion_loop+(time-clip.motion_end)%(clip.motion_end-clip.motion_loop)
+    end
+    return time
 end
 
 -- Locate by time, even when a slow game frame spans several source samples.
 function M.sample(clip,seconds,channels,shared)
     local frames=clip.frames
-    local t=math.max(0,math.min(seconds,clip.duration))
+    local t=math.max(0,math.min(M.cursor(clip,seconds),clip.motion_end or clip.duration))
     local i=math.min(#frames,math.floor(t*clip.fps)+1)
     while i>1 and frames[i].time>t do i=i-1 end
     while i<#frames and frames[i+1].time<=t do i=i+1 end
