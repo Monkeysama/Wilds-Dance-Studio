@@ -202,15 +202,62 @@ class MediaTests(unittest.TestCase):
             assert(released=='Wilds Dance Studio')
         """)
 
+    def test_concert_uses_the_score_and_keeps_spinning_across_the_loop(self):
+        self.lua.execute("""
+            local row={}
+            Vector3f={new=function(x,y,z)return {x=x,y=y,z=z}end}
+            Vector4f={new=function(...)return {...}end}
+            Quaternion={new=Vector4f.new}
+            sdk={typeof=function(t)return t end}
+            package.loaded['WildsDanceStudio.virtual_dancer']={
+                prepare_effects=function(_,path,parts)
+                    row.model={effects=parts}
+                    for i,p in ipairs(parts) do
+                        p.renderer,p.params,p.color,p.gain=i,'clock','color','gain'
+                        function p:get_address()return self.renderer end
+                        function p:call(method,value,key,data)
+                            if method:match('^get') then return self end
+                            if data then self[key]=data else self[method]=value end
+                        end
+                    end
+                end,
+                resolve_effect=function(p)return p end,
+            }
+            local concert=require('WildsDanceStudio.concert')
+            local options={music_delay=0,effect_brightness=100}
+            local anchor={origin={x=5,y=2,z=1},yaw={w=1,x=0,y=0,z=0}}
+            local eye={x=5,y=3,z=6}
+            concert.prepare(row,{effect='JadeTowel',start=1,period=8,levels={{1,0,0},{0,0,1}}})
+            local parts=row.model.effects
+            assert(#parts==60 and parts[1].kind=='ring')
+            concert.draw(row,anchor,0,0,options,eye)
+            assert(not parts[1].visible and not parts[3].visible and parts[55].visible)
+            concert.draw(row,anchor,1,0,options,eye)
+            assert(parts[1].clock[3]==1 and parts[30].visible and parts[41].visible)
+            local x=parts[3].set_Position.x
+            concert.draw(row,anchor,1,1,options,eye)
+            assert(parts[1].clock[1]==9 and parts[1].clock[3]==1 and parts[3].set_Position.x~=x)
+            concert.draw(row,anchor,3,1,options,eye)
+            assert(parts[1].clock[3]==.5 and parts[2].visible)
+            eye.z=-4
+            concert.draw(row,anchor,3,1,options,eye)
+            assert(not parts[2].visible and parts[1].visible)
+            options.effect_brightness=0
+            concert.draw(row,anchor,3,1,options,eye)
+            for _,p in ipairs(parts)do assert(p.set_DrawSelf==false) end
+        """)
+
     def test_music_priority_stays_inside_each_folder(self):
         self.lua.execute('''
             local Library=require('WildsDanceStudio.implementer_library')
             local dir='WildsDanceStudio/Songs/Unity/'
             fs={glob=function()return {dir..'A/motion.json',dir..'B/motion.json',
-                dir..'A/music.ogg',dir..'A/music.wav',dir..'B/music.mp3',dir..'B/music.wav'} end}
+                dir..'A/music.ogg',dir..'A/music.wav',dir..'B/music.mp3',dir..'B/music.wav',
+                dir..'A/effects.json'} end}
             local entries=Library.scan()
             assert(entries[1].music==dir..'A/music.ogg')
             assert(entries[2].music==dir..'B/music.mp3')
+            assert(entries[1].effects==dir..'A/effects.json' and not entries[2].effects)
         ''')
 
     def test_library_filters_are_literal_and_preserve_a_visible_selection(self):

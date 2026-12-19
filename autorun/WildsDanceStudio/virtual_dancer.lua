@@ -256,6 +256,48 @@ local function loading_viewer(m)
     return viewer,elapsed
 end
 
+-- A song can bring its own meshes even in the current scene. Share holders,
+-- but create one renderer per independently animated transform and material.
+function M.prepare_effects(row,path,parts)
+    local m={scene=assert(scene()):get_address(),viewer=assert(Rig.player()):get_address(),
+        start=os.clock(),resources={},effects=parts}
+    row.model=m
+    local meshes={}
+    local material=holder(m,'via.render.MeshMaterialResource',path..'Concert.mdf2')
+    for i,part in ipairs(parts) do
+        local kind=part.kind
+        meshes[kind]=meshes[kind] or holder(m,'via.render.MeshResource',path..kind..'.mesh')
+        part.name,part.scene='WDS Concert '..i,m.scene
+        part.mesh,part.material=meshes[kind],material
+    end
+end
+
+function M.effects_ready(row)
+    local viewer,elapsed=loading_viewer(row.model)
+    if not viewer then return false end
+    local ready=true
+    for _,part in ipairs(row.model.effects) do
+        if not part.ready then
+            local xf=load_mesh(part,viewer,1,elapsed)
+            if xf then
+                local mesh=xf:call('get_GameObject'):call('getComponent(System.Type)',sdk.typeof('via.render.Mesh'))
+                Background.display_only(mesh)
+                for i=0,mesh:call('getMaterialVariableNum',0)-1 do
+                    local key=mesh:call('getMaterialVariableName',0,i)
+                    if key=='VFX_Param1' then part.params=i end
+                    if key=='VFX_Param2' then part.color=i end
+                    if key=='Emissive_Intensity' then part.gain=i end
+                end
+                assert(part.params and part.color and part.gain,'Concert material unavailable')
+                part.ready=true
+            else ready=false end
+        end
+    end
+    return ready
+end
+
+M.resolve_effect=resolve
+
 -- A static shell follows the same hidden mesh / material sequence as wing parts.
 function M.prepare_studio(row,viewer,members,step_slots)
     local path='Art/WildsDanceStudio/'..(row.theme and 'Scenes/'..row.theme or (row.night and 'Nocturne' or 'WhiteStudio'))..'/'

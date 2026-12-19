@@ -109,6 +109,7 @@ function M.scan(imports)
             music=not pose and (row and row.music or folder['music.ogg'] or folder['music.mp3'] or folder['music.wav']),
             camera=row and row.camera or folder['camera.json'],
             expression=row and row.expression or folder['expression.json'],
+            effects=not pose and folder['effects.json'],
             background=row and row.background and true or folder['background.json']}
     end
     for _,row in ipairs(imports or {}) do

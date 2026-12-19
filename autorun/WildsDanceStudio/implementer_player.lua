@@ -3,6 +3,7 @@ local Cache=require('WildsDanceStudio.motion_cache')
 local Rig=require('WildsDanceStudio.implementer_rig')
 local Dancers=require('WildsDanceStudio.dancers')
 local Virtual=require('WildsDanceStudio.virtual_dancer')
+local Concert=require('WildsDanceStudio.concert')
 local VirtualFace=require('WildsDanceStudio.virtual_face')
 local Formation=require('WildsDanceStudio.formation')
 local Terrain=require('WildsDanceStudio.foot_terrain_probe')
@@ -109,6 +110,7 @@ local function follow(f)
 end
 
 local function sample_time(s,now)
+    if s.seek and s.concert then s.concert.seek_loops=s.loops end
     if s.follow then return Sync.drive(s,now,Clock.sample) end
     return Clock.sample(s,now)
 end
@@ -183,6 +185,10 @@ end
 
 local function release_media(s)
     local first_error
+    if s.concert then
+        local ok,err=pcall(Virtual.destroy,s.concert)
+        if ok then s.concert=nil else first_error=err end
+    end
     if s.background then
         local ok,err=pcall(Background.restore,s.background)
         if ok then s.background=nil;s.background_status='Stopped' else first_error=err end
@@ -483,6 +489,7 @@ local function start(request)
     if s.link_room or s.follow and s.follow.invite then framing=Link.position(s,transforms[1]) end
     current=s
     s.studio,request.studio=request.studio,nil
+    s.concert,request.concert=request.concert,nil
     if s.entry.pose then s.placement={x=0,y=0,z=0} end
     for i,a in ipairs(actors) do
         s.active_slot=i
@@ -579,6 +586,7 @@ end
 local function cancel_pending()
     if pending and Link and (pending.link_room or pending.follow) then Link.ended(pending) end
     if pending and pending.studio then Virtual.destroy(pending.studio) end
+    if pending and pending.concert then Virtual.destroy(pending.concert) end
     if pending and pending.panel then Background.release(pending.panel) end
     for _,m in ipairs(pending and pending.members or {}) do
         if m.dancer and m.dancer.virtual then Virtual.destroy(m.dancer) end
@@ -715,6 +723,13 @@ local function on_phase(phase)
             return
         end
         if request.link_stage then assert(Link.session==request.link_stage,'Room closed') end
+        if request.concert and not request.concert.ready then
+            if Virtual.effects_ready(request.concert) then
+                request.concert.ready=true
+                request.measured=nil
+            end
+            return
+        end
         if request.studio and not request.studio.ready then
             assert(request.link_stage or Dancers.solo(),'Solo only')
             if Virtual.studio_ready(request.studio) then request.measured=nil end
@@ -899,6 +914,11 @@ local function prepare(request)
             request.active_slot=nil
         end
     end
+    if request.entry.effects and not request.concert then
+        request.concert={}
+        Concert.prepare(request.concert,json.load_file(request.entry.effects))
+        return
+    end
     if request.studio and not request.studio.ready then
         local room=request.link_room or request.follow and request.follow.invite
         -- Free partners can join after the stage meshes have finished loading.
@@ -965,6 +985,21 @@ end
 
 local function update_scene(s)
     if s.placement then update_placement(s) end
+    if s.concert and not s.end_rendered then
+        local anchor=s.stage or s.formation and s.formation.points[s.link_seat or 1]
+        if not anchor then
+            local actor=assert(Dancers.resolve(s.dancer),'Dancer unavailable')
+            anchor={origin=Q.vec(actor:call('get_Position')),yaw=Q.quat(actor:call('get_Rotation'))}
+        end
+        local eye=s.camera and s.camera.last and s.camera.last.p
+        if not eye then
+            local camera=sdk.get_primary_camera()
+            local go=camera and camera:call('get_GameObject')
+            if go then eye=Q.vec(go:call('get_Transform'):call('get_Position')) end
+        end
+        local loops=s.first==0 and s.last==s.clip.duration and s.loops-(s.concert.seek_loops or 0) or 0
+        Concert.draw(s.concert,anchor,s.time,loops,s.options,eye)
+    end
     if s.studio then return end
     for _,a in ipairs(s.actors) do
         local xf=a.plant and Dancers.resolve(a.dancer)
