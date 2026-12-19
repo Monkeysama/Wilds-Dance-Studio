@@ -246,12 +246,12 @@ class LibraryTests(unittest.TestCase):
             assert(config.language=='en')
         """)
 
-    def test_playlist_starts_only_after_restore_and_stop_cancels(self):
+    def test_playlist_keeps_motion_paused_between_songs_and_stop_cancels(self):
         self.lua.execute("""
             click('Favorite');click('Add to playlist');choose('Dance','b');click('Add to playlist')
             choose('Source','Playlist');choose('Dance','a');choose('Playback order','Repeat list')
             click('Play');tick(.1);tick(1.2);tick(1.3)
-            assert(report:find('Completed | Restored',1,true) and motion.value==0)
+            assert(report:find('\\nb\\n') and motion.value==1,report)
             assert(callbacks.gui()==false and changes==1 and not menu)
             tick(1.8);tick(1.9);assert(report:find('\\nb\\n') and motion.value==1)
             assert(callbacks.gui()==false and changes==1 and not menu)

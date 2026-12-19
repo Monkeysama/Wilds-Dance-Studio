@@ -255,7 +255,9 @@ local function restart_leg_ik(transform,cog,cat)
     end
 end
 
-function M.restore(rig,transform)
+-- A song change needs the original joint transforms for calibration, but the
+-- native animation and leg IK must remain suspended until the final stop.
+function M.restore_pose(rig,transform)
     local same_target=M.matches(transform,rig.target)
     if not same_target then rig.replaced=true end
     rig.restart_leg_ik=rig.restart_leg_ik or (rig.cog and rig.cog.touched)
@@ -274,6 +276,10 @@ function M.restore(rig,transform)
     end
     -- Do not resume native animation over an incompletely restored live pose.
     if failure then error(failure,0) end
+end
+
+function M.restore(rig,transform)
+    M.restore_pose(rig,transform)
     if next(rig.motion) then
         local live=assert(Motion.current(transform))
         for _,item in ipairs(live.items) do

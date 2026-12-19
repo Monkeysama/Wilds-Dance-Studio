@@ -429,7 +429,7 @@ class DuoPlaybackTests(unittest.TestCase):
             assert(report:find('Solo only'),report)
         """)
 
-    def test_switch_song_rechecks_the_entire_group_in_the_gap(self):
+    def test_switch_song_keeps_the_group_and_rechecks_all_targets_before_writing(self):
         self.lua.execute("""
             fs.glob=function(p)
                 if p:find('Songs') then return {'WildsDanceStudio/Songs/Unity/See Tinh/motion.json','WildsDanceStudio/Songs/Unity/Song B/motion.json'} end
@@ -437,14 +437,20 @@ class DuoPlaybackTests(unittest.TestCase):
             end
             require('WildsDanceStudio.return_input').poll=function()return false end
             click('Refresh');pair()
-            click('Next');tick(.25);returned()
-            time=.7;tick(.8)
+            local before=group()[1].formation
+            click('Next');tick(.25)
             assert(group() and #group()==2 and report:find('Song B'),report)
-            click('Previous');tick(.9);returned()
-            local count=writes
+            assert(group()[1].formation==before and npc.rate==0 and motion.value==1 and npc_motion.value==1)
+            click('Previous');tick(.4)
+            assert(group()[1].formation==before and report:find('See Tinh'),report)
+            click('Stop');tick(.5);returned()
+            click('Play');tick(.6);assert(group())
+            click('Next')
             npc.context.id=98
-            time=1.6;tick(1.7)
-            assert(not group() and writes==count and npc_motion.value==0)
+            npc_joints.COG.p.x=17
+            tick(.7)
+            assert(not group() and npc_joints.COG.p.x==17 and motion.value==0)
+            assert(report:find('Dancer unavailable'),report)
         """)
 
     def test_reused_member_stops_without_writing_replacement(self):
@@ -538,6 +544,22 @@ class ModelGroupTests(unittest.TestCase):
     def setUp(self):
         test_virtual_dancer.VirtualDancerTest.setUp(self)
         self.lua.execute(DUO+MULTI_MODELS)
+
+    def test_song_change_keeps_virtual_cast_until_stop(self):
+        self.lua.execute("""
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=3,name='a',path='a'},{source=3,name='b',path='b'}}end
+            click('Library');click('Refresh');click('Dancers')
+            click('Member 2');pick_model('Em0021')
+            click('Play');load(2);tick(time+.05)
+            local a,b=objects[first],objects[second]
+            click('Next');tick(time+.05);tick(time+.05)
+            assert(group() and group()[1].name=='b' and #group()==2,last_error or report)
+            assert(not viewer.draw and a==objects[first] and b==objects[second] and a.draw and b.draw)
+            assert(created==2 and destroyed==0 and releases==0)
+            click('Stop');tick(time+.05);returned()
+            assert(not next(objects) and destroyed==2 and releases==4)
+        """)
 
     def test_sequential_models_use_distinct_poses_and_stop_together(self):
         self.lua.execute("""

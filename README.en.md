@@ -74,7 +74,11 @@ A preconverted song can set `loopStart` in seconds at the top level of `motion.j
 
 If one musical phrase spans several dance cycles, also set `scoreDuration` (full playback length) and `motionLoop` (dance loop start) in seconds. Motion and expressions return to `motionLoop` at the last animation frame. The music completes its phrase before looping back to `loopStart`.
 
-During playback, **Transport** replaces **Library**. Pause, seek, jump five seconds in either direction, restart, or switch tracks. Pause to step through individual frames. Enable **Settings → Playback shortcuts** to use the following controls. They are off by default.
+During playback, **Transport** replaces **Library**. Pause, seek, jump five seconds in either direction, restart, or switch tracks. Pause to step through individual frames.
+
+Selecting another song, skipping tracks, or advancing through a playlist keeps the current set, lights, and dancers in place. Motion, music, expressions, props, and effects switch when the new track is ready. Free and fixed cameras keep their positions. A track camera follows the new song's shots. Changing stages reloads the set.
+
+Enable **Settings → Playback shortcuts** to use the following controls. They are off by default.
 
 | Action | Keyboard | Controller |
 |---|---|---|

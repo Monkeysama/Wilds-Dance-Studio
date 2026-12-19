@@ -70,22 +70,43 @@ local function studio(name)
     if name and name~='Current scene' then return {name=name,night=name~='White studio',theme=Panel.themes[name]} end
 end
 
-local function play(i)
-    index=i
-    local entry=entries[index]
-    options=Controls.select(entry,options)
-    pending={members=Formation.members(cast),path=entry.path,name=entry.name,entry=entry,options=options,music=options.music and entry.music,
-        studio=studio(cast.studio),
-        camera=options.camera and entry.camera,expression=options.expression and entry.expression,
-        background=options.background and entry.background}
-    for i,member in ipairs(pending.members) do
-        if member.dancer and member.dancer.virtual then pending.loading_slot=i;break end
+local function play(i,keep)
+    local entry=entries[i]
+    local opt=Controls.select(entry,options)
+    pending={members={},path=entry.path,name=entry.name,entry=entry,options=opt,music=opt.music and entry.music,
+        camera=opt.camera and entry.camera,expression=opt.expression and entry.expression,
+        background=opt.background and entry.background}
+    if keep then
+        -- While the new track loads, only the playing song owns the set and
+        -- the cast. In particular, never measure standing height from a dance.
+        pending.swap,pending.studio,pending.viewer=i,current.studio,current.viewer
+        pending.link_stage,pending.body=current.link_stage,current.body
+        for j,a in ipairs(current.actors) do
+            pending.members[j]={seat=a.seat,dancer=a.dancer,target=a.rig.target,
+                ground=a.plant and a.plant.ground,origin=a.plant and not a.rig.cat and not a.rig.monster and a.plant.originY}
+        end
+    else
+        index,options=i,opt
+        pending.studio=studio(cast.studio)
+        pending.members=Formation.members(cast)
+        for j,member in ipairs(pending.members) do
+            if member.dancer and member.dancer.virtual then pending.loading_slot=j;break end
+        end
     end
     status='Loading '..entry.name
 end
 
+local function same_scene(s)
+    return not s.follow and not s.link_room and not s.end_rendered
+        and (s.studio and s.studio.name or nil)==cast.studio
+end
+
 local function skip(step)
-    if #entries<2 or current.recovery then return end
+    if #entries<2 or current.recovery or pending then return end
+    if same_scene(current) then
+        play(Library.next_index(index,#entries,Controls.global.order,step),true)
+        return
+    end
     current.skip=step
     pending={stop=true}
 end
@@ -188,7 +209,7 @@ local function report(s,message)
     pcall(fs.write,'WildsDanceStudio_status.txt',text)
 end
 
-local function release_media(s)
+local function release_media(s,keep)
     local first_error
     if s.concert then
         local ok,err=pcall(Virtual.destroy,s.concert)
@@ -198,7 +219,7 @@ local function release_media(s)
         local ok,err=pcall(Background.restore,s.background)
         if ok then s.background=nil;s.background_status='Stopped' else first_error=err end
     end
-    if s.studio then
+    if s.studio and not keep then
         local ok,err=pcall(function()
             Background.restore_exposure(s.studio.model)
             Virtual.destroy(s.studio)
@@ -217,7 +238,7 @@ local function release_media(s)
         end
     end
     local camera=s.camera or s.locked_view
-    if camera then
+    if camera and not keep then
         local ok,err=pcall(Camera.restore,camera)
         if ok then
             s.camera=nil;s.camera_status='Restored'
@@ -255,9 +276,11 @@ local function failure(err)
     return tostring(err)
 end
 
+local cancel_pending
 local function finish(reason)
     local s=current
     if not s then return end
+    if pending and pending.swap then cancel_pending() end
     PoseInput.stop()
     local slot=s.formation and s.active_slot
     if reason=='Completed' or reason=='Stopped' then slot=nil end
@@ -293,7 +316,8 @@ local function finish(reason)
     if slot then reason=at_slot(s.actors[slot].seat or slot,s.actors[slot].dancer,reason) end
     report(s,reason)
     if Link and not current then Link.ended(s) end
-    if not s.follow and not s.link_room and not current and (reason=='Completed | Restored' or (s.skip and reason=='Stopped | Restored')) then
+    if not s.follow and not s.link_room and not current and not s.advance_attempted
+        and (reason=='Completed | Restored' or (s.skip and reason=='Stopped | Restored')) then
         local next_index=Library.next_index(index,#entries,Controls.global.order,s.skip)
         if next_index and not importing then
             queued={index=next_index,targets={},viewer=s.viewer,after=os.clock()+.35}
@@ -443,13 +467,15 @@ local function bind_cast(request)
     s.follow=request.follow
     s.link_room=request.link_room
     s.link_stage=request.link_stage
-    s.actors=actors
+    s.actors,s.body=actors,request.body
     s.independent=tracks and not cast.unison and #actors>1
     if #actors>1 or request.studio then
         local viewer=Rig.player()
         assert(viewer and viewer:get_address()==request.viewer,'Hunter changed')
         local ok,read=pcall(Terrain.ground_reader)
-        if request.link_stage and (s.link_room or s.follow and s.follow.invite) then
+        if request.swap then
+            s.formation=current.formation
+        elseif request.link_stage and (s.link_room or s.follow and s.follow.invite) then
             s.formation,s.link_seat=Link.stage_plan(s,viewer)
         elseif s.follow then
             -- The saved solo cast may be a different set or include extra dancers.
@@ -469,14 +495,60 @@ local function bind_cast(request)
                 end
                 ground.read=function()return floor end
             end
-            if a.dancer and a.dancer.virtual then Virtual.place(a.dancer,s.formation.points[i].origin) end
+            if not request.swap and a.dancer and a.dancer.virtual then Virtual.place(a.dancer,s.formation.points[i].origin) end
         end
     end
     request.session,request.raw=s,raw
 end
 
+local function reset_pose(s)
+    local transforms={}
+    for i,a in ipairs(s.actors) do
+        local xf,context=Dancers.resolve(a.dancer)
+        assert(xf and Rig.matches(xf,a.rig.target),'Dancer unavailable')
+        if a.stage or a.dancer then Dancers.watch(a,xf,context) end
+        transforms[i]=xf
+    end
+    for i,a in ipairs(s.actors) do
+        if not a.rig.monster then
+            Rig.restore_pose(a.rig,transforms[i])
+            assert(not a.rig.replaced,'Skeleton changed')
+        end
+    end
+end
+
+-- These fields belong to the uninterrupted performance. The new song gets
+-- fresh tracks, a new clock and freshly calibrated foot and hand targets.
+local function retain_cast(s,previous)
+    for i,a in ipairs(s.actors) do
+        local old=previous.actors[i]
+        a.acquired,a.gear,a.stage_chains=old.acquired,old.gear,old.stage_chains
+        a.rig.motion,a.rig.restart_leg_ik=old.rig.motion,old.rig.restart_leg_ik
+        if a.rig.cog and old.rig.cog then a.rig.cog.stage=old.rig.cog.stage end
+        a.stage,a.anchor,a.facing,a.center=old.stage,old.anchor,old.facing,old.center
+        a.viewer,a.hidden,a.npc_rate=old.viewer,old.hidden,old.npc_rate
+        a.lod,a.drawn,a.props=old.lod,old.drawn,old.props
+        if a.stage and a.plant then a.plant.ground.base_y=a.stage.origin.y end
+        if s.formation then s.formation.points[i].offset=nil end
+    end
+    s.has_hunter=previous.has_hunter
+    s.free_active,s.free_view=previous.free_active,previous.free_view
+    s.camera,s.locked_view=previous.camera,previous.locked_view
+end
+
 local function start(request)
-    if not request.session then bind_cast(request) end
+    local previous=request.swap and current
+    if previous then
+        reset_pose(previous)
+        -- An incompatible track must not tear down a working performance.
+        -- The old pose is reapplied by drive() in this same UpdateMotion.
+        local ok,err=pcall(bind_cast,request)
+        if not ok then
+            status=failure(err)
+            cancel_pending()
+            return
+        end
+    elseif not request.session then bind_cast(request) end
     local s,raw=request.session,request.raw
     if s.follow and not Sync.target(s.follow,s.follow.now()) then error('Leader stopped',0) end
     if s.link_room and s.link_room~=Link.room then error('Room closed',0) end
@@ -492,30 +564,41 @@ local function start(request)
     request.active_slot=nil
     local framing=s.formation
     if s.link_room or s.follow and s.follow.invite then framing=Link.position(s,transforms[1]) end
+    if previous then
+        release_media(previous,true)
+        retain_cast(s,previous)
+        index,options=request.swap,request.options
+    end
     current=s
     s.studio,request.studio=request.studio,nil
     s.concert,request.concert=request.concert,nil
+    if s.studio and s.studio.preview then
+        local score=s.concert and s.concert.score
+        s.studio.has_fx=score and (score.effect=='JadeTowel' or score.peak>0)
+    end
     if s.entry.pose then s.placement={x=0,y=0,z=0} end
     for i,a in ipairs(actors) do
         s.active_slot=i
         local xf=transforms[i]
-        if not a.dancer then
-            s.has_hunter=true
-            a.gear=Gear.bind(xf)
-            if s.studio then a.stage_chains=StageChains.capture(xf,s.formation) end
-        elseif s.studio and not a.dancer.virtual and not a.rig.monster then
-            -- Protect live NPC clothing without borrowing the hunter's floor plane.
-            a.stage_chains=StageChains.capture(xf)
-        end
-        a.acquired=true
-        if s.link_stage and s.link_seat then
-            -- Link.position has placed this hunter in the group, once.
-            a.pose_anchor=Q.vec(xf:call('get_Position'))
-        elseif a.dancer or s.formation then
-            Dancers.hold(a,xf,contexts[i],s.formation and s.formation.points[i])
+        if not previous then
+            if not a.dancer then
+                s.has_hunter=true
+                a.gear=Gear.bind(xf)
+                if s.studio then a.stage_chains=StageChains.capture(xf,s.formation) end
+            elseif s.studio and not a.dancer.virtual and not a.rig.monster then
+                -- Protect live NPC clothing without borrowing the hunter's floor plane.
+                a.stage_chains=StageChains.capture(xf)
+            end
+            a.acquired=true
+            if s.link_stage and s.link_seat then
+                -- Link.position has placed this hunter in the group, once.
+                a.pose_anchor=Q.vec(xf:call('get_Position'))
+            elseif a.dancer or s.formation then
+                Dancers.hold(a,xf,contexts[i],s.formation and s.formation.points[i])
+            end
+            if not a.rig.monster then Rig.pause(a.rig,xf) end
         end
         if s.placement and a.rig.cog then a.pose_home=a.rig.cog.stage end
-        if not a.rig.monster then Rig.pause(a.rig,xf) end
         local ok,track=pcall(function()
             if type(request.expression)=='string' then return Expression.open(json.load_file(request.expression)) end
             if request.expression and a.face_data then return Expression.open(a.face_data) end
@@ -525,10 +608,10 @@ local function start(request)
         if a.expression or a.native_face then s.has_face=true end
     end
     s.active_slot=nil
-    if s.formation and not s.formation.has_hunter then Dancers.hide_viewer(s,viewer) end
+    if not previous and s.formation and not s.formation.has_hunter then Dancers.hide_viewer(s,viewer) end
     -- A dark camp meter can blow out the sunlit set. Give the light and
     -- any optional song background a single exposure owner.
-    if s.studio then Background.capture_exposure(s.studio.model,nil,s.studio.theme and 15.82 or s.studio.night and 14.35 or 14.75) end
+    if s.studio and not previous then Background.capture_exposure(s.studio.model,nil,s.studio.theme and 15.82 or s.studio.night and 14.35 or 14.75) end
     s.background_status=request.background_error
     if request.panel then
         local panel=request.panel
@@ -561,9 +644,19 @@ local function start(request)
             end
             return plan
         end)
-        if ok then s.camera=result;s.camera_status='Playing'
+        if ok then
+            local old=s.camera or s.locked_view
+            if old and old.id==result.id and old.xf_id==result.xf_id and old.scene==result.scene then
+                result.native,result.last,result.fixed=old.native,old.last,old.fixed
+            end
+            s.camera,s.locked_view=result,nil
+            s.camera_status='Playing'
         elseif s.studio then error('Studio camera unavailable',0)
         else s.camera_status=tostring(result) end
+    end
+    if previous and s.camera and s.camera==previous.camera then
+        if s.free_view then s.locked_view=s.camera else Camera.restore(s.camera) end
+        s.camera=nil
     end
     s.started=os.clock()
     Clock.start(s,request.music,s.started)
@@ -591,12 +684,12 @@ local function loading()
     return flow and flow:call('get_Loading')==true
 end
 
-local function cancel_pending()
+cancel_pending=function()
     if pending and Link and (pending.link_room or pending.follow) then Link.ended(pending) end
-    if pending and pending.studio then Virtual.destroy(pending.studio) end
+    if pending and pending.studio and not pending.swap then Virtual.destroy(pending.studio) end
     if pending and pending.concert then Virtual.destroy(pending.concert) end
     if pending and pending.panel then Background.release(pending.panel) end
-    for _,m in ipairs(pending and pending.members or {}) do
+    for _,m in ipairs(pending and not pending.swap and pending.members or {}) do
         if m.dancer and m.dancer.virtual then Virtual.destroy(m.dancer) end
     end
     pending=nil
@@ -722,7 +815,16 @@ local function on_phase(phase)
         if current then finish('Scene loading') else status='Wait for the scene to load' end
         return
     end
-    if phase=='UpdateMotion' and pending and (pending.stop or pending.measured) then
+    if phase=='UpdateMotion' and pending and pending.measured and not pending.stop
+        and pending.concert and not pending.concert.ready then
+        -- Leave time for the current dancers when preloading particle meshes.
+        local ok,ready=pcall(Virtual.effects_ready,pending.concert,pending.swap and 24)
+        if not ok then status=failure(ready);cancel_pending()
+        elseif ready then
+            pending.concert.ready=true
+            pending.measured=nil
+        end
+    elseif phase=='UpdateMotion' and pending and (pending.stop or pending.measured) then
         local request=pending
         if request.stop then
             cancel_pending()
@@ -731,13 +833,6 @@ local function on_phase(phase)
             return
         end
         if request.link_stage then assert(Link.session==request.link_stage,'Room closed') end
-        if request.concert and not request.concert.ready then
-            if Virtual.effects_ready(request.concert) then
-                request.concert.ready=true
-                request.measured=nil
-            end
-            return
-        end
         if request.studio and not request.studio.ready then
             assert(request.link_stage or Dancers.solo(),'Solo only')
             if Virtual.studio_ready(request.studio) then request.measured=nil end
@@ -863,7 +958,7 @@ re.on_pre_application_entry('UpdateMotion',function()
     if Link and Link.session then Link.run(Link.poll,catalog) end
     if Link and not Link.session and Link.preview_until then Link.run(Link.preview_pair) end
     local s=current
-    if not s or pending or s.recovery or s.end_rendered or not s.has_face then return end
+    if not s or s.recovery or s.end_rendered or not s.has_face or pending and pending.stop then return end
     local ok,err=pcall(function()
         if loading() then return end
         local now=os.clock()
@@ -898,7 +993,7 @@ end
 
 local function finish_preparation(request,multi)
     if request.clips and not Cache.advance(request,function(step)calibrate(request,step)end) then return false end
-    if multi then bind_cast(request) end
+    if multi and not request.swap then bind_cast(request) end
     return true
 end
 
@@ -908,7 +1003,7 @@ local function prepare(request)
     if request.link_room and request.link_room~=Link.room then error('Room closed',0) end
     if request.link_stage and request.link_stage~=Link.session then error('Room closed',0) end
     if request.work then return finish_preparation(request,multi) end
-    if Cache.managed(request.path) and not read_clips(request) then return false end
+    if (request.swap or Cache.managed(request.path)) and not read_clips(request) then return false end
     if multi then
         if request.studio and Link and Link.session and #request.members==1
             and not request.members[1].dancer and not request.entry.pose then
@@ -929,7 +1024,7 @@ local function prepare(request)
         end
     end
     if request.entry.effects and not request.concert then
-        request.concert={}
+        request.concert={alternate=current and current.concert and not current.concert.alternate}
         Concert.prepare(request.concert,json.load_file(request.entry.effects),request.entry.effects)
         return
     end
@@ -937,11 +1032,7 @@ local function prepare(request)
         local room=request.link_room or request.follow and request.follow.invite
         -- Free partners can join after the stage meshes have finished loading.
         local step_slots=request.link_stage and not room and (request.follow and 2 or Formation.limit)
-        if request.studio.theme=='DanceStudio' then
-            local score=request.concert and request.concert.score
-            request.studio.preview=Formation.preview
-            request.studio.has_fx=score and (score.effect=='JadeTowel' or score.peak>0)
-        end
+        if request.studio.theme=='DanceStudio' then request.studio.preview=Formation.preview end
         Virtual.prepare_studio(request.studio,request.viewer,room and room.seats or request.members,step_slots)
         return
     end
@@ -956,9 +1047,14 @@ local function prepare(request)
                 or json.load_file(request.background)
             return Background.prepare(data)
         end)
-        if ready then request.panel=panel else request.background_error=tostring(panel) end
+        if ready then
+            if current and current.background and current.background.object_name==panel.object_name then
+                panel.object_name=panel.object_name..' B'
+            end
+            request.panel=panel
+        else request.background_error=tostring(panel) end
     end
-    for _,m in ipairs(request.members) do
+    for _,m in ipairs(not request.swap and request.members or {}) do
         local ok,ground=pcall(function()
             local row=m.dancer
             if row and row.virtual then return end
@@ -979,12 +1075,10 @@ local function prepare(request)
             if request.clips then
                 local cog=xf:call('getJointByName','COG')
                 if cog then m.origin=cog:call('get_LocalPosition').y+xf:call('getJointByName','Hip'):call('get_LocalPosition').y end
-                local camera=request.camera==true and request.clips[1].source_data.camera
-                if camera and (camera.source=='vmd' or camera.source=='unity') and not row and #request.members==1
-                    and not request.link_room and not (request.follow and request.follow.invite) then
-                    local valid,body=pcall(Camera.measure,xf)
-                    if valid then request.body=body end
-                end
+            end
+            if not row and #request.members==1 and not request.link_room and not request.follow then
+                local valid,body=pcall(Camera.measure,xf)
+                if valid then request.body=body end
             end
             if not multi then
                 local captured,stance=pcall(Rig.return_stance,xf,Walk.bones)
@@ -1072,9 +1166,10 @@ re.on_pre_application_entry('LockScene',function()
     end
     if pending and not pending.stop and not pending.measured then
         local ok,err=pcall(prepare,pending)
-        if not ok then status=failure(err);cancel_pending();return end
-        pending.measured=err~=false
-    elseif current and not current.recovery then
+        if not ok then status=failure(err);cancel_pending()
+        else pending.measured=err~=false end
+    end
+    if current and not current.recovery then
         local ok,err=pcall(update_scene,current)
         if not ok then finish('Ground sample failed: '..tostring(err));return end
     end
@@ -1193,6 +1288,15 @@ re.on_application_entry('BeginRendering',function()
         s.walk_rendered=s.walk_elapsed>=s.walk.duration
     elseif not s.follow and s.time>=s.last and not s.end_rendered and not s.held and not s.outro then
         if s.options.loop then s.restart=true;return end
+        if pending then return end
+        if same_scene(s) and not importing and not s.advance_attempted then
+            local next_index=Library.next_index(index,#entries,Controls.global.order)
+            if next_index then
+                s.advance_attempted=true
+                play(next_index,true)
+                return
+            end
+        end
         s.end_rendered=true
         PoseInput.stop()
         if s.link_room or s.formation or not s.plant or s.rig.cat or s.rig.monster then return end
@@ -1253,7 +1357,8 @@ local function dispatch(action,value,language)
     if action=='follow' then
         follow(value)
         if pending then web_language=language end
-    elseif action=='Stop' or action=='Retry restore' then pending={stop=true}
+    elseif action=='Stop' or action=='Retry restore' then
+        if pending then cancel_playback() else pending={stop=true} end
     elseif action=='cancel' then cancel_playback()
     elseif action=='Pause' or action=='Resume' then current.paused=not current.paused
     elseif action=='Next' or action=='Previous' then

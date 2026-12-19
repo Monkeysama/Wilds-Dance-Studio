@@ -77,7 +77,7 @@ sdk.get_managed_singleton=function(k)
 end
 -- Geometry and feet are tested separately. Only the selected actor should be sampled.
 Rig.measure_ground=function(x) measured=x.id;return {id=x.id,L={},R={}} end
-Feet.prepare=function()return {bias=0,ground={}}end
+Feet.prepare=function(_,_,ground,origin)return {bias=0,ground=ground,originY=origin}end
 Feet.apply=function()end
 selected={id=77,context=83,name='Dancer',slot=31,kind='Human NPC',code='NPC_A',distance=5}
 D.rows={selected}

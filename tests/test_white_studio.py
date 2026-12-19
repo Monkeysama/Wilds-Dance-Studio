@@ -609,6 +609,89 @@ class WhiteStudioTests(unittest.TestCase):
             end
         """)
 
+    def test_switch_while_loading_keeps_the_set_camera_and_lights(self):
+        self.enable_lights()
+        self.lua.execute("""
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=3,name='a',path='a'},{source=3,name='b',path='b'}}end
+            local cache=require('WildsDanceStudio.motion_cache')
+            local prefs=require('WildsDanceStudio.playback_controls').global
+            prefs.fixed_camera=true;prefs.free_camera=true
+            click('Library');click('Refresh');click('Dancers');click('Back to hunter');night();click('Play');warmup()
+            local a=group()[1]
+            local room=objects['WDS Nocturne']
+            local key=objects['WDS Studio Key 1']
+            local n,m=requests,created
+            assert(room and room.draw and key and a.camera.last and a.camera.fixed)
+            a.free_view.dx=-2
+            cache.ready=function()return false end
+            click('Next')
+            for i=1,4 do
+                tick(time+.05)
+                assert(group()[1]==a and eye.x==7 and room.draw and motion.value==1)
+            end
+            assert(a.time>.15)
+            cache.ready=function()return true end
+            tick(time+.05);tick(time+.05)
+            local b=assert(group(),last_error or report)[1]
+            assert(b.name=='b' and b~=a and b.studio==a.studio and b.formation==a.formation)
+            assert(b.formation.points[1].plant==b.plant and b.plant~=a.plant)
+            assert(eye.x==7 and b.camera.fixed==a.camera.fixed and b.free_view==a.free_view)
+            assert(requests==n and created==m and releases==0)
+            assert(objects['WDS Nocturne']==room and objects['WDS Studio Key 1']==key)
+            click('Previous');tick(time+.05);tick(time+.05)
+            assert(group()[1].name=='a' and room.draw and eye.x==7)
+            cache.ready=function()return false end
+            click('Next');tick(time+.05);click('Stop');tick(time+.05);returned()
+            assert(eye.y==4 and eye.x==2 and not next(objects) and requests==releases)
+        """)
+
+    def test_failed_switch_and_playlist_advance_keep_the_same_stage(self):
+        self.lua.execute("""
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=3,name='a',path='a'},{source=3,name='b',path='b'}}end
+            local prefs=require('WildsDanceStudio.playback_controls').global
+            prefs.order=2;prefs.loop=false
+            click('Library');click('Refresh');click('Dancers');click('Back to hunter');click('Play');warmup()
+            local a=group()[1]
+            local obj=objects[name]
+            local load=json.load_file
+            json.load_file=function(p)if p=='b' then error('bad track')end;return load(p)end
+            click('Next');tick(time+.1);tick(time+.1)
+            assert(group()[1]==a and objects[name]==obj and obj.draw and eye.y>60)
+            json.load_file=load
+            local controls=require('WildsDanceStudio.playback_controls')
+            local range=controls.range
+            controls.range=function(o,duration)if o.key~='b' then return range(o,duration)end end
+            click('Next');tick(time+.05);tick(time+.05)
+            assert(group()[1]==a and obj.draw and eye.y>60 and joints.COG.p.y>60)
+            controls.range=range
+            tick(time+1.2);tick(time+.1);tick(time+.1)
+            assert(assert(group(),last_error or report)[1].name=='b' and group()[1].studio==a.studio and objects[name]==obj)
+            assert(eye.y>60 and motion.value==1 and releases==0)
+            tick(time+1.2);tick(time+.1);returned()
+            assert(eye.y==4 and not next(objects) and requests==releases)
+        """)
+
+    def test_stage_change_releases_old_set_before_loading_another(self):
+        self.lua.execute("""
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=3,name='a',path='a'},{source=3,name='b',path='b'}}end
+            require('WildsDanceStudio.return_input').poll=function()return false end
+            local panel=require('WildsDanceStudio.player_panel')
+            local draw,cast=panel.draw
+            panel.draw=function(v)cast=v.cast;return draw(v)end
+            click('Library');click('Refresh');click('Dancers');click('Back to hunter');click('Play');warmup()
+            assert(objects[name].draw)
+            cast.studio='Nocturne'
+            click('Next');tick(time+.05);returned()
+            assert(not next(objects) and releases==requests and eye.y==4)
+            warmup()
+            assert(group()[1].name=='b' and objects['WDS Nocturne'].draw and not objects[name])
+            click('Stop');tick(time+.05);returned()
+            assert(not next(objects) and requests==releases)
+        """)
+
     def test_preview_rooms_switch_and_return(self):
         self.lua.execute("""
             Vector4f={new=function(x,y,z,w)return {x=x,y=y,z=z,w=w}end}

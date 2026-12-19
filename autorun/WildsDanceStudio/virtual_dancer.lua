@@ -267,19 +267,19 @@ function M.prepare_effects(row,path,parts)
         local kind,mat=part.kind,part.material or 'Concert'
         meshes[kind]=meshes[kind] or holder(m,'via.render.MeshResource',path..kind..'.mesh')
         materials[mat]=materials[mat] or holder(m,'via.render.MeshMaterialResource',path..mat..'.mdf2')
-        part.name,part.scene='WDS Concert '..i,m.scene
+        part.name,part.scene=(row.alternate and 'WDS Concert B ' or 'WDS Concert ')..i,m.scene
         part.mesh,part.material=meshes[kind],materials[mat]
     end
 end
 
-function M.effects_ready(row)
+function M.effects_ready(row,limit)
     local viewer,elapsed=loading_viewer(row.model)
     if not viewer then return false end
     local ready,created=true,0
     for _,part in ipairs(row.model.effects) do
         if not part.ready then
             if not part.id then
-                if created>=64 then return false end
+                if created>=(limit or 64) then return false end
                 created=created+1
             end
             local xf=load_mesh(part,viewer,1,elapsed)
