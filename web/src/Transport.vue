@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Play, Pause, Square, SkipBack, SkipForward, Repeat1, Volume2, VolumeX, RotateCcw, StepBack, StepForward } from 'lucide-vue-next'
+import { computed, shallowRef, watch } from 'vue'
+import { Play, Pause, Square, SkipBack, SkipForward, Repeat1, Shuffle, Volume2, VolumeX, RotateCcw, StepBack, StepForward } from 'lucide-vue-next'
 import { type Player, type Command, t, title, time } from './player'
 import Slider from './Slider.vue'
 const props=defineProps<{ p:Player; send:Command }>()
@@ -8,6 +8,10 @@ const live = computed(() => props.p.playing)
 const locked = computed(() => props.p.busy || props.p.importing || !props.p.track ||
   live.value?.recovery || live.value?.follow || (live.value && props.p.track?.pose))
 const skipLocked = computed(() => locked.value || live.value?.room || props.p.rows.length < (props.p.index ? 2 : 1))
+const previousOrder = shallowRef(2)
+watch(() => props.p.settings.order, (order,previous) => {
+  if (order===4) previousOrder.value=previous
+})
 const play = computed(() => !live.value ? t('播放','Play') : live.value.paused ? t('继续','Resume') : t('暂停','Pause'))
 </script>
 
@@ -41,7 +45,10 @@ const play = computed(() => !live.value ? t('播放','Play') : live.value.paused
         <button v-if="live && !locked" :aria-label="t('停止','Stop')" @click="send('Stop')"><Square fill="currentColor"/></button>
       </div>
       <div class="row sound">
-        <button :disabled="locked" :aria-pressed="!!p.settings.loop" :title="t('单曲循环','Repeat track')" @click="send('global',!p.settings.loop,'loop')"><Repeat1/></button>
+        <button :disabled="locked || live?.room" :aria-pressed="p.settings.order===4" :aria-label="t('随机播放','Shuffle')"
+          :title="t('随机播放','Shuffle')" @click="send('global',p.settings.order===4 ? previousOrder : 4,'order')"><Shuffle/></button>
+        <button :disabled="locked" :aria-pressed="!!p.settings.loop" :aria-label="t('单曲循环','Repeat track')"
+          :title="t('单曲循环','Repeat track')" @click="send('global',!p.settings.loop,'loop')"><Repeat1/></button>
         <template v-if="p.song && !p.track?.pose && !live?.follow && !live?.room">
           <Volume2 v-if="p.song.volume"/><VolumeX v-else/>
           <Slider small :label="p.settings.shared_volume ? t('全局音量','Global volume') : t('音量','Volume')" :value="p.song.volume" :min="0" :max="100" unit="%" :commit="value => send('song',value,'volume')"/>

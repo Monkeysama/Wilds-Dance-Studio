@@ -109,12 +109,7 @@ local function same_scene(s)
 end
 
 local function next_track(s,step)
-    local count,mode=#entries,Controls.global.order
-    if s.next_row and count>0 then
-        if not step and mode==4 then return math.random(count) end
-        return Library.next_index(s.next_row-1,count,mode,step==-1 and 0 or step)
-    end
-    return Library.next_index(index,count,mode,step)
+    return Library.next_index(index,#entries,Controls.global.order,step,s.next_row)
 end
 
 local function skip(target)

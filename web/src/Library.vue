@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
-import { Camera, ChevronDown, Heart, ListMusic, ListPlus, ListCheck, Music2, RefreshCw, Search, Smile, ArrowUp, ArrowDown, SlidersHorizontal, ChevronRight, Scan } from 'lucide-vue-next'
+import { Camera, Heart, ListMusic, ListPlus, ListCheck, Music2, Play, Repeat, Shuffle, RefreshCw, Search, Smile, ArrowUp, ArrowDown, SlidersHorizontal, ChevronRight, Scan } from 'lucide-vue-next'
 import { t, title, source, artist, type Player, type Command } from './player'
 import Credits from './Credits.vue'
 import Turntable from './Turntable.vue'
@@ -33,6 +33,7 @@ onMounted(() => resize.observe(tracks.value!))
 onUnmounted(() => { resize.disconnect(); window.clearTimeout(debounce) })
 watch([() => props.p.revision, () => props.p.index], reveal, { flush:'post' })
 const modes = computed(() => [t('播放一次','Once'),t('顺序播放','In order'),t('列表循环','Repeat list'),t('随机播放','Shuffle')])
+const modeIcons = [Play,ListMusic,Repeat,Shuffle]
 const filters = [1,2,3,4,5,6,7]
 function choose(index:number) {
   if (index !== props.p.index) props.send('select',index)
@@ -100,16 +101,15 @@ function choose(index:number) {
         </div>
       </div>
       <div class="row order">
-        <details @keydown.esc="($event.currentTarget as HTMLDetailsElement).open=false"
-          @focusout="!($event.currentTarget as HTMLElement).contains($event.relatedTarget as Node) && (($event.currentTarget as HTMLDetailsElement).open=false)">
-          <summary><ListMusic/>{{ modes[p.settings.order-1] }}<ChevronDown/></summary>
-          <div class="popup">
-            <button v-for="(m,i) in modes" :key="m" :class="{lit:i+1===p.settings.order}" @click="send('global',i+1,'order'); ($event.currentTarget as HTMLElement).closest('details')!.open=false">{{ m }}</button>
-          </div>
-        </details>
-        <button class="stage-link" @click="emit('open','stage')">
+        <div class="row modes" role="group" :aria-label="t('播放顺序','Playback order')">
+          <button v-for="(mode,i) in modes" :key="i" :aria-pressed="i+1===p.settings.order"
+            :disabled="locked" @click="send('global',i+1,'order')">
+            <component :is="modeIcons[i]" aria-hidden="true"/>{{ mode }}
+          </button>
+        </div>
+        <button class="stage-link" :title="p.stages[p.stage-1]?.name" @click="emit('open','stage')">
           <img v-if="p.stage>1" :src="'./covers/stage-'+p.stage+'.jpg'" alt=""><Scan v-else/>
-          {{ p.stages[p.stage-1]?.name }}<ChevronRight/>
+          <span>{{ p.stages[p.stage-1]?.name }}</span><ChevronRight/>
         </button>
       </div>
     </section>

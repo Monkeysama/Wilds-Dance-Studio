@@ -58,12 +58,21 @@ function M.played(entry)
     save()
 end
 
-function M.next_index(index,count,mode,manual)
+function M.next_index(index,count,mode,manual,next_row)
     if count==0 then return end
+    -- Next and auto-advance share the same draw. A filtered-out song has
+    -- no row to exclude. Previous still steps back from the vacated slot.
+    if mode==4 and (not manual or manual==1) then
+        if next_row then return math.random(count) end
+        return count==1 and 1 or (index-1+math.random(count-1))%count+1
+    end
+    if next_row then
+        index=next_row-1
+        if manual==-1 then manual=0 end
+    end
     if manual then return (index-1+manual)%count+1 end
     if mode==2 and index<count then return index+1 end
     if mode==3 then return index%count+1 end
-    if mode==4 then return count==1 and 1 or (index-1+math.random(count-1))%count+1 end
 end
 
 local groups={VMD=2,Unity=3,Poses=4}

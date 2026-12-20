@@ -50,7 +50,7 @@ button,summary {
 button:disabled,fieldset:disabled { cursor:default; opacity:.5 }
 fieldset:disabled button:disabled,button[aria-pressed=true]:disabled,.track:disabled,.gallery button:disabled { opacity:1 }
 button:hover:enabled,summary:hover { background-color:var(--raised); color:var(--text) }
-button[aria-pressed=true],button[aria-pressed=true]:enabled:hover,.lit { background-color:var(--active); color:var(--accent) }
+button[aria-pressed=true],button[aria-pressed=true]:enabled:hover { background-color:var(--active); color:var(--accent) }
 button:focus-visible,summary:focus-visible,input[type=range]:focus-visible,.search:focus-within {
   outline:2px solid var(--accent); outline-offset:-2px
 }
@@ -157,14 +157,14 @@ input::placeholder { color:var(--sub) }
 @keyframes equalize { to { transform:scaleY(.3) } }
 .spinning { animation:turn 1.4s linear infinite }
 @keyframes turn { to { transform:rotate(1turn) } }
-.order { justify-content:space-between; min-height:4.6em; border-top:1px solid var(--line); font-size:.94em; flex-wrap:wrap }
-.order summary,.stage-link { padding:.55em .3em }
+.order { flex:none; justify-content:space-between; min-height:4.6em; border-top:1px solid var(--line); font-size:.94em; flex-wrap:wrap }
+.modes { gap:.2em; flex-wrap:wrap; color:var(--sub) }
+.modes button { gap:.42em; padding:.55em .62em; white-space:nowrap }
+.stage-link { padding:.55em .3em }
 .stage-link img { width:3.6em; aspect-ratio:2; border-radius:3px }
-.order svg { color:var(--sub) }
+.stage-link svg { color:var(--sub) }
 details { position:relative }
 summary { list-style:none }
-.popup { position:absolute; bottom:100%; padding:6px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); min-width:10.5em; box-shadow:0 7px 25px #0004; z-index:2 }
-.popup button { width:100%; justify-content:start }
 .empty { display:grid; place-items:center; align-content:center; gap:12px; height:100%; text-align:center }
 .empty svg { width:2em; height:2em; color:var(--sub) }
 
@@ -183,6 +183,7 @@ footer { padding:1.05em var(--pad); border-top:1px solid var(--line); background
 .play svg { height:1.35em; width:1.35em }
 .play .lucide-play { margin-left:.16em }
 .sound { justify-content:end; gap:1em }
+.sound button { padding:.58em }
 .seeking { font-size:.91em; margin-bottom:1em }
 .sound .slider { flex:0 1 145px; min-width:80px }
 .slider { display:flex; align-items:center; flex:1; gap:1em; min-width:0; white-space:nowrap }
@@ -294,6 +295,10 @@ button[aria-checked=true] i::after { background:var(--bg); transform:translateX(
   .theme svg,.language svg { display:none }
   nav { gap:.6em }
 }
+@container (max-width:37em) {
+  .modes svg { display:none }
+  .modes button { padding-inline:.45em }
+}
 @container (max-width:36em) {
   .title { gap:0 }
   .title h1 { font-size:2.35em }
@@ -310,11 +315,19 @@ button[aria-checked=true] i::after { background:var(--bg); transform:translateX(
   .filters button:nth-child(5)::before { display:none }
   .catalog .tools h2 { font-size:1.75em }
 }
+@container (max-width:32em) {
+  .stage-link { gap:.15em }
+  .stage-link svg:last-child { display:none }
+  .stage-link img { width:2em; aspect-ratio:1; object-fit:cover }
+  .modes button { padding-inline:.32em }
+}
 @container (max-width:25em) {
   .tools h2 { display:none }
   .tools .search { flex-basis:6em; max-width:none }
-  .order { padding:.45em 0; font-size:.84em; gap:0 }
-  .stage-link img { display:none }
+  .order { font-size:.84em; gap:0 }
+  .stage-link span { display:none }
+  .modes button { padding-inline:.22em }
+  .tracks { min-height:3.75em }
   .liner dl { display:block }
   .liner dd { margin-bottom:.55em }
   .liner dt { font-size:.88em }

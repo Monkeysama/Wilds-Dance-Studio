@@ -342,12 +342,59 @@ class LibraryTests(unittest.TestCase):
         self.lua.execute("""
             local lib=require('WildsDanceStudio.implementer_library')
             assert(lib.next_index(1,1,4)==1)
+            assert(not lib.next_index(1,0,4,1))
+            assert(lib.next_index(1,1,4,1)==1)
             for i=1,10 do
-                local j=lib.next_index(i,10,4)
-                assert(i~=j and j>=1 and j<=10)
+                local auto,manual=lib.next_index(i,10,4),lib.next_index(i,10,4,1)
+                assert(auto~=i and auto>=1 and auto<=10)
+                assert(manual~=i and manual>=1 and manual<=10)
             end
+            assert(lib.next_index(1,3,4,-1)==3)
+            for mode=1,3 do assert(lib.next_index(3,3,mode,1)==1) end
             assert(not lib.next_index(2,2,2))
         """)
+
+    def test_shuffle_next_uses_the_filtered_list_from_both_panels_and_shortcut(self):
+        self.lua.execute("""
+            local methods
+            reff_native={is_visible=function()return true end}
+            package.loaded['reff.sdk']={register=function(_,web)methods=web.methods end}
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=2,name='a',path='a'},{source=2,name='b',path='b'},
+                {source=2,name='c',path='c'},{source=3,name='d',path='d'}}end
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            require('WildsDanceStudio.implementer_player')
+            local read,send=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
+            choose('Source','VMD');choose('Dance','a')
+            click('Play');tick(.1)
+            assert(send({cmd='global',key='order',value=4}).settings.order==4)
+            local draws={}
+            math.random=function(n) draws[#draws+1]=n;return n end
+            assert(send({cmd='Next'}).busy);tick(.2);tick(.25)
+            assert(read({}).track.name=='c','REFF Next ignored shuffle')
+            choose('Playback order','In order');assert(read({}).settings.order==2)
+            choose('Playback order','Shuffle');assert(read({}).settings.order==4)
+            click('Next');tick(.3);tick(.35)
+            assert(read({}).track.name=='b','REF Next ignored shuffle')
+            local controls=require('WildsDanceStudio.playback_controls')
+            controls.global.shortcuts=true
+            require('WildsDanceStudio.return_input').focused=function()return true end
+            controls.shortcut=function()return 'next' end
+            tick(.4);controls.global.shortcuts=false;tick(.45)
+            assert(read({}).track.name=='a','shortcut ignored shuffle')
+            assert(send({cmd='select',value=2}).busy);tick(.5);tick(.55)
+            assert(read({}).track.name=='b')
+            assert(send({cmd='source',value=3}).index==0)
+            assert(send({cmd='Next'}).busy);tick(.6);tick(.65)
+            assert(read({}).track.name=='d')
+            assert(send({cmd='source',value=2}).index==0)
+            assert(send({cmd='Next'}).busy);tick(.7);tick(.75)
+            assert(read({}).track.name=='c','shuffle excluded a row when the playing track was filtered out')
+            tick(1.8);tick(1.9)
+            assert(read({}).track.name=='b','auto-advance ignored shuffle')
+            assert(table.concat(draws,',')=='2,2,2,1,3,2')
+        """)
+
     def test_controller_shortcuts_fire_once(self):
         self.lua.execute("""
             local keys=require('WildsDanceStudio.playback_controls')

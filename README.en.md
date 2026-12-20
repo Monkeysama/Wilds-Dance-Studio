@@ -70,7 +70,7 @@ While playing or paused, use the star (heart in REFF) to toggle a favorite. The 
 
 In REFF, you can search, switch categories, and browse favorites during playback. Filtering keeps the current track playing until you select another one. **Recent** keeps the last 20 tracks that started successfully.
 
-**Playback order** applies to the filtered list. Choose **Once**, **In order**, **Repeat list**, or **Shuffle**. Shuffle avoids consecutive repeats when more than one track is available. **Loop** takes priority over the list order.
+**Playback order** applies to the filtered list. Switch between **Once**, **In order**, **Repeat list**, and **Shuffle** in the library during playback. The crossed arrows in the REFF player bar also toggle shuffle. With shuffle on, **Next**, its shortcut, and automatic advance all pick a random track and avoid consecutive repeats when possible. **Previous** still steps back through the list. **Repeat track** loops the current track at the end and leaves manual skipping available.
 
 A preconverted song can set `loopStart` in seconds at the top level of `motion.json`. With **Loop** on and the full track selected, the intro plays once. Playback then returns to that point at the end of each cycle. A custom range loops within its own boundaries. Choose **Restart** to hear the intro again.
 

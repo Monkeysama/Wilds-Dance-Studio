@@ -220,6 +220,11 @@ local function playlist_order(v,y,span)
     return y+44
 end
 
+local function playback_order(x,y,width)
+    local changed,mode=W.combo('Playback order',x,y,width,g.order,localized(Library.modes))
+    if changed then set('order',mode) end
+end
+
 local function player(s,y)
     local w=W.width
     if s.entry.pose then
@@ -243,6 +248,13 @@ local function player(s,y)
     if s.loops>0 then desc=desc..'     '..L('Loop')..'  '..s.loops end
     W.text(20,y+64,desc,W.muted,15,w-40)
     y=y+100
+    if not s.link_room and not s.recovery and not s.end_rendered then
+        local width=math.min(210,(w-40)*.5)
+        W.box(0,y,w,44,W.slate)
+        W.text(20,y+8,L('Playback order'),W.paper,16,w-width-52)
+        playback_order(w-width-20,y,width)
+        y=y+44
+    end
     if s.studio then y=lighting(y) end
     local function detail(label,value)
         if value then
@@ -475,10 +487,7 @@ local function library(v,entry,y)
     else
         W.text(20,y+108,L(v.total==0 and 'Add actions to Songs and refresh' or 'No matching dances'),W.muted,15,span)
     end
-    if not pose then
-        local order,mode=W.combo('Playback order',32+span,y+99,col,g.order,localized(Library.modes))
-        if order then set('order',mode) end
-    end
+    if not pose then playback_order(32+span,y+99,col) end
     y=y+142
     if not entry then return cache_button(v,y) end
     if entry.tracks then
