@@ -99,6 +99,13 @@ Shortcuts still pass through to the game. While your hunter dances, the player b
 
 During poses, the movement keys control the free camera. Turn it off to move the dancers again. Stopping playback restores the game camera.
 
+### Camera fine-tuning and eye tracking
+
+- Turn on **Settings → Camera**, turn off **Stages → Fixed camera**, and play a track with a camera animation. Open **Song settings → Camera fine-tuning** to adjust position, rotation, and field of view. Pause to compare the same frame.
+- **Whole song** applies to the current model and track. **Pin current shot** adds a correction on top of it. If playback moves to another shot, edits still apply to the pinned shot. Turn off **Apply edits** to compare with the original framing. **Reset layer** clears only the selected layer.
+- **Settings → Slope correction** is on by default. It compensates for changes in ground height during solo playback with a song camera at the original location. Adjust gain and damping in Settings.
+- Enable **Expression** before playback. On hunter models with directional SKS eye controls, **Settings → Eye tracking** defaults to **Smart follow**. The hunter looks at the camera only when the song has no usable gaze animation. You can also choose **Original only**, **Blend**, or **Always follow**. Endfield eye poses and vowels require matching shape keys on the model.
+
 ### Global and song settings
 
 - In **Settings**, you can change speed (0.25× to 2×) and looping during playback. Changes to music, camera, expressions, and automatic contacts apply the next time you start a track.
@@ -107,7 +114,7 @@ During poses, the movement keys control the free camera. Turn it off to move the
 - Under **Timing and range**, set the start and end points. An end value of 0 plays to the last frame. Music, camera, and expression tracks each have a delay. Positive values start that track later.
 - **Hide UI during dances** is on by default. **Hide UI during poses** is off. You can change either while paused. Compatible REFramework builds close the menu on playback and reopen it on stop. On other builds, use your menu key.
 
-The player saves changes under `reframework/data/WildsDanceStudio/`. Back up `Songs/` together with `settings.json` for global preferences and playback order, `song_settings.json` for track adjustments, and `library.json` for favorites, recent tracks, and the playlist.
+The player saves changes under `reframework/data/WildsDanceStudio/`. Back up `Songs/` together with `settings.json` for global preferences and playback order, `song_settings.json` for track adjustments, `camera_adjust.json` for model and shot corrections, and `library.json` for favorites, recent tracks, and the playlist.
 
 ## Poses and camera controls
 
@@ -143,7 +150,7 @@ Nearby performers include loaded NPCs, your active Palico, monsters, and wildlif
 
 Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stages below. Enable **Settings → Camera** to follow a song's camera track. Turning it off activates the free camera by default. Turn off **Free camera** as well for automatic full-body or group framing. If a song's backdrop blocks the scenery, turn off **Background** under **Song settings**.
 
-The Fortnite dance pack adds **Dark stage** and **Blue preview**. Exit the game, install the v1.3.0 base package, then merge the pack's `reframework` and `natives` folders into the game directory. Both stages appear at the end of the list when the player finds all required scenery files at startup. If you installed an older pack, update the DLLs and Lua scripts from the new base package and keep those versions.
+The v1.3.0 base package does not include **Dark stage** or **Blue preview**. These stages appear at the end of the list only when the player finds all required scenery files at startup. Keep the DLLs and Lua scripts from the latest base package when installing extra assets.
 
 Turn on **Stages → Fixed camera** to disable both the track camera and automatic following on a stage. You can switch during playback. With **Free camera** off, close the menu and use the mouse or right stick to orbit the dancers. Scroll to zoom. **Song settings** also lets you adjust camera height and distance. Turn off **Fixed camera** to restore the previous camera mode.
 
