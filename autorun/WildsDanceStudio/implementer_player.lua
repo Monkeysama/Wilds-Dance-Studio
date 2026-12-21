@@ -21,8 +21,10 @@ local Palms=require('WildsDanceStudio.palm_contact')
 local Audio=require('WildsDanceStudio.implementer_audio')
 local Clock=require('WildsDanceStudio.playback_clock')
 local Controls=require('WildsDanceStudio.playback_controls')
+local Adjust=require('WildsDanceStudio.camera_adjust')
 local Camera=require('WildsDanceStudio.implementer_camera')
 local Background=require('WildsDanceStudio.implementer_background')
+local Eyes=require('WildsDanceStudio.eye_follow')
 local Expression=require('WildsDanceStudio.implementer_expression')
 local NativeFace=require('WildsDanceStudio.implementer_native_face')
 local Library=require('WildsDanceStudio.implementer_library')
@@ -617,6 +619,11 @@ local function start(request)
         end)
         a.face_data=nil
         bind_face(a,xf,request,ok,track)
+        if not a.dancer and not a.expression and a.options.expression and Expression.available() then
+            local eyes=Expression.open({tracks={}})
+            Expression.supported(eyes)
+            if eyes.gaze_keys then a.expression=eyes end
+        end
         if a.expression or a.native_face then s.has_face=true end
     end
     s.active_slot=nil
@@ -642,6 +649,15 @@ local function start(request)
             if #actors==1 and camera and not s.link_seat then group=nil end
             if not camera and not group and s.follow then group=Formation.plan(Formation.new(),actors,transforms[1]) end
             local plan=Camera.bind(camera,transforms[1],s.plant and s.plant.ground or request.members[1].ground,s.clip,s.plant,group,request.camera_frames)
+            if camera and not (s.link_room or s.follow) then
+                local target=s.rig.target
+                local model=target and target.model or 'Hunter'
+                if not s.dancer then
+                    local ok,part=pcall(Expression.model)
+                    if ok and part then model=part end
+                end
+                Adjust.bind(plan,model,s.options.key)
+            end
             if group then plan.yaw,plan.dance_origin=group.yaw,group.origin
             elseif s.stage then plan.yaw,plan.dance_origin,plan.surface=s.stage.yaw,s.stage.origin,s.stage.surface end
             if s.studio then
@@ -767,7 +783,12 @@ local function drive(s,phase,shared,move)
             if s.stage then pose.COG=Q.mul(s.stage.turn,pose.COG) end
             if s.link_turn then pose.COG=Q.mul(s.link_turn,pose.COG) end
             if s.rig.cat then Cat.apply(s.plant,pose,offset,world,frame,f)
-            elseif s.plant then Feet.apply(s.plant,pose,offset,world,frame,f) end
+            elseif s.plant then
+                s.plant.measure_slope=s.options.terrain and s.camera and s.camera.adjust
+                    and not (s.studio or s.formation or s.entry.pose or s.free_view or s.camera.fixed
+                        or s.camera.followers or s.camera.surface)
+                Feet.apply(s.plant,pose,offset,world,frame,f)
+            end
             if s.arms then
                 local a=s.clip.frames[frame].arms
                 local b=s.clip.frames[math.min(frame+1,#s.clip.frames)].arms
@@ -1205,7 +1226,9 @@ re.on_pre_application_entry('LockScene',function()
             local actor=Dancers.resolve(s.dancer)
             assert(actor and actor:get_address()==s.rig.id,'Camera target changed')
             if Link and (Link.session or s.camera.followers) then Link.frame_followers(s,actor) end
-            Camera.apply(s.camera,time,offset,s.options.height,s.options.distance,actor,s.options.avoid,s.free_view or s.placement)
+            s.camera.terrain_shift=s.plant and s.plant.measure_slope and s.plant.terrain_shift or nil
+            Camera.apply(s.camera,time,offset,s.options.height,s.options.distance,actor,s.options.avoid,
+                s.free_view or s.placement,s.options)
             if s.studio then
                 local time=s.time
                 if s.link_stage then Link.prepare_floor() end
@@ -1228,6 +1251,19 @@ re.on_pre_application_entry('LockScene',function()
             if restored then s.camera=nil end
             s.camera_status=tostring(err)
             if not restored then finish(s.camera_status) end
+        end
+    end
+    if s and s.has_face and not s.recovery and s.pose then
+        for _,a in ipairs(s.actors) do
+            local face=a.expression
+            if face and Eyes.follows(face) then
+                local ok=pcall(function()
+                    local xf=Dancers.resolve(a.dancer)
+                    if not xf or xf:get_address()~=a.rig.id then face.gaze=nil;return end
+                    Eyes.capture(face,xf,s.camera and s.camera.last,os.clock())
+                end)
+                if not ok then face.gaze=nil end
+            elseif face then face.gaze=nil end
         end
     end
     if s and not s.recovery and s.pose and s.background then

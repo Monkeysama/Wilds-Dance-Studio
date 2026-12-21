@@ -217,7 +217,7 @@ local function solve(leg,pose,w,lift)
     pose[key..'Foot']=Q.mul(Q.inverse(shin),w[key..'Foot'])
 end
 
-function M.apply(plan,pose,offset,w,i,f)
+local function solve_pose(plan,pose,offset,w,i,f,reference)
     if plan.pose_height then offset.y=offset.y+plan.bias;return end
     local sum,total,support=0,0,0
     for _,side in ipairs(sides) do
@@ -261,6 +261,24 @@ function M.apply(plan,pose,offset,w,i,f)
         local leg=plan[side]
         shift=math.min(shift,mix(wanted,leg.limit,leg.weight^3))
     end
+    if reference then return shift end
+    if plan.measure_slope then
+        local flat=plan.flat
+        if not flat then
+            flat={originY=plan.originY,bias=plan.bias}
+            for _,side in ipairs(sides) do
+                local leg=plan[side]
+                local ref=leg.stand
+                local stand={foot=ref.foot,toe=ref.toe,sole=ref.sole,bias=ref.bias,lift=ref.lift,
+                    rear=0,front=0}
+                flat[side]={stand=stand,key=leg.key,track=leg.track,geometry=leg.geometry,
+                    toe=leg.toe,has_ik=leg.has_ik}
+            end
+            plan.flat=flat
+        end
+        flat.originY,flat.bias=plan.originY,plan.bias
+        plan.terrain_shift=shift-solve_pose(flat,nil,offset,w,i,f,true)
+    end
     local lift=plan.bias+shift
     for _,side in ipairs(sides) do
         local leg=plan[side]
@@ -273,6 +291,9 @@ function M.apply(plan,pose,offset,w,i,f)
         solve(leg,pose,w,lift)
     end
     offset.y=offset.y+lift
+end
+function M.apply(plan,pose,offset,w,i,f)
+    return solve_pose(plan,pose,offset,w,i,f,false)
 end
 
 return M

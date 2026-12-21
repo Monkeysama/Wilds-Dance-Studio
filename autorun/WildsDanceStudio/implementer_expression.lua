@@ -1,3 +1,5 @@
+local Eyes=require('WildsDanceStudio.eye_follow')
+local cfg=require('WildsDanceStudio.playback_controls').global
 local M={}
 local owner='Wilds Dance Studio'
 local lease={ttl=.25}
@@ -91,8 +93,9 @@ end
 local function normalize(name) return name:lower():gsub('[%s_.-]','') end
 
 local function index_channels(api)
-    local keys,signals,aliases={},{},{}
+    local keys,signals,aliases,parts={},{},{},{}
     for _,channel in ipairs(api.channels()) do
+        parts[channel.name]=channel.parts
         local key=normalize(channel.name)
         if keys[key]==nil then keys[key]=channel.name else keys[key]=false end
     end
@@ -134,7 +137,7 @@ local function index_channels(api)
         end
         for key,name in pairs(resolved) do keys[key]=name end
     end
-    return keys,signals,aliases
+    return keys,signals,aliases,parts
 end
 
 local function fallback_signals(keys)
@@ -236,10 +239,12 @@ function M.open(raw)
     assert(raw and type(raw.tracks)=='table','Invalid expression companion')
     local tracks={}
     for name,keys in pairs(raw.tracks) do
-        if #keys>0 then tracks[#tracks+1]={name=name,keys=keys} end
+        local track={name=name,keys=keys}
+        if #keys>0 then tracks[#tracks+1]=track end
         for i,key in ipairs(keys) do
             assert(type(key[2])=='number' and key[2]==key[2] and key[1]>=0
                 and (i==1 or key[1]>keys[i-1][1]),'Invalid expression key: '..name)
+            if key[2]>.001 then track.active=true end
         end
     end
     table.sort(tracks,function(a,b)return a.name<b.name end)
@@ -251,6 +256,22 @@ function M.available()
     return api and api.is_ready and api.is_ready() and api
 end
 
+-- Model replacements often share a skeleton. Prefer the worn face part.
+function M.model()
+    local api=M.available()
+    if not api then return end
+    for _,channel in ipairs(api.channels()) do
+        local name=normalize(channel.name)
+        if name:find('eye') or name:find('mouth') or name=='jawopen' then
+            local part=channel.parts and channel.parts[1]
+            if part then return tostring(part) end
+        end
+    end
+end
+
+local ef_sources={['あ']='jawopen',['あ２']='jawopen',['あ2']='jawopen',
+    ['い']='efi',['い２']='efi',['い2']='efi',['う']='efu',['え']='efe',['お']='efo',['ワ']='jawopen'}
+
 local function resolve(s,api,now)
     s.next_scan=now+1
     if s.api and s.api~=api then
@@ -259,15 +280,30 @@ local function resolve(s,api,now)
     end
     s.api=api
     s.bindings={}
-    if not api then s.status='ShapeKeySystem channels unavailable';return end
-    local keys,signals,aliases=index_channels(api)
+    s.ef,s.gaze_keys,s.eyes=nil,nil,nil
+    s.eye_poses,s.ef_mouth=cfg.eye_poses,cfg.ef_mouth
+    if not api then s.gaze=nil;s.status='ShapeKeySystem channels unavailable';return end
+    local keys,signals,aliases,parts=index_channels(api)
+    local ef=cfg.ef_mouth and keys.jawopen and keys.efi and keys.efu and keys.efe and keys.efo
     local fallback=fallback_signals(keys)
+    Eyes.resolve(s,keys,signals,fallback,parts,aliases)
     local arkit=keys.jawopen and keys.mouthfunnel and keys.mouthpucker
         and keys.mouthstretchleft and keys.mouthstretchright
     s.aliases=aliases
     local missing={}
     for _,track in ipairs(s.tracks) do
         local weights,vowel=targets(track.name,keys,signals,fallback,arkit)
+        if s.eyes then weights=Eyes.bind(keys,track.name,weights) end
+        local viseme=ef and ef_sources[track.name]
+        if viseme then
+            s.ef=keys
+            weights,vowel={[keys[viseme]]=1},true
+        end
+        if weights and track.active and s.gaze_keys then
+            for key in pairs(weights) do
+                if s.gaze_keys[key] then s.has_gaze=true;break end
+            end
+        end
         if weights then s.bindings[#s.bindings+1]={weights=weights,keys=track.keys,source=track.name,vowel=vowel}
         else missing[#missing+1]=track.name end
     end
@@ -301,7 +337,7 @@ end
 
 function M.apply(s,time,now)
     local api=M.available()
-    if api~=s.api or now>=s.next_scan then resolve(s,api,now) end
+    if api~=s.api or now>=s.next_scan or s.eye_poses~=cfg.eye_poses or s.ef_mouth~=cfg.ef_mouth then resolve(s,api,now) end
     if not api then return end
     local desired,vowels,total={},nil,0
     for _,track in ipairs(s.bindings) do
@@ -320,6 +356,31 @@ function M.apply(s,time,now)
         local scale=math.max(1,total)
         for name,value in pairs(vowels) do desired[name]=math.max(desired[name] or 0,value/scale) end
     end
+    local ef=s.ef
+    if ef and vowels then
+        -- Reserve the mouth for singing, including silent frames. Round O
+        -- with A + U as in the shared profile, never layer full O over U.
+        local a,i,u,e,o=ef.jawopen,ef.efi,ef.efu,ef.efe,ef.efo
+        local ov=desired[o] or 0
+        desired[a]=(desired[a] or 0)+.62*ov
+        desired[i]=desired[i] or 0
+        desired[e]=desired[e] or 0
+        desired[u]=math.min(.9,(desired[u] or 0)+.38*ov)
+        desired[o]=0
+        local room=math.max(0,1-desired[a]-desired[i]-desired[e]-desired[u])
+        if ef.mouthsmileleft and ef.mouthsmileright then
+            local l,r=ef.mouthsmileleft,ef.mouthsmileright
+            desired[l],desired[r]=math.min(room,desired[l] or 0),math.min(room,desired[r] or 0)
+            room=room-math.max(desired[l],desired[r])
+        end
+        if ef.mouthfrownleft and ef.mouthfrownright then
+            local l,r=ef.mouthfrownleft,ef.mouthfrownright
+            desired[l],desired[r]=math.min(room,desired[l] or 0),math.min(room,desired[r] or 0)
+        end
+    end
+    local vertical=Eyes.look(s,desired)
+    if s.eyes and (#s.bindings>0 or vertical) then Eyes.mix(s.eyes,desired,vertical)
+    else Eyes.lids(s,desired,vertical) end
     local applied={}
     local rejected=0
     for name in pairs(s.applied or {}) do

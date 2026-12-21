@@ -8,7 +8,15 @@ local file='WildsDanceStudio/song_settings.json'
 local prefs='WildsDanceStudio/settings.json'
 M.speeds={.25,.5,.75,1,1.25,1.5,2}
 M.rates={'0.25x','0.5x','0.75x','1x','1.25x','1.5x','2x'}
+M.gaze_modes={'Original only','Smart follow','Blend','Always follow'}
+M.tuning={
+    gaze_strength={0,1},gaze_smooth={0,.4},gaze_horizontal={10,50},gaze_vertical={8,40},
+    gaze_lids={0,1},gaze_blend={0,1},terrain_gain={0,1.5},terrain_damping={0,.5},
+}
 M.global={language='zh',reff_language='auto',midnight=false,music=true,camera=true,fixed_camera=false,free_camera=true,expression=true,contacts=true,speed=1,loop=false,
+    terrain=true,terrain_gain=1,terrain_damping=.09,
+    gaze_mode=2,gaze_strength=.8,gaze_smooth=.09,gaze_horizontal=25,gaze_vertical=15,
+    gaze_lids=.65,gaze_blend=.5,eye_poses=true,ef_mouth=true,
     shared_volume=false,volume=100,
     hide_ui=true,hide_pose_ui=false,pose_orbit=true,hide_equipment=true,shortcuts=false,order=1,npc_at_hunter=false}
 M.actions={'play','pause','stop','next'}
@@ -63,6 +71,10 @@ for k,v in pairs(M.global) do
     elseif type(value)==type(v) then M.global[k]=value end
 end
 for key,range in pairs(M.lights) do
+    M.global[key]=math.max(range[1],math.min(range[2],M.global[key]))
+end
+if not M.gaze_modes[M.global.gaze_mode] then M.global.gaze_mode=2 end
+for key,range in pairs(M.tuning) do
     M.global[key]=math.max(range[1],math.min(range[2],M.global[key]))
 end
 M.global.volume=math.max(0,math.min(100,M.global.volume))

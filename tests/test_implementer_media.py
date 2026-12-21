@@ -21,6 +21,88 @@ class MediaTests(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("package.path=base..';'..package.path; Camera=require('WildsDanceStudio.implementer_camera')")
 
+    def test_camera_layers_pinning_and_restore(self):
+        self.lua.execute("""
+            local A=require('WildsDanceStudio.camera_adjust')
+            local disk
+            json={dump_file=function(path,data)disk=data;return true end,load_string=function()return disk end}
+            local plan={tail=5,frames={{time=0,shot=1},{time=2.5,shot=2}}}
+            local p,q={x=0,y=0,z=0},{x=0,y=0,z=0,w=1}
+            A.bind(plan,'m','s')
+            local a=plan.adjust
+            local function sample(i,x,fov)
+                local pos,rot,f=A.correct(plan,i,p,q,40)
+                assert(math.abs(pos.x-x)<.00001 and math.abs(f-fov)<.0001)
+                return rot
+            end
+            A.edit(a,'x',10);A.edit(a,'fov',1.5)
+            sample(1,.1,60);A.edit(a,'pin')
+            A.edit(a,'x',4);A.edit(a,'fov',.5);A.edit(a,'yaw',10)
+            assert(sample(1,.14,30).y<0)
+            sample(2,.1,60);A.edit(a,'x',6)
+            assert(A.view(a).pin==0 and A.view(a).at==2.5)
+            sample(1,.16,30);A.edit(a,'enabled',false);sample(1,0,40)
+            assert(A.flush(true) and disk.version==1)
+            fs={read=function()return 'data' end}
+            package.loaded['WildsDanceStudio.camera_adjust']=nil
+            A=require('WildsDanceStudio.camera_adjust')
+            A.bind(plan,'another','s');sample(1,0,40)
+            A.bind(plan,'m','another');sample(1,0,40)
+            A.bind(plan,'m','s');a=plan.adjust
+            assert(not a.pin and a.enabled);sample(1,.16,30)
+            A.edit(a,'pin');A.edit(a,'reset');sample(1,.1,60)
+            assert(A.active({camera=plan}) and not A.active({camera=plan,free_view={}}))
+        """)
+
+    def test_slope_smoothing_resets_on_cuts_and_seeks(self):
+        self.lua.execute("""
+            local A=require('WildsDanceStudio.camera_adjust')
+            local plan={}
+            assert(A.slope(plan,0,1,.2,1,.1)==.2)
+            local y=A.slope(plan,.1,1,0,1,.1)
+            assert(math.abs(y-.2/math.exp(1))<1e-6)
+            assert(A.slope(plan,.1,1,-.03,1,.1)==-.03)
+            assert(A.slope(plan,.11,2,.1,.5,.1)==.05)
+            assert(A.slope(plan,.01,2,-.1,1,.1)==-.1)
+            assert(A.slope(plan,.02,2,nil,1,.1)==0 and not plan.liftClock)
+        """)
+
+    def test_smart_gaze_respects_authored_tracks_and_ef_channels(self):
+        self.lua.execute("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local F=require('WildsDanceStudio.eye_follow')
+            local g=require('WildsDanceStudio.playback_controls').global
+            local channels={}
+            for _,side in ipairs({'Left','Right'}) do
+                for _,kind in ipairs({'eyeLookIn','eyeLookOut','eyeLookUp','eyeLookDown','eyeBlink','efEyeSmile'}) do
+                    table.insert(channels,{name=kind..side})
+                end
+            end
+            for _,k in ipairs({'jawOpen','ef_i','ef_u','ef_e','ef_o'}) do table.insert(channels,{name=k}) end
+            ShapeKeySystemAPI={is_ready=function()return true end,channels=function()return channels end,
+                get=function()end,set=function()return true end,release=function()end}
+            local t=E.open({tracks={look_right_pose={{0,0},{1,.6}}}})
+            assert(E.supported(t) and g.gaze_mode==2 and t.has_gaze and not F.follows(t))
+            t.gaze={x=.8,y=.1}
+            E.apply(t,0,0);assert(t.applied.eyeLookInLeft==0 and not t.applied.eyeLookOutLeft)
+            g.gaze_mode=3;E.apply(t,1,0)
+            assert(t.applied.eyeLookInLeft==.3 and t.applied.eyeLookOutLeft==.4)
+            g.gaze_mode=4;E.apply(t,1,0)
+            assert(t.applied.eyeLookOutLeft==.8 and t.applied.eyeLookInRight==.8)
+            g.gaze_mode=1;E.apply(t,1,0);assert(t.applied.eyeLookInLeft==.6 and not t.applied.eyeLookOutLeft)
+            g.gaze_mode=2
+            t=E.open({tracks={look_up_pose={{0,0}},['笑い']={{0,1}},['まばたき']={{0,.75}},['お']={{0,1}}}})
+            assert(E.supported(t) and F.follows(t))
+            t.gaze=F.target(nil,{x=1,y=.043,z=3},1,0)
+            E.apply(t,0,0)
+            assert(t.applied.eyeLookOutLeft>0 and t.applied.eyeLookInLeft==0)
+            assert(t.applied.efEyeSmileLeft==.24 and t.applied.eyeBlinkLeft==.75)
+            assert(t.applied.jawOpen==.62 and t.applied.ef_u==.38 and t.applied.ef_o==0)
+            g.ef_mouth=false;g.eye_poses=false;E.apply(t,0,.1)
+            assert(not t.applied.efEyeSmileLeft and not t.applied.ef_u)
+            assert(F.target(t.gaze,{x=0,y=0,z=-1},2,.01).x==0)
+        """)
+
     def test_fortnite_face_preserves_asymmetric_curves(self):
         self.lua.execute("""
             local E=require('WildsDanceStudio.implementer_expression')

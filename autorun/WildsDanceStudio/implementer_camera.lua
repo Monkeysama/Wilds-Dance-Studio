@@ -2,6 +2,7 @@ local Q=require('WildsDanceStudio.body_foot_orientation')
 local Clip=require('WildsDanceStudio.implementer_clip')
 local IK=require('WildsDanceStudio.leg_ik')
 local Terrain=require('WildsDanceStudio.foot_terrain_probe')
+local Adjust=require('WildsDanceStudio.camera_adjust')
 local M={}
 local yaw_back={w=0,x=0,y=1,z=0}
 local zero={x=0,y=0,z=0}
@@ -558,7 +559,7 @@ local function orbit(move,p,q,center,floor)
     return Q.add(center,relative),q
 end
 
-function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move)
+function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move,options)
     local cam,xf=observe(plan)
     if move and move.free and plan.last then
         fly(plan,move)
@@ -605,6 +606,15 @@ function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move
         local center=group and group.focus or Q.add(anchor,{x=0,y=plan.height,z=0})
         p,q=orbit(move,p,q,center,plan.base_floor+.15)
     end
+    local adjusted=key.fov
+    if plan.adjust and not (fixed or plan.followers or move and move.free) then
+        local h=options and options.terrain and not group and not plan.surface and plan.terrain_shift
+        local lift=Adjust.slope(plan,time,shot,h,options and options.terrain_gain,options and options.terrain_damping)
+        plan.adjust.terrain=h and lift or nil
+        p.y=p.y+lift
+        p,q,adjusted=Adjust.correct(plan,shot,p,q,adjusted)
+        tangent=math.tan(math.rad(adjusted/2))
+    end
     local floor,hit=floor_at(plan,p)
     -- The sphere through the near-corner bounds the lowest point even when the camera rolls.
     local clearance=math.max(.12,plan.near*math.sqrt(1+(1+plan.aspect^2)*tangent^2)+.025)
@@ -615,7 +625,7 @@ function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move
     elseif key.subject_depth then
         q=M.raise_cat(p,q,floor+clearance,key.subject_depth*distance)
     else p.y=math.max(p.y,floor+clearance) end
-    local fov=key.fov
+    local fov=adjusted
     if actor and avoid and plan.trace then
         local chest,head
         if group then
@@ -627,7 +637,7 @@ function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move
             chest.y,head.y=chest.y+.15,head.y+.08
         end
         p,q,fov=M.avoid(plan,p,q,fov,chest,head,clearance,time)
-        if fov>key.fov then
+        if fov>adjusted then
             local tan=math.tan(math.rad(fov/2))
             clearance=math.max(clearance,plan.near*math.sqrt(1+(1+plan.aspect^2)*tan^2)+.025)
         end
