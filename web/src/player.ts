@@ -37,6 +37,8 @@ export interface Player {
   busy: boolean; importing: boolean; status: string; audio: boolean; canClean: boolean
   playing?: {time:number; first:number; last:number; frame:number; frames:number; duration:number
     paused:boolean; recovery:boolean; follow:boolean; room:boolean}
+  adjust?: {id:string; model:string; at:number; shot:number; fov:number; pin?:number; enabled:boolean
+    values:Record<string,number>; terrain?:number}
   pose?: Record<string, number>
   bindings?: Record<'mod'|'kbd'|'pad',string[]>
   settings: Record<string, boolean|number|string> & { order:number; speed:number; midnight:boolean; reff_language:Language|'auto' }

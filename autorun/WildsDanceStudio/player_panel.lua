@@ -1,4 +1,5 @@
 local W=require('WildsDanceStudio.player_widgets')
+local Adjust=require('WildsDanceStudio.camera_adjust')
 local C=require('WildsDanceStudio.playback_controls')
 local Library=require('WildsDanceStudio.implementer_library')
 local L=require('WildsDanceStudio.player_text')
@@ -24,6 +25,7 @@ end
 
 local unsaved,deadline
 function M.flush(force)
+    if Adjust.flush(force)==false then notify('Save failed') end
     if unsaved and (force or os.clock()>=deadline) then
         local write=unsaved==g and C.save_global or C.save_song
         notify(write(unsaved) and 'Saved' or 'Save failed')
@@ -303,6 +305,90 @@ local function shortcuts(y)
     return y+4
 end
 
+local fine_open,gaze_open,slope_open=false,false,false
+local function sliders(y,fields,values,a)
+    local columns=W.width>=500 and 2 or 1
+    local width=(W.width-40-(columns-1)*16)/columns
+    local height=math.ceil(#fields/columns)*62
+    W.box(0,y,W.width,height,W.slate)
+    for i,f in ipairs(fields) do
+        local key,id=f[1],f[2]
+        local range=C.tuning[key]
+        local x=20+(i-1)%columns*(width+16)
+        local top=y+math.floor((i-1)/columns)*62
+        W.text(x,top,L(id),W.muted,15,width)
+        local value=W.slider(id,x,top+22,width,values[key],f[3] or range[1],f[4] or range[2],
+            a and key~='fov' and '%.1f' or '%.2f')
+        if value~=values[key] then
+            if a then Adjust.edit(a,key,value)
+            else g[key]=value;defer_save(g) end
+        end
+    end
+    return y+height
+end
+
+local function fine_camera(y,s)
+    local w=W.width
+    local col=(w-56)/2
+    W.box(0,y,w,48,W.slate)
+    if W.button('Camera fine-tuning',20,y+4,w-40,34,fine_open and 'primaryLang') then fine_open=not fine_open end
+    y=y+48
+    if not fine_open then return y end
+    local a=Adjust.active(s)
+    if not a then
+        W.box(0,y,w,32,W.slate)
+        W.text(24,y+3,L('Play with the song camera to adjust.'),W.peach,14,w-44)
+        return y+32
+    end
+    W.box(0,y,w,130,W.slate)
+    W.text(24,y+2,a.model..string.format('  ·  FOV %.1f°',a.raw),W.muted,14,col)
+    W.text(36+col,y+2,L('Shot')..string.format(' %.3f s',a.at),W.peach,14,col,'right')
+    if W.button('Whole song',20,y+25,col,33,not a.pin and 'primaryLang') then Adjust.edit(a,'whole') end
+    if W.button('Pin current shot',36+col,y+25,col,33,a.pin and 'primaryLang') then Adjust.edit(a,'pin') end
+    if W.switch('Apply edits',20,y+61,col,a.enabled) then Adjust.edit(a,'enabled',not a.enabled) end
+    if W.button('Reset layer',36+col,y+64,col,32) then Adjust.edit(a,'reset') end
+    local hint=a.pin and L('Pinned shot')..string.format(' %.3f s',a.pin) or L('All shots for this model')
+    if a.pin and a.at~=a.pin then hint=hint..'   ·   '..L('Viewing another shot')
+    elseif a.terrain then hint=hint..string.format('   ·   %s %+.1f cm',L('Terrain'),a.terrain*100) end
+    W.text(24,y+103,hint,W.peach,14,w-44)
+    return sliders(y+130,Adjust.fields,Adjust.view(a).values,a)
+end
+
+local function advanced(y)
+    local w=W.width
+    local col=(w-56)/2
+    W.box(0,y,w,96,W.slate)
+    W.box(20,y,w-40,1,W.field)
+    W.text(24,y+15,L('Eye tracking'),W.paper,16,col)
+    local changed,mode=W.combo('Eye tracking',36+col,y+9,col,g.gaze_mode,localized(C.gaze_modes))
+    if changed then set('gaze_mode',mode) end
+    if W.button('Eye and mouth settings',20,y+50,w-40,34,gaze_open and 'primaryLang') then gaze_open=not gaze_open end
+    y=y+96
+    if gaze_open then
+        W.box(0,y,w,116,W.slate)
+        W.text(24,y,L('Smart follows only without authored gaze.'),W.peach,14,w-44)
+        if W.switch('Endfield eye poses',20,y+25,w-40,g.eye_poses) then set('eye_poses',not g.eye_poses) end
+        if W.switch('Endfield vowels',20,y+65,w-40,g.ef_mouth) then set('ef_mouth',not g.ef_mouth) end
+        y=y+116
+        if g.gaze_mode~=1 then
+            local fields={{'gaze_strength','Strength'},{'gaze_smooth','Smoothing (s)'},
+                {'gaze_horizontal','Horizontal (deg)'},{'gaze_vertical','Vertical (deg)'},{'gaze_lids','Eyelids'}}
+            if g.gaze_mode==3 then fields[#fields+1]={'gaze_blend','Follow weight'} end
+            y=sliders(y,fields,g)
+        end
+    end
+    W.box(0,y,w,50,W.slate)
+    if W.switch('Slope correction',20,y,col,g.terrain) then set('terrain',not g.terrain) end
+    if W.button('Slope settings',36+col,y+3,col,32,slope_open and 'primaryLang') then slope_open=not slope_open end
+    y=y+50
+    if slope_open then
+        W.box(0,y,w,28,W.slate)
+        W.text(24,y,L('Solo song camera at the original location.'),W.muted,14,w-44)
+        y=sliders(y+28,{{'terrain_gain','Correction gain'},{'terrain_damping','Damping (s)'}},g)
+    end
+    return y
+end
+
 local function settings(y,s,o)
     local w=W.width
     local col=(w-56)/2
@@ -344,6 +430,7 @@ local function settings(y,s,o)
     switch('Playback shortcuts','shortcuts',row-y)
     row=row+44
     if g.shortcuts then row=shortcuts(row) end
+    row=advanced(row)
     if s then
         W.box(0,row,w,30,W.slate)
         W.text(24,row,L('Track switches take effect on next play.'),W.peach,14,w-44)
@@ -389,6 +476,7 @@ local function song(o,entry,s,y,multi)
         switch('Camera collision','avoid',20)
         if W.button('Reset camera adjustments',right,y+3,col,32) then change('height',0);change('distance',1) end
         y=y+44
+        if entry.camera then y=fine_camera(y,s) end
     end
     if entry.pose then
         if o.dirty then defer_save(o);o.dirty=nil end

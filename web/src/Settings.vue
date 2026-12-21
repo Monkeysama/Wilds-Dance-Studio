@@ -1,10 +1,28 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { Check } from 'lucide-vue-next'
+import { Check, ChevronDown } from 'lucide-vue-next'
 import { t, type Player, type Command } from './player'
 import Slider from './Slider.vue'
 import Credits from './Credits.vue'
 const props=defineProps<{ p:Player; send:Command; song:boolean }>()
+const modes = computed(() => [t('仅原曲','Original only'),t('智能跟随','Smart follow'),t('混合跟随','Blend'),t('始终跟随','Always follow')])
+const gaze = computed(() => [
+  ['gaze_strength', t('跟随强度','Strength'),0,1,''],
+  ['gaze_smooth', t('视线平滑','Smoothing'),0,.4,'s'],
+  ['gaze_horizontal', t('水平满幅角','Horizontal'),10,50,'°'],
+  ['gaze_vertical', t('垂直满幅角','Vertical'),8,40,'°'],
+  ['gaze_lids', t('眼睑联动','Eyelids'),0,1,''],
+  ['gaze_blend', t('跟随占比','Follow weight'),0,1,'']
+] as const)
+const axes = computed(() => [
+  ['x',t('左右','Right'),-60,60,'cm'],['y',t('上下','Up'),-60,60,'cm'],['z',t('前后','Forward'),-100,100,'cm'],
+  ['yaw',t('偏航','Yaw'),-35,35,'°'],['pitch',t('俯仰','Pitch'),-35,35,'°'],['roll',t('翻滚','Roll'),-45,45,'°'],
+  ['fov',t('视野倍率','FOV scale'),.4,2,'×']
+] as const)
+function edit(key:string,value?:number|boolean) {
+  const a=props.p.adjust
+  return props.send('adjust',{id:a?.id,shot:a?.shot,value},key)
+}
 const actions = computed(() => ({
   play:t('播放','Play'),pause:t('暂停 / 继续','Pause / resume'),stop:t('停止','Stop'),next:t('下一首','Next')
 }))
@@ -56,7 +74,33 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
       <p v-if="p.playing">{{ t('音乐、镜头、表情和自动接触在下次播放时生效。','Track switches take effect on the next play.') }}</p>
     </section>
     <section>
-      <h2>{{ t('界面语言','Interface language') }}</h2>
+      <h2>{{ t('眼神跟随','Eye tracking') }}</h2>
+      <div class="row choices">
+        <button v-for="(label,i) in modes" :key="i" :aria-pressed="p.settings.gaze_mode===i+1" @click="send('global',i+1,'gaze_mode')">{{ label }}</button>
+      </div>
+      <p>{{ t('需启用表情，且模型支持眼球方向。智能跟随仅在原曲没有可用视线时生效。','Requires Expression and directional eye controls. Smart follow preserves the original gaze when available.') }}</p>
+      <details class="tuning">
+        <summary>{{ t('眼神与口型设置','Eye and mouth settings') }}<ChevronDown/></summary>
+        <div class="fields">
+          <template v-if="p.settings.gaze_mode!==1">
+            <template v-for="[k,label,min,max,unit] in gaze" :key="k">
+              <Slider v-if="k!=='gaze_blend' || p.settings.gaze_mode===3" :label="label" :min="min" :max="max" :step="unit==='°' ? 1 : .01" :unit="unit"
+                :value="+p.settings[k]" :commit="v=>send('global',v,k)"/>
+            </template>
+          </template>
+          <button role="switch" :aria-checked="!!p.settings.eye_poses" @click="send('global',!p.settings.eye_poses,'eye_poses')">{{ t('终末地专用眼型与眨眼融合','Endfield eye poses and blinks') }}<i/></button>
+          <button role="switch" :aria-checked="!!p.settings.ef_mouth" @click="send('global',!p.settings.ef_mouth,'ef_mouth')">{{ t('终末地专用口型','Endfield vowels') }}<i/></button>
+        </div>
+      </details>
+      <h3>{{ t('坡地补偿','Slope correction') }}</h3>
+      <div class="fields">
+        <button role="switch" :aria-checked="!!p.settings.terrain" @click="send('global',!p.settings.terrain,'terrain')">{{ t('原场景单人运镜','Solo camera at original location') }}<i/></button>
+        <template v-if="p.settings.terrain">
+          <Slider :label="t('补偿倍率','Gain')" :min="0" :max="1.5" :step=".01" unit="×" :value="+p.settings.terrain_gain" :commit="v=>send('global',v,'terrain_gain')"/>
+          <Slider :label="t('补偿平滑','Damping')" :min="0" :max=".5" :step=".01" unit="s" :value="+p.settings.terrain_damping" :commit="v=>send('global',v,'terrain_damping')"/>
+        </template>
+      </div>
+      <h3>{{ t('界面语言','Interface language') }}</h3>
       <div class="row choices">
         <button :aria-pressed="p.settings.reff_language==='auto'" @click="send('global','auto','reff_language')">{{ t('跟随 REFF','Follow REFF') }}</button>
         <button lang="zh-CN" :aria-pressed="p.settings.reff_language==='zh'" @click="send('global','zh','reff_language')">简体中文</button>
@@ -109,6 +153,27 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
           <button role="switch" :aria-checked="!!p.song.avoid" @click="send('song',!p.song.avoid,'avoid')">{{ t('镜头避障','Collision avoidance') }}<i/></button>
           <button @click="send('song',0,'resetCamera')">{{ t('重置镜头','Reset camera') }}</button>
         </div>
+        <details v-if="p.track.camera" class="tuning">
+          <summary>{{ t('运镜微调','Camera fine-tuning') }}<ChevronDown/></summary>
+          <template v-if="p.adjust">
+            <p>{{ p.adjust.model }} · {{ t('当前分镜','Shot') }} {{ p.adjust.at.toFixed(3) }} s · FOV {{ p.adjust.fov.toFixed(1) }}°
+              <template v-if="p.adjust.terrain!=null"> · {{ t('坡地补偿','Terrain') }} {{ (p.adjust.terrain*100).toFixed(1) }} cm</template>
+            </p>
+            <div class="row choices">
+              <button :aria-pressed="p.adjust.pin==null" @click="edit('whole')">{{ t('整首曲目','Whole song') }}</button>
+              <button :aria-pressed="p.adjust.pin!=null" @click="edit('pin')">{{ t('锁定当前分镜','Pin current shot') }}</button>
+              <span v-if="p.adjust.pin!=null">{{ t('锁定分镜','Pinned shot') }} {{ p.adjust.pin.toFixed(3) }} s
+                <template v-if="p.adjust.pin!==p.adjust.at"> · {{ t('画面已切到其他分镜','Viewing another shot') }}</template>
+              </span>
+            </div>
+            <div :key="p.adjust.id" class="fields">
+              <button role="switch" :aria-checked="p.adjust.enabled" @click="edit('enabled',!p.adjust.enabled)">{{ t('应用微调','Apply edits') }}<i/></button>
+              <button @click="edit('reset')">{{ t('重置本层','Reset layer') }}</button>
+              <Slider v-for="[k,label,min,max,unit] in axes" :key="k" :label="label" :min="min" :max="max" :step="k==='fov' ? .01 : .1" :unit="unit" :value="p.adjust.values[k]" :commit="v=>edit(k,v)"/>
+            </div>
+          </template>
+          <p v-else>{{ t('启用曲目运镜并播放后可微调，请关闭固定镜头。','Play with the song camera and turn off Fixed camera to adjust.') }}</p>
+        </details>
       </template>
       <template v-if="!p.track.pose">
         <h3>{{ t('选段与校时','Timing and range') }}</h3>

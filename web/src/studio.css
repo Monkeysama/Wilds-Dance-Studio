@@ -252,6 +252,9 @@ main>.axes { padding-inline:var(--pad); border-radius:0 }
 .settings { --split:57%; grid-template-rows:auto }
 .settings section,.song,.link { padding:var(--gap) var(--pad) }
 .settings section+section { border-left:1px solid var(--line) }
+.tuning summary { justify-content:space-between; padding:1em .2em; color:var(--accent); font-weight:600 }
+.tuning[open] summary svg { transform:rotate(180deg) }
+.tuning p { overflow-wrap:anywhere }
 .settings .fields { grid-template-columns:1fr }
 .settings .text-action { margin-top:2.2em }
 .bindings { display:grid; grid-template-columns:1.4fr 1fr 1fr 1.3fr; align-items:center; gap:.45em; margin-top:1em }

@@ -104,6 +104,25 @@ class PlaybackControlsTest(unittest.TestCase):
             assert(position())
         """)
 
+    def test_reff_and_native_share_gaze_and_slope_controls(self):
+        self.lua.execute("""
+            local methods
+            reff_native={is_visible=function()return true end}
+            package.loaded['reff.sdk']={register=function(_,web)methods=web.methods end}
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            require('WildsDanceStudio.implementer_player')
+            local read,send=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
+            assert(read({}).settings.gaze_mode==2)
+            click('Settings');click('Eye and mouth settings');click('Endfield vowels')
+            click('Slope settings');click('Slope correction')
+            assert(not read({}).settings.terrain and not read({}).settings.ef_mouth)
+            assert(send({cmd='global',key='gaze_mode',value=3}).settings.gaze_mode==3)
+            click(nil)
+            assert(send({cmd='global',key='gaze_mode',value=5}).settings.gaze_mode==3)
+            assert(send({cmd='global',key='gaze_blend',value=2}).settings.gaze_blend==.5)
+            assert(send({cmd='global',key='terrain_gain',value=.7}).settings.terrain_gain==.7)
+        """)
+
     def test_reff_and_native_volume_share_the_same_setting(self):
         self.lua.execute("""
             local methods

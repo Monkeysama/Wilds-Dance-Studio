@@ -1,5 +1,6 @@
 -- Only plain view data crosses the REFF bridge. Playback stays on the game thread.
 local SDK=require('reff.sdk')
+local Adjust=require('WildsDanceStudio.camera_adjust')
 local C=require('WildsDanceStudio.playback_controls')
 local Library=require('WildsDanceStudio.implementer_library')
 local Formation=require('WildsDanceStudio.formation')
@@ -87,6 +88,8 @@ local function snapshot(v,p)
         out.song=song
     end
     if s then
+        local a=p.tab=='song' and Adjust.active(s)
+        if a then out.adjust=Adjust.view(a) end
         -- UpdateMotion consumes the accepted seek on its next tick.
         out.playing={time=s.seek or s.time,first=s.first,last=s.entry.pose and 0 or s.last,duration=s.duration,frame=s.frame,
             paused=not not s.paused,recovery=not not (s.recovery or s.end_rendered),
@@ -129,8 +132,9 @@ local function valid(key,value,options)
     if type(options[key])=='boolean' then return type(value)=='boolean' end
     if key=='speed' then
         for _,speed in ipairs(C.speeds) do if value==speed then return true end end
+    elseif key=='gaze_mode' then return C.gaze_modes[value]~=nil
     elseif key=='order' then return Library.modes[value]~=nil end
-    local bounds=ranges[key] or C.lights[key]
+    local bounds=ranges[key] or C.lights[key] or C.tuning[key]
     return bounds and type(value)=='number' and value>=bounds[1] and value<=bounds[2]
 end
 
@@ -221,6 +225,16 @@ local function act(v,p,dispatch)
             C.reset_lights()
             if not C.save_global() then return 'Save failed' end
         elseif C.global[k]~=nil and valid(k,x,C.global) and not C.set_global(k,x,s and s.options or v.options) then return 'Save failed' end
+    elseif cmd=='adjust' then
+        local a=Adjust.active(s)
+        if not a or type(x)~='table' or x.id~=Adjust.view(a).id then return end
+        -- A cut may occur between displaying the timestamp and receiving the click.
+        if k=='pin' then
+            local frame=s.camera.frames[x.shot]
+            if not frame or (frame.shot or 1)~=x.shot then return end
+            Adjust.edit(a,k,frame.time)
+        else Adjust.edit(a,k,x.value) end
+        if Adjust.flush(true)==false then return 'Save failed' end
     elseif cmd=='song' and entry and not v.importing then
         return song_option(s and s.options or v.options,s,k,x)
     elseif cmd=='Next' or cmd=='Previous' then

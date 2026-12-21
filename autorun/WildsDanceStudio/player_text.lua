@@ -1,5 +1,18 @@
 local prefs=require('WildsDanceStudio.playback_controls').global
 local zh={
+    ['Camera fine-tuning']='运镜微调',['Play with the song camera to adjust.']='启用曲目运镜并播放后可微调，请关闭固定镜头。',
+    ['Whole song']='整首曲目',['Pin current shot']='锁定当前分镜',['Apply edits']='应用微调',
+    ['Reset layer']='重置本层',['Pinned shot']='锁定分镜',['All shots for this model']='当前模型的全部分镜',
+    ['Viewing another shot']='画面已切到其他分镜',Shot='当前分镜',Terrain='坡地补偿',['Right (cm)']='左右 (厘米)',['Up (cm)']='上下 (厘米)',
+    ['Forward (cm)']='前后 (厘米)',['Yaw (deg)']='偏航 (度)',['Pitch (deg)']='俯仰 (度)',
+    ['Roll (deg)']='翻滚 (度)',['FOV scale']='视野倍率',['Eye tracking']='眼神跟随',
+    ['Original only']='仅原曲',['Smart follow']='智能跟随',Blend='混合跟随',['Always follow']='始终跟随',
+    ['Eye and mouth settings']='眼神与口型设置',['Endfield eye poses']='终末地专用眼型与眨眼融合',
+    ['Endfield vowels']='终末地专用口型',['Smart follows only without authored gaze.']='智能跟随仅在原曲没有可用视线时生效。',
+    Strength='跟随强度',['Smoothing (s)']='视线平滑 (秒)',['Horizontal (deg)']='水平满幅角 (度)',
+    ['Vertical (deg)']='垂直满幅角 (度)',Eyelids='眼睑联动',['Follow weight']='跟随占比',
+    ['Slope correction']='坡地补偿',['Slope settings']='坡地设置',['Correction gain']='补偿倍率',
+    ['Damping (s)']='补偿平滑 (秒)',['Solo song camera at the original location.']='仅对原场景中的单人曲目运镜生效。',
     ['Wilds Dance Studio']='荒野舞蹈工作台',
     ['Hide weapons during playback']='播放时隐藏武器',
     ['Stage setup']='舞台',['Now playing']='正在播放',Pose='姿势',
