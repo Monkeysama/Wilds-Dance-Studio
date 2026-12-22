@@ -112,11 +112,11 @@ class LibraryTests(unittest.TestCase):
                 assert(labels.Dance and labels.Ready and labels.Dance<labels.Ready)
                 assert(labels.Cached==(i==1 and labels.Dance or nil))
                 assert(labels.Imported==(i==2 and labels.Dance or nil))
-                assert(labels['Version: v1.3.0  ·  Author: MK']==labels.Ready)
+                assert(labels['Version: v1.3.1  ·  Author: MK']==labels.Ready)
             end
             prefs.language='zh'
             labels={};panel.draw(v)
-            assert(labels['就绪'] and labels['版本：v1.3.0  ·  作者：MK']==labels['就绪'])
+            assert(labels['就绪'] and labels['版本：v1.3.1  ·  作者：MK']==labels['就绪'])
         """)
 
     def test_song_controls_are_inline_and_stay_on_the_current_track(self):
