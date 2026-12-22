@@ -167,7 +167,7 @@ def attachments(take, points, layers, lights):
             names.append(name)
             # Glow sticks pivot on the source wrist. Place that pivot inside
             # the closed hand, keeping the authored tip and trail together.
-            key = name.replace('_Grip', '_Hand')
+            key = name.removesuffix('_Surface').replace('_Grip', '_Hand')
             sources.append(points[mapping[key][0]])
         return names.index(name)+1
 
@@ -205,7 +205,9 @@ def attachments(take, points, layers, lights):
                 base, _, overrides = props[prop-1]
                 key = overrides.get(socket, base)
             else:
-                key = slot(sticks.get(socket) or landmark(socket))
+                bone, _, plane = socket.partition('@')
+                name = sticks.get(bone) or landmark(bone)
+                key = slot(name+'_Surface' if plane == 'water' else name)
             if key and layer < 0:
                 # A burst stays at its first contact even when the dancer
                 # steps away. The layer id distinguishes overlapping impacts.
@@ -244,13 +246,14 @@ def attachments(take, points, layers, lights):
 def convert(art, resources, work, eid, take, dest):
     poses, objects, lights = unpack(work/'Bake'/(eid+'.bin'), take['props'])
     points, layers = read(work/'Sockets', eid, len(poses), lights)
+    exit_props = {cue['propIndex']: cue for cue in take['fx'] if cue.get('onExit')}
     bindings, ids, names, sources, hits, owners = attachments(take, points, layers, lights)
     # Clip.sample centers motion on the initial hip in the horizontal plane.
     origin = points['pelvis'][0].copy()
     origin[1] = 0
     peak = max(map(len, lights))
     parts, matrices = [], []
-    for definition, transforms, (base, other, overrides) in zip(take['props'], objects, bindings):
+    for prop_index, (definition, transforms, (base, other, overrides)) in enumerate(zip(take['props'], objects, bindings), 1):
         model = definition['model']
         for bone, name, material in art.prop(resources/(model+'.stageprop')):
             frames = transforms[:, bone].copy()
@@ -264,6 +267,8 @@ def convert(art, resources, work, eid, take, dest):
             if model.endswith('Glow_Stick'):
                 color = [.2,1,1] if 'left' in definition['socket'].lower() else [1,.28,.69]
             part = dict(kind=name, material=material, color=color)
+            if prop_index in exit_props:
+                part['hideOnExit'] = True
             socket = overrides.get(bone, base)
             if socket:
                 part['socket'] = socket
@@ -281,11 +286,22 @@ def convert(art, resources, work, eid, take, dest):
         if parts:
             out.write(np.stack(matrices, axis=1).tobytes())
         if peak:
-            for frame, keys in zip(lights, ids):
+            for frame, keys, ranges in zip(lights, ids, layers):
                 assert np.isfinite(frame).all(), eid
                 out.write(struct.pack('<I', len(frame)))
                 frame = frame.copy()
                 frame[:, :3] -= origin
+                # 22 is the existing WDS prop shader. Move only StarPanel.
+                frame[frame[:, 9] == 22, 9] = 28
+                if exit_props:
+                    for begin, stop, socket, prop, _, _ in ranges:
+                        if prop in exit_props and socket == 'JNT_Sign':
+                            # Clean Up estimates the 45 cm sign's centre in
+                            # metres. StagePlayer applied its usual cm scale.
+                            center = exit_props[prop]['pos'][1]
+                            burst = frame[begin:stop]
+                            burst[:, 1] += center*(1-.01)
+                            burst[burst[:, 9] == 3, 7:9] *= center/.39
                 out.write(frame.tobytes())
                 if names:
                     out.write(keys.tobytes())
@@ -296,6 +312,9 @@ def convert(art, resources, work, eid, take, dest):
     first, end = timing(take)
     score = dict(effect='Stage', props=parts, frames=len(poses), peak=peak,
                  samples=len(lights) if peak else 0, start=first/HZ, period=(end-first)/HZ)
+    if exit_props:
+        score['exitFrames'] = len(lights) - max(len(poses), round(end*30/HZ))
+        assert score['exitFrames'] == 28, eid
     if names:
         score.update(sockets=names, bursts=hits, emitters=owners)
     save(dest/'effects.json', score)

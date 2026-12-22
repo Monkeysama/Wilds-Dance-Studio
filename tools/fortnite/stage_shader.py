@@ -19,17 +19,25 @@ RIBBON = '''{
         }'''
 
 
-def fragment(shader):
+def fragment(shader, lamps):
     helpers = shader[shader.index('float edge('):shader.index('float4 frag(')]
     body = shader[shader.index('if(shape==0)'):shader.index('return float4((strength*c')]
     body = re.sub(r'//[^\n]*', '', body)
+    # Flatten the star's shared distance field and two finishes before DXIL
+    # splicing. Wilds already uses selector 22 for textured and plain props.
+    head, stars = body.split('if(shape==22||shape==23){')
+    field, finishes = stars.split('if(shape==22){')
+    panel, rest = finishes.split('}else{')
+    outline, tail = rest.split('}else if(shape==24)')
+    body = (head+'if(shape==28){'+field+panel+'}else if(shape==23){'+field+outline+
+            'else if(shape==24)'+tail)
     cases = re.split(r'(?:else\s+)?if\(shape==(\d+)\)', body)
-    assert list(map(int, cases[1::2])) == list(range(22))
+    assert list(map(int, cases[1::2])) == [*range(22), 28, 23, 24, 27]
     result = ['''//@INPUT_STRUCT
 cbuffer UserMaterial : register(b0) { float4 params[34]; }
 SamplerState BilinearWrap : register(s0);
 Texture2D<float4> BaseDielectricMap : register(t0);
-''', helpers, '''
+''', helpers, lamps, '''
 void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Target1) {
     float2 uv=float2(i.a.w,i.b.x);
     float2 p=uv*2-1;
@@ -54,6 +62,8 @@ void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Tar
                        '        float4 vout=float4((strength*c+white)*color.a,saturate(cover*color.a));',
                        f'        result=lerp(result,vout,1-step(.5,abs(shape-{number}))); }}'])
     result.append('''
+    result=lerp(result,lampLens(p,color),1-step(.5,abs(shape-25)));
+    result=lerp(result,lampShaft(p,color),1-step(.5,abs(shape-26)));
     // The mesh writer flips GLB V. Restore the atlas coordinates only for
     // prop textures, leaving StageLight's procedural quad space unchanged.
     float3 tex=BaseDielectricMap.SampleLevel(BilinearWrap,float2(uv.x,1-uv.y),0).rgb;
@@ -64,7 +74,7 @@ void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Tar
     float diffuse=saturate(dot(n,float3(-.41,.81,.418))*.58+.42);
     float3 light=lerp(float3(.18,.22,.32),float3(1.25,1.21,1.14),diffuse);
     prop*=lerp(light,.55+.65*light,params[8].w);
-    result=lerp(result,float4(prop,1),step(21.5,shape));
+    result=lerp(result,float4(prop,1),1-step(.5,abs(shape-22)));
     float alpha=max(result.a,saturate(.045*max(result.r,max(result.g,result.b))));
     surface=float4(result.rgb/max(alpha,.0001),alpha);
     mixWeight=1;
@@ -77,4 +87,5 @@ if __name__ == '__main__':
     parser.add_argument('shader', type=Path)
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
-    args.output.write_text(fragment(args.shader.read_text(encoding='utf8')), encoding='utf8')
+    lamps = args.shader.with_name('StageLamp.cginc')
+    args.output.write_text(fragment(args.shader.read_text(encoding='utf8'), lamps.read_text(encoding='utf8')), encoding='utf8')

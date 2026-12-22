@@ -82,7 +82,7 @@ function M.bind(row,actor,s)
     row.links,row.impacts={},{}
     local function exists(key)return actor:call('getJointByName',key) end
     for i,name in ipairs(row.score.sockets) do
-        local joint=name:gsub('_Grip$','_MiddleF1')
+        local joint=name:gsub('_Grip$','_MiddleF1'):gsub('_Surface$','')
         local tip=name:match('^(.)_Grip$')
         if tip then tip=tip..'_MiddleF3' end
         local found=exists(joint)
@@ -92,7 +92,8 @@ function M.bind(row,actor,s)
             found=exists(joint)
         end
         if found then
-            row.links[i]={name=joint,grip=tip~=nil,tip=tip and exists(tip) and tip or nil}
+            row.links[i]={name=joint,grip=tip~=nil,tip=tip and exists(tip) and tip or nil,
+                surface=name:find('_Surface$')~=nil}
         end
     end
     if #row.score.bursts>0 then impacts(row,actor,s) end
@@ -157,6 +158,8 @@ local function attachments(row,actor,anchor,frame,nextFrame,f,light,phase)
                 if delta then yaw=Q.mul(delta,yaw) end
             end
             cache[key]={origin=Q.sub(target,Q.rotate(yaw,p)),yaw=yaw}
+            -- Track contact horizontally without lifting the water with the hand.
+            if row.links[joint].surface then cache[key].origin.y=anchor.origin.y end
         end
         return cache[key]
     end
@@ -206,7 +209,9 @@ function M.draw(row,anchor,time,loops,options,clip,actor)
     local lightTime=time
     -- For incommensurate scores, keep bursts on the dancer's step after a wrap.
     if loops>0 and math.abs(Clip.cursor(clip,time)-motion)>.034 then lightTime=motion end
-    local light=math.min(score.samples,math.floor(lightTime*30)+1)
+    local main=score.samples-(score.exitFrames or 0)
+    local light=math.min(main,math.floor(lightTime*30)+1)
+    if row.exitFrame then light=main+row.exitFrame end
     local power=options.effect_brightness*.0038
     if not row.links and motion==row.motion and light==row.light and power==row.power
         and Q.distance(anchor.origin,row.origin)<.00001 and Q.angle(anchor.yaw,row.yaw)<.001 then return end
@@ -222,7 +227,8 @@ function M.draw(row,anchor,time,loops,options,clip,actor)
         local part=parts[i]
         local x,y,z,qx,qy,qz,qw,sx,sy,sz,nextPos=string.unpack('<ffffffffff',data,at)
         at=nextPos
-        local go=target(scene,part,sx~=0)
+        local hide=row.exitFrame and row.exitFrame>2 and score.props[i].hideOnExit
+        local go=target(scene,part,sx~=0 and not hide)
         if go then
             local desc=score.props[i]
             if f>0 and nextFrame~=frame then

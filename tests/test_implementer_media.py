@@ -197,6 +197,18 @@ class MediaTests(unittest.TestCase):
             at(0,100);assert(parts[2].visible)
             at(0,0);assert(parts[1].visible and not parts[2].visible)
 
+            -- The non-looping exit is stored after the regular light frames.
+            local ending=pose..pose..string.pack('<I4',0)..fx..fx..fx
+            function io.open()return {read=function()return ending end,close=function()end}end
+            row={}
+            stage.prepare(row,{props={{kind='prop',material='Stage',color={1,1,1},hideOnExit=true}},
+                frames=2,samples=4,exitFrames=3,peak=1,period=1},'A/effects.json')
+            parts=row.model.effects
+            at(.04,100);assert(parts[1].visible and not parts[2].visible)
+            row.exitFrame=1;at(.04,100);assert(parts[1].visible and parts[2].visible)
+            row.exitFrame=3;at(.04,100);assert(not parts[1].visible and parts[2].visible)
+            row.exitFrame=nil;at(0,100);assert(parts[1].visible and not parts[2].visible)
+
             -- Two 30 Hz frames. The prop moves 3 m, its socket moves 1 m,
             -- and its tip moves 4 m relative to the socket.
             local moved=string.pack('<ffffffffff',4,2,3,0,0,0,1,1,1,1)
@@ -230,6 +242,14 @@ class MediaTests(unittest.TestCase):
             wrist.x=17
             draw(0);draw(1/30)
             assert(parts[1].set_Position.x==19 and parts[2].set_Position.x==7)
+
+            -- Contact ripples use live XZ, even when the hand moves above the water.
+            row.score.sockets={'Hip_Surface'}
+            stage.bind(row,actor,{clip=clip,rig={channels={},hip=zero,cog={position=zero}}})
+            wrist.y=7
+            draw(0)
+            assert(parts[2].set_Position.y==anchor.origin.y)
+            wrist.y=2
 
             -- A spinning stick can disappear at the end of the loop. Its last
             -- visible sample must rotate about the live grip and keep the glow

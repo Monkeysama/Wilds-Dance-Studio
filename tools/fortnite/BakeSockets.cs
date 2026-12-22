@@ -30,6 +30,8 @@ public static class BakeSockets {
                 float duration=float.Parse(fields[1],CultureInfo.InvariantCulture);
                 int count=(int)Math.Ceiling(take.end*30-.0001);
                 int samples=take.fx.Length>0?Math.Max(count,(int)Math.Ceiling(duration*30-.0001)):count;
+                var exit=BakeShows.ExitTrack(player);
+                int total=samples+(exit==null?0:BakeShows.ExitFrames);
                 var groups=new List<(int end,string socket,int prop,int layer,Vector3 point)>();
                 StageEffects.OnLayer=(end,bone,prop,layer,point)=>{
                     if(end==0 || groups.Count>0 && groups[groups.Count-1].end==end)return;
@@ -38,10 +40,10 @@ public static class BakeSockets {
                     groups.Add((end,bone,prop,layer,point));
                 };
                 using(var w=new BinaryWriter(new BufferedStream(File.Create(file+".tmp"),65536))) {
-                    w.Write(count);w.Write(samples);
-                    for(int i=0;i<samples;i++) {
+                    w.Write(count);w.Write(total);
+                    for(int i=0;i<total;i++) {
                         groups.Clear();
-                        player.Sample(i/30.0,true);
+                        BakeShows.Sample(player,exit,i,samples);
                         foreach(var key in bones) {
                             var p=player.Character.Bone(key).position;
                             w.Write(-p.x);w.Write(p.y);w.Write(p.z);

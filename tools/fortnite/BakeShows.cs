@@ -10,6 +10,20 @@ using Object=UnityEngine.Object;
 // Place under Assets/Editor in an isolated copy of DanceStudio.
 // StagePlayer evaluates the segment cuts, audio envelope, sockets and trail history.
 public static class BakeShows {
+    // Exit-only bursts are appended to the score, never sampled by a loop.
+    public const int ExitFrames=28; // 0.92 s (puffs) at 30 Hz
+    public static StageEffects ExitTrack(StagePlayer player) {
+        if(!player.Track.fx.Any(f=>f.onExit))return null;
+        return (StageEffects)typeof(StagePlayer).GetField("effects",
+            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(player);
+    }
+    public static void Sample(StagePlayer player,StageEffects exit,int i,int samples) {
+        if(i<samples)player.Sample(i/30.0,true);
+        else {
+            exit.ExitAge=(i-samples)/30f;
+            player.Sample(player.Track.end-.0001,true);
+        }
+    }
     static void Write(BinaryWriter w,Vector3 v) {
         w.Write(v.x); w.Write(v.y); w.Write(v.z);
     }
@@ -32,8 +46,11 @@ public static class BakeShows {
             var r=new Vector3(x.x,-x.y,-x.z);
             y.x=-y.x;
             var normal=Vector3.Cross(r,y);
-            var q=normal.sqrMagnitude<1e-20f ? Quaternion.identity :
-                Quaternion.LookRotation(normal.normalized,Vector3.Cross(normal,r).normalized);
+            // A sheared beam has to keep its longitudinal axis, otherwise
+            // its base slides away from the lens as it sweeps sideways.
+            var up=uv[i].z==4 || uv[i].z==26 ? y : Vector3.Cross(normal,r);
+            var q=normal.sqrMagnitude<1e-20f || up.sqrMagnitude<1e-20f ? Quaternion.identity :
+                Quaternion.LookRotation(normal/normal.magnitude,up/up.magnitude);
             w.Write(-p.x);w.Write(p.y);w.Write(p.z);
             Write(w,q);
             w.Write(x.magnitude);w.Write(y.magnitude);
@@ -52,10 +69,12 @@ public static class BakeShows {
         int count=(int)Math.Ceiling(track.end*30-.0001);
         int samples=mesh ? Math.Max(count,(int)Math.Ceiling(duration*30-.0001)) : count;
         using var stream=new BinaryWriter(new BufferedStream(File.Create(file),65536));
-        stream.Write(count);stream.Write(samples);
+        var exit=ExitTrack(player);
+        int total=samples+(exit==null?0:ExitFrames);
+        stream.Write(count);stream.Write(total);
         for(int j=0;j<skins.Length;j++)stream.Write(bones[j]?.Length??1);
-        for(int i=0;i<samples;i++) {
-            player.Sample(i/30.0,true);
+        for(int i=0;i<total;i++) {
+            Sample(player,exit,i,samples);
             if(i<count) {
                 Write(stream,player.Character.Center);
                 foreach(var key in joints)Write(stream,player.Character.Bone(key).rotation);

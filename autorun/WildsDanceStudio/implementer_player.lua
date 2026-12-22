@@ -146,7 +146,17 @@ end
 local function sample_time(s,now)
     if s.seek then s.seek_loops=s.loops end
     if s.follow then return Sync.drive(s,now,Clock.sample) end
+    local last,held=s.last_clock,s.held
     local time=Clock.sample(s,now)
+    local fx=s.concert
+    if fx and fx.exitFrame then
+        if time<s.last or s.options.loop then
+            fx.exitFrame,fx.exitTime=nil,nil
+        elseif not (held or s.held) then
+            fx.exitTime=fx.exitTime+(now-last)*s.speed
+            fx.exitFrame=math.min(fx.score.exitFrames,1+math.floor(fx.exitTime*30))
+        end
+    end
     s.score_loops=s.first==0 and s.last==s.clip.duration and s.loops-(s.seek_loops or 0) or 0
     if s.clip.motion_loop then
         s.motion_offset=s.score_loops*(s.clip.duration-s.clip.loop_start)
@@ -1347,6 +1357,13 @@ re.on_application_entry('BeginRendering',function()
                 play(next_index,true)
                 return
             end
+        end
+        -- Only a natural local finish plays the sign's disappearance.
+        -- Never hold a loop, a song change or a synchronized performance.
+        local fx=s.concert
+        if fx and fx.score.exitFrames and s.last==s.clip.duration and not s.link_stage and not s.link_room then
+            if not fx.exitFrame then fx.exitFrame,fx.exitTime=1,0 end
+            if fx.exitTime*30<fx.score.exitFrames then return end
         end
         s.end_rendered=true
         PoseInput.stop()
