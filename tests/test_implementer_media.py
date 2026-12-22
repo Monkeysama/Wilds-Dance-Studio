@@ -155,11 +155,13 @@ class MediaTests(unittest.TestCase):
     def test_stage_track_seeks_and_hides_bursts_without_hiding_props(self):
         self.lua.execute("""
             local row={}
+            local writes,lookups=0,0
             local function part(index)
                 return {id=index,renderer=index,params='parameters',color='rgba',gain='power',
                     call=function(self,op,a,b,c)
                         if op=='get_Valid' then return true end
                         if op:match('^get') then return self end
+                        writes=writes+1
                         if c then self[b]=c else self[op]=a end
                     end,
                     get_address=function(self)return self.id end}
@@ -173,11 +175,16 @@ class MediaTests(unittest.TestCase):
                     end
                     row.model={effects=parts}
                 end,
-                effect_scene=function()return {call=function(_,_,i)return row.model.effects[i]end}end}
+                effect_transforms=function(row)lookups=lookups+1;return row.model.effects end}
             Vector3f={new=function(x,y,z)return {x=x,y=y,z=z}end}
             Vector4f={new=function(...)return {...}end}
             Quaternion={new=Vector4f.new}
             sdk={typeof=function(t)return t end}
+            function sdk.find_type_definition()
+                return {get_method=function(_,name)
+                    return {call=function(_,obj,...)return obj:call(name,...)end}
+                end}
+            end
             local pose=string.pack('<ffffffffff',1,2,3,0,0,0,1,1,1,1)
             local fx=string.pack('<I4fffffffffffffff',1,0,0,0,0,0,0,1,1,1,8,.2,1,0,1,1)
             function io.open(path,mode)
@@ -292,7 +299,34 @@ class MediaTests(unittest.TestCase):
                 return size.x*k
             end
             local pad=check(0,.01)
+            local first=writes
+            local calls=lookups
+            check(1/60,.01)
+            assert(lookups==calls and writes==first)
+            at(1/60,50)
+            assert(writes==first+1 and math.abs(beam.power-.19)<1e-6)
+            at(1/60,0)
+            assert(not beam.visible)
+            at(0,100)
+            assert(beam.visible and math.abs(beam.power-.38)<1e-6)
             assert(math.abs(check(1/30,.5)-pad)<1e-6)
+
+            -- Reuse the same light sample while rotating and translating
+            -- the stage. Independent prop motion must still interpolate.
+            packed=pose..moved..fx..string.pack('<I4',0)
+            row={}
+            stage.prepare(row,{props={{kind='prop',material='Solid',color={1,1,1}}},
+                frames=2,samples=2,peak=1,period=1},'A/effects.json')
+            parts=row.model.effects
+            at(0,100)
+            first=writes
+            at(1/60,100)
+            assert(writes==first+1 and parts[1].set_Position.x==7.5 and parts[2].visible)
+            anchor={origin={x=7,y=2,z=1},yaw={w=math.sqrt(.5),x=0,y=math.sqrt(.5),z=0}}
+            at(1/60,100)
+            assert(math.abs(parts[1].set_Position.x-10)<1e-6)
+            assert(math.abs(parts[1].set_Position.z+1.5)<1e-6 and parts[2].set_Position.x==7)
+            assert(math.abs(parts[2].set_Rotation[3]-math.sqrt(.5))<1e-6)
         """)
 
     def test_sks_profile_combines_visemes_and_independent_eyes(self):
@@ -478,7 +512,7 @@ class MediaTests(unittest.TestCase):
                         end
                     end
                 end,
-                resolve_effect=function(p)return p end,
+                effect_transforms=function(row)return row.model.effects end,
             }
             local concert=require('WildsDanceStudio.concert')
             local options={music_delay=0,effect_brightness=100}

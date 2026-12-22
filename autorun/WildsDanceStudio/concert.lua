@@ -53,6 +53,8 @@ function M.draw(row,anchor,time,loops,options,eye,clip,actor)
         and Q.distance(row.origin,anchor.origin)<.00001 and Q.angle(row.yaw,anchor.yaw)<.001 then return end
     row.t,row.music,row.strength,row.front=t,music,strength,front
     row.origin,row.yaw=anchor.origin,anchor.yaw
+    local transforms=Virtual.effect_transforms(row,#parts)
+    local meshType=sdk.typeof('via.render.Mesh')
     local kick=energy(score,music)
     local open=smooth(t/.68)
     local index=0
@@ -62,7 +64,7 @@ function M.draw(row,anchor,time,loops,options,eye,clip,actor)
         local part=parts[index]
         local visible=alpha>0 and strength>0
         if not visible and part.visible==false then return end
-        local xf=assert(Virtual.resolve_effect(part),'Concert unavailable')
+        local xf=transforms[index]
         local go=xf:call('get_GameObject')
         if visible then
             local pos=Q.add(anchor.origin,Q.rotate(anchor.yaw,{x=-x,y=y,z=z}))
@@ -70,11 +72,17 @@ function M.draw(row,anchor,time,loops,options,eye,clip,actor)
             if tilt then q=Q.mul(q,{w=cos(tilt/2),x=sin(tilt/2),y=0,z=0}) end
             xf:call('set_Position',Vector3f.new(pos.x,pos.y,pos.z))
             xf:call('set_Rotation',Quaternion.new(q.w,q.x,q.y,q.z))
-            xf:call('set_LocalScale',Vector3f.new(w,h,depth))
-            local mesh=go:call('getComponent(System.Type)',sdk.typeof('via.render.Mesh'))
+            if part.w~=w or part.h~=h or part.depth~=depth then
+                xf:call('set_LocalScale',Vector3f.new(w,h,depth))
+                part.w,part.h,part.depth=w,h,depth
+            end
+            local mesh=go:call('getComponent(System.Type)',meshType)
             assert(mesh and mesh:get_address()==part.renderer,'Concert mesh changed')
             mesh:call('setMaterialFloat4',0,part.params,Vector4f.new(t,shape,k,v))
-            mesh:call('setMaterialFloat4',0,part.color,Vector4f.new(color[1],color[2],color[3],alpha))
+            if part.tint~=color or part.alpha~=alpha then
+                mesh:call('setMaterialFloat4',0,part.color,Vector4f.new(color[1],color[2],color[3],alpha))
+                part.tint,part.alpha=color,alpha
+            end
             if part.strength~=strength then
                 mesh:call('setMaterialFloat',0,part.gain,intensity[shape]*strength)
                 part.strength=strength

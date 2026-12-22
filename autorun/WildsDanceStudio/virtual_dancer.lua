@@ -283,24 +283,35 @@ end
 -- A song can bring its own meshes even in the current scene. Share holders,
 -- but create one renderer per independently animated transform and material.
 function M.prepare_effects(row,path,parts)
+    local prefix=row.alternate and 'WDS Concert B ' or 'WDS Concert '
     local m={scene=assert(scene()):get_address(),viewer=assert(Rig.player()):get_address(),
-        start=os.clock(),resources={},effects=parts}
+        name=prefix..'Root',start=os.clock(),resources={},effects=parts,indices={}}
     row.model=m
     local meshes,materials={},{}
     for i,part in ipairs(parts) do
         local kind,mat=part.kind,part.material or 'Concert'
         meshes[kind]=meshes[kind] or holder(m,'via.render.MeshResource',path..kind..'.mesh')
         materials[mat]=materials[mat] or holder(m,'via.render.MeshMaterialResource',path..mat..'.mdf2')
-        part.name,part.scene=(row.alternate and 'WDS Concert B ' or 'WDS Concert ')..i,m.scene
+        part.name,part.scene=prefix..i,m.scene
         part.mesh,part.material=meshes[kind],materials[mat]
     end
 end
 
 function M.effects_ready(row,limit)
-    local viewer,elapsed=loading_viewer(row.model)
+    local m=row.model
+    local viewer,elapsed=loading_viewer(m)
     if not viewer then return false end
+    if not m.id then
+        local sc=M.effect_scene(row)
+        assert(not sc:call('findGameObject(System.String)',m.name),'Concert already present')
+        local go=assert(sdk.find_type_definition('via.GameObject'):get_method('create(System.String)'):call(nil,m.name))
+        m.id=go:get_address()
+    end
+    local parent=assert(resolve(m),'Concert root unavailable')
     local ready,created=true,0
-    for _,part in ipairs(row.model.effects) do
+    -- New children go to the front. Put the frequently used slots first.
+    for i=#m.effects,1,-1 do
+        local part=m.effects[i]
         if not part.ready then
             if not part.id then
                 if created>=(limit or 64) then return false end
@@ -308,6 +319,8 @@ function M.effects_ready(row,limit)
             end
             local xf=load_mesh(part,viewer,1,elapsed)
             if xf then
+                xf:call('set_Parent',parent)
+                m.indices[xf:get_address()]=i
                 local mesh=xf:call('get_GameObject'):call('getComponent(System.Type)',sdk.typeof('via.render.Mesh'))
                 Background.display_only(mesh)
                 for i=0,mesh:call('getMaterialVariableNum',0)-1 do
@@ -330,6 +343,25 @@ function M.effect_scene(row)
     local sc=scene()
     assert(sc and sc:get_address()==row.model.scene,'Scene loading')
     return sc
+end
+
+-- Resolve the group once per draw. Only numeric identities survive a frame.
+-- Loading order can vary, so never assume sibling order equals score order.
+function M.effect_transforms(row,count)
+    local m=row.model
+    local root=assert(resolve(m),'Concert root unavailable')
+    local xf=root:call('get_Child')
+    local nextChild=sdk.find_type_definition('via.Transform'):get_method('get_Next')
+    local found,remaining={},count
+    while remaining>0 do
+        local i=assert(xf and m.indices[xf:get_address()],'Concert object unavailable')
+        if i<=count then
+            found[i]=xf
+            remaining=remaining-1
+        end
+        if remaining>0 then xf=nextChild:call(xf) end
+    end
+    return found
 end
 
 -- A static shell follows the same hidden mesh / material sequence as wing parts.

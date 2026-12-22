@@ -176,28 +176,68 @@ local function attachments(row,actor,anchor,frame,nextFrame,f,light,phase)
     return bind,targets,tips
 end
 
-local function target(scene,part,visible)
-    if not visible and not part.visible then return end
-    local go=scene:call('findGameObject(System.String)',part.name)
-    assert(go and go:call('get_Valid') and go:get_address()==part.id,'Stage object unavailable')
-    if visible~=part.visible then go:call('set_DrawSelf',visible);part.visible=visible end
-    if visible then return go end
+-- Resolve metadata once. Scene objects themselves are always frame-local.
+local position,rotation,scale,gameObject,component,float4
+local function methods()
+    local tr=sdk.find_type_definition('via.Transform')
+    position=tr:get_method('set_Position')
+    rotation=tr:get_method('set_Rotation')
+    scale=tr:get_method('set_LocalScale')
+    gameObject=tr:get_method('get_GameObject')
+    component=sdk.find_type_definition('via.GameObject'):get_method('getComponent(System.Type)')
+    float4=sdk.find_type_definition('via.render.Mesh'):get_method('setMaterialFloat4')
 end
 
-local function place(go,part,anchor,x,y,z,qx,qy,qz,qw,sx,sy,sz)
-    local xf=go:call('get_Transform')
-    local p=Q.add(anchor.origin,Q.rotate(anchor.yaw,{x=x,y=y,z=z}))
-    local q=Q.mul(anchor.yaw,{x=qx,y=qy,z=qz,w=qw})
-    xf:call('set_Position',Vector3f.new(p.x,p.y,p.z))
-    xf:call('set_Rotation',Quaternion.new(q.w,q.x,q.y,q.z))
-    xf:call('set_LocalScale',Vector3f.new(sx,sy,sz))
+local function show(xf,part,visible)
+    if visible~=part.visible and (visible or part.visible) then
+        gameObject:call(xf):call('set_DrawSelf',visible)
+        part.visible=visible
+    end
+    return visible
 end
 
-local function paint(go,part,shape,k,power,r,g,b,a,tex)
-    local mesh=go:call('getComponent(System.Type)',sdk.typeof('via.render.Mesh'))
+local function place(xf,part,anchor,x,y,z,qx,qy,qz,qw,sx,sy,sz)
+    local p,q=anchor.origin,anchor.yaw
+    -- Stage yaw is a Y rotation. Keep hundreds of quads out of the
+    -- temporary-vector path, but retain full rotation for two-hand props.
+    if q.x==0 and q.z==0 then
+        local c,s=q.w*q.w-q.y*q.y,2*q.w*q.y
+        x,y,z=p.x+c*x+s*z,p.y+y,p.z+c*z-s*x
+        qx,qy,qz,qw=q.w*qx+q.y*qz,q.w*qy+q.y*qw,q.w*qz-q.y*qx,q.w*qw-q.y*qy
+    else
+        p=Q.add(p,Q.rotate(q,{x=x,y=y,z=z}))
+        q=Q.mul(q,{x=qx,y=qy,z=qz,w=qw})
+        x,y,z=p.x,p.y,p.z
+        qx,qy,qz,qw=q.x,q.y,q.z,q.w
+    end
+    if part.x~=x or part.y~=y or part.z~=z then
+        position:call(xf,Vector3f.new(x,y,z))
+        part.x,part.y,part.z=x,y,z
+    end
+    if part.qx~=qx or part.qy~=qy or part.qz~=qz or part.qw~=qw then
+        rotation:call(xf,Quaternion.new(qw,qx,qy,qz))
+        part.qx,part.qy,part.qz,part.qw=qx,qy,qz,qw
+    end
+    if part.sx~=sx or part.sy~=sy or part.sz~=sz then
+        scale:call(xf,Vector3f.new(sx,sy,sz))
+        part.sx,part.sy,part.sz=sx,sy,sz
+    end
+end
+
+local function paint(xf,meshType,part,shape,k,power,r,g,b,a,tex)
+    local params=part.shape~=shape or part.k~=k
+    local color=part.r~=r or part.g~=g or part.b~=b or part.a~=a
+    if not params and not color and part.power==power then return end
+    local mesh=component:call(gameObject:call(xf),meshType)
     assert(mesh and mesh:get_address()==part.renderer,'Stage renderer changed')
-    mesh:call('setMaterialFloat4',0,part.params,Vector4f.new(0,shape,k,tex and 1 or 0))
-    mesh:call('setMaterialFloat4',0,part.color,Vector4f.new(r,g,b,a))
+    if params then
+        float4:call(mesh,0,part.params,Vector4f.new(0,shape,k,tex and 1 or 0))
+        part.shape,part.k=shape,k
+    end
+    if color then
+        float4:call(mesh,0,part.color,Vector4f.new(r,g,b,a))
+        part.r,part.g,part.b,part.a=r,g,b,a
+    end
     if part.power~=power then
         mesh:call('setMaterialFloat',0,part.gain,power)
         part.power=power
@@ -226,23 +266,34 @@ function M.draw(row,anchor,time,loops,options,clip,actor)
     local light=math.min(main,math.floor(lightTime*30)+1)
     if row.exitFrame then light=main+row.exitFrame end
     local power=options.effect_brightness*.0038
-    if not row.links and motion==row.motion and light==row.light and power==row.power
-        and Q.distance(anchor.origin,row.origin)<.00001 and Q.angle(anchor.yaw,row.yaw)<.001 then return end
+    local count=#score.props
+    -- Unattached lights have discrete 30 Hz samples. Props still interpolate
+    -- and live sockets still move between two identical light samples.
+    local sameLights=not row.links and light==row.light and power==row.power
+        and Q.distance(anchor.origin,row.origin)<.00001 and Q.angle(anchor.yaw,row.yaw)<.001
+    if sameLights and (count==0 or motion==row.motion) then return end
     row.motion,row.light,row.power,row.origin,row.yaw=motion,light,power,anchor.origin,anchor.yaw
     local bind,targets,tips
     if row.links and actor then
         bind,targets,tips=attachments(row,actor,anchor,frame,nextFrame,f,light,lightTime*30-light+1)
     end
-    local scene=Virtual.effect_scene(row)
-    local count=#score.props
+    local active,start=0,0
+    if not sameLights and light>0 and power>0 then
+        active,start=string.unpack('<I4',data,row.offsets[light])
+    end
+    local needed=count+(sameLights and 0 or math.max(active,row.active or 0))
+    if needed==0 then row.active=0;return end
+    if not position then methods() end
+    local transforms=Virtual.effect_transforms(row,needed)
+    local meshType=sdk.typeof('via.render.Mesh')
     local at=1+frame*count*40
     for i=1,count do
         local part=parts[i]
         local x,y,z,qx,qy,qz,qw,sx,sy,sz,nextPos=string.unpack('<ffffffffff',data,at)
         at=nextPos
         local hide=row.exitFrame and row.exitFrame>2 and score.props[i].hideOnExit
-        local go=target(scene,part,sx~=0 and not hide)
-        if go then
+        local xf=transforms[i]
+        if show(xf,part,sx~=0 and not hide) then
             local desc=score.props[i]
             if f>0 and nextFrame~=frame then
                 local offset=1+(nextFrame*count+i-1)*40
@@ -263,22 +314,22 @@ function M.draw(row,anchor,time,loops,options,clip,actor)
                 local tip=Q.rotate(q,{x=0,y=desc.tip-desc.grip,z=0})
                 tips[desc.socket]=Q.add(base.origin,Q.rotate(base.yaw,tip))
             end
-            place(go,part,base,x,y,z,qx,qy,qz,qw,sx,sy,sz)
+            place(xf,part,base,x,y,z,qx,qy,qz,qw,sx,sy,sz)
             if not part.power then
                 local c=part.tint
-                paint(go,part,22,0,.31,c[1],c[2],c[3],c[4] or 1,part.textured)
+                paint(xf,meshType,part,22,0,.31,c[1],c[2],c[3],c[4] or 1,part.textured)
             end
         end
     end
-    local active=0
-    if light>0 and power>0 then active,at=string.unpack('<I4',data,row.offsets[light]) end
+    if sameLights then return end
+    at=start
     local keys=at+active*60
     for i=1,active do
         local x,y,z,qx,qy,qz,qw,w,h,shape,k,r,g,b,a,nextPos=string.unpack('<fffffffffffffff',data,at)
         at=nextPos
         local part=parts[count+i]
-        local go=target(scene,part,w>0 and h>0 and a>.0001)
-        if go then
+        local xf=transforms[count+i]
+        if show(xf,part,w>0 and h>0 and a>.0001) then
             local base=bind and bind(string.unpack('<i2',data,keys+2*(i-1)),nil,true) or anchor
             -- Give both ends of a line room for the shader's soft caps.
             -- k is the fraction of the expanded half-length used by one cap.
@@ -287,11 +338,11 @@ function M.draw(row,anchor,time,loops,options,clip,actor)
                 w=w+pad
                 k=pad/w
             end
-            place(go,part,base,x,y,z,qx,qy,qz,qw,w,h,1)
-            paint(go,part,shape,k,power,r,g,b,a)
+            place(xf,part,base,x,y,z,qx,qy,qz,qw,w,h,1)
+            paint(xf,meshType,part,shape,k,power,r,g,b,a)
         end
     end
-    for i=active+1,row.active or 0 do target(scene,parts[count+i],false) end
+    for i=active+1,row.active or 0 do show(transforms[count+i],parts[count+i],false) end
     row.active=active
 end
 
