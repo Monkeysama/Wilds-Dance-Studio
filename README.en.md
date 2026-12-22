@@ -150,7 +150,7 @@ Nearby performers include loaded NPCs, your active Palico, monsters, and wildlif
 
 Stop playback and open **Stage**. Choose **Current scene** or one of the 11 stages below. Enable **Settings → Camera** to follow a song's camera track. Turning it off activates the free camera by default. Turn off **Free camera** as well for automatic full-body or group framing. If a song's backdrop blocks the scenery, turn off **Background** under **Song settings**.
 
-The v1.3.1 base package does not include **Dark stage** or **Blue preview**. These stages appear at the end of the list only when the player finds all required scenery files at startup. Keep the DLLs and Lua scripts from the latest base package when installing extra assets.
+The v1.3.2 base package does not include **Dark stage** or **Blue preview**. These stages appear at the end of the list only when the player finds all required scenery files at startup. Keep the DLLs and Lua scripts from the latest base package when installing extra assets.
 
 Turn on **Stages → Fixed camera** to disable both the track camera and automatic following on a stage. You can switch during playback. With **Free camera** off, close the menu and use the mouse or right stick to orbit the dancers. Scroll to zoom. **Song settings** also lets you adjust camera height and distance. Turn off **Fixed camera** to restore the previous camera mode.
 
@@ -180,7 +180,7 @@ On **Nocturne**, **Music spectrum** follows audio delay, seeking, speed, and loo
 
 ## Link
 
-**v1.3.1 uses the same pairing protocol as v1.2.1 through v1.3.0 and is incompatible with v1.2.0.** When upgrading from v1.2.0, both players must exit the game, update to v1.3.1, and restart. Update the scripts and `WDSLink.dll` together and install the same motions and stages on both computers.
+**v1.3.2 uses the same pairing protocol as v1.2.1 through v1.3.1 and is incompatible with v1.2.0.** When upgrading from v1.2.0, both players must exit the game, update to v1.3.2, and restart. Update the scripts and `WDSLink.dll` together and install the same motions and stages on both computers.
 
 **Link** is off by default. You can pair anywhere in the same Steam lobby. One side shows **Connecting** while the other shows **Waiting for partner**. Once connected, both players share the stage and progress of solo hunter performances. Move close enough for each hunter's model to load to see their dance.
 
@@ -198,6 +198,6 @@ Link does not transfer motion, audio, or stage files. See the [detailed Link gui
 - **Camera blocked or out of sync** — Enable **Camera collision** under **Song settings**, or adjust height, distance, and dancer facing. If the motion and camera durations differ by more than one second, check that the files belong to the same version before adjusting delays.
 - **No facial animation** — Check that the song includes an expression track, enable **Settings → Expression**, and restart playback. Native hunter expressions use the `reframework/data/ShapeKeySystem/builtin/mhwilds/recording_catalog.json` file supplied by SKS. For shape key animation, check that SKS is loaded and that your model has matching shape keys. Supported NPCs and Palicoes use facial mappings bundled with the player and work without SKS.
 - **Bent knees or shoes clipping through the floor** — During a dance, the player adjusts hip height using the dancer's leg lengths and the knee bend in each source frame to preserve crouches and raised legs. This runs automatically without UBS. Foot placement still depends on shoe calibration and ground slope.
-- **Hands clip** — **Auto contacts** can reduce hand clipping. Turn it off if the choreography intentionally overlaps the hands. Wide clothing and long skirts may still cause clipping.
+- **Hands clip** — Enable **Settings → Auto contacts** and restart playback to reduce clipping. For Fortnite dances, the player also adjusts the spacing between approaching hands to match the dancer's arm length and hand size. Your existing dance pack works as is. If the choreography calls for overlapping hands, try turning this setting off. Loose clothing and long skirts may still clip.
 
 Additional documentation in Chinese · [Releases](docs/releasing.md) · [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
