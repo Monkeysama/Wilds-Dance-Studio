@@ -132,7 +132,7 @@ def build(resources, samples, source, out):
     save('expression', expression(seq, frames, times))
     save('camera', dict(source='unity', frames=[
         dict(time=0, pos=[0, 1.04, 3.65], rot=[0, 1, -.01, 0], fov=35)]))
-    save('effects', dict(effect='JadeTowel', start=start/48000, period=len(loop)/48000, levels=energy(loop)))
+    save('effects', dict(effect='JadeTowel', lowLamps=True, start=start/48000, period=len(loop)/48000, levels=energy(loop)))
     save('credits', dict(original_credit=f"Fortnite / {show['title']} / {show['id']} / {seq['Name']}"))
 
 

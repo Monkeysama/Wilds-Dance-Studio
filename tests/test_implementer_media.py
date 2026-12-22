@@ -480,6 +480,31 @@ class MediaTests(unittest.TestCase):
             options.effect_brightness=0
             concert.draw(row,anchor,3,1,options,eye)
             for _,p in ipairs(parts)do assert(p.set_DrawSelf==false) end
+
+            row.score.lowLamps=true
+            options.effect_brightness=100
+            concert.prepare(row,row.score)
+            parts=row.model.effects
+            local Q=require('WildsDanceStudio.body_foot_orientation')
+            local function check(t,loops)
+                concert.draw(row,anchor,t,loops,options,eye)
+                assert(#parts==68 and parts[55].visible and parts[60].visible)
+                for i=61,65,4 do
+                    local base,lens,beam,core=parts[i],parts[i+1],parts[i+2],parts[i+3]
+                    assert(base.visible and core.visible and lens.clock[2]==6 and beam.clock[2]==7)
+                    local p=lens.set_Position
+                    assert(math.abs(p.x-(i==61 and 5.836 or 4.164))<1e-6)
+                    assert(math.abs(p.y-2.064)<1e-6 and math.abs(p.z-1.47)<1e-6)
+                    local q=beam.set_Rotation
+                    local axis=Q.rotate({w=q[1],x=q[2],y=q[3],z=q[4]}, {x=0,y=beam.set_LocalScale.y,z=0})
+                    assert(Q.distance(Q.sub(beam.set_Position,axis),p)<1e-6)
+                end
+                return parts[63].set_Position
+            end
+            local a=check(7.03,0)
+            local b=check(1,1)
+            assert(Q.distance(a,b)>.01 and parts[62].clock[1]==9)
+            assert(Q.distance(a,check(7.03,0))<1e-6)
         """)
 
     def test_music_priority_stays_inside_each_folder(self):

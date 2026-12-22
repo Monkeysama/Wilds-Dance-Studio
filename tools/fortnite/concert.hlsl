@@ -48,6 +48,18 @@ void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Tar
     result=lerp(result,float4(color.rgb*glow*color.a,0),step(3.5,shape));
     result=lerp(result,float4(color.rgb*color.a,.83)*glow*smoothstep(0,.46,.965+p.y*2.12),step(4.5,shape));
 
+    // Minimal003. Keep the tilted lens antialiased when seen almost edge-on.
+    float r=length(p), gap=abs(r-.77), width=max(.038,.62*fwidth(r));
+    float rim=(1-smoothstep(0,width*1.9,gap))*(.032/width);
+    float lens=.73*rim+.19*exp(-14*gap)+.061*exp(-3*r*r);
+    lens*=.84+.16*cos(3*atan2(p.y,.0001-p.x));
+    result=lerp(result,float4(color.rgb*lens,.13*rim)*color.a,step(5.5,shape));
+    float height=uv.y;
+    float x=p.x/(.231+.71*height);
+    float shaft=.257*(exp(-3.1*x*x)+.14*exp(-1.1*x*x))+.15*exp(-12*x*x-9*height);
+    shaft*=smoothstep(0,.024,height)*(1-smoothstep(.16,.99,height))*(1-.57*height);
+    result=lerp(result,float4(color.rgb*shaft*color.a,0),step(6.5,shape));
+
     // The engine premultiplies emission. Keep a small coverage for additive light.
     float a=max(result.a,.04*max(result.r,max(result.g,result.b)));
     surface=float4(result.rgb/max(a,.0001),a);

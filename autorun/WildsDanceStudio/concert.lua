@@ -10,14 +10,16 @@ local shards={{.32,.52,1},{.02,.94,1},{1,.14,.75}}
 local spots={{-.897,-.70},{0,-.955},{1.06,-.495}}
 local blue,beam,pool,ray={.002,.355,.73},{.01,.77,1},{.01,.16,.32},{.15,1,.9}
 local ground={w=math.sqrt(.5),x=math.sqrt(.5),y=0,z=0}
-local intensity={[0]=.68,.53,.72,.39,.46,.115}
+local aqua,lens_core,spill={.004,.916,1},{.004,.47,.86},{.002,.28,.43}
+local intensity={[0]=.68,.53,.72,.39,.46,.115,.52,.45}
 
 function M.prepare(row,score,path)
     if score and score.effect=='Stage' then return Stage.prepare(row,score,path) end
     assert(score and score.effect=='JadeTowel' and score.period>0 and #score.levels>0,'Invalid concert score')
     row.score=score
     local parts={{kind='ring'}}
-    for i=1,1+27+12+13+6 do parts[#parts+1]={kind='panel'} end
+    -- Older packs have no lens or upward shaft in Concert.mmtr.
+    for i=1,1+27+12+13+6+(score.lowLamps and 8 or 0) do parts[#parts+1]={kind='panel'} end
     Virtual.prepare_effects(row,'Art/WildsDanceStudio/JadeTowel/',parts)
 end
 
@@ -122,6 +124,23 @@ function M.draw(row,anchor,time,loops,options,eye,clip,actor)
         panel((top[1]+x)/2,1.256,(top[2]+z)/2,math.atan(dx,2.488),.57,
             math.sqrt(span^2+dz^2)/2,1,3,0,i*.33,beam,power,math.atan(dz,span))
         panel(x,.012,z,nil,.72,.58,1,4,0,0,pool,power)
+    end
+    if not score.lowLamps then return end
+    for side=-1,1,2 do
+        local x,z=side*.836,.47
+        local dx=side*(.186+.101*sin(t*1.67+side*.32))
+        local dz=-.055+.041*cos(t*1.67)
+        local span=math.sqrt(1+dx*dx)
+        local roll,pitch=math.atan(dx),math.atan(dz,span)
+        local power=.86+.29*kick
+        -- Both axes pivot at the lens. The beam's lower end stays on it.
+        panel(x,.012,z,nil,.39,.31,1,4,0,0,spill,power)
+        panel(x,.064,z,roll,.198,.198,1,6,0,0,aqua,power,pitch+math.pi/2)
+        panel(x+1.36*dx,1.424,z+1.36*dz,roll,.54,1.36*math.sqrt(span*span+dz*dz),
+            1,7,0,0,aqua,power,pitch)
+        local shift=.068*sin(pitch)
+        panel(x-shift*sin(roll),.064-shift*cos(roll),z+.068*cos(pitch),
+            0,.106,.081,1,4,0,0,lens_core,power)
     end
 end
 
