@@ -358,6 +358,34 @@ class PlayerTests(unittest.TestCase):
             end
         """)
 
+    def test_rider_follows_support_normal_and_releases_on_jump(self):
+        self.lua.execute("""
+            local Feet=require('WildsDanceStudio.foot_plant')
+            local p=Vector3f.new
+            local zero=p(0,0,0)
+            local q={w=1,x=0,y=0,z=0}
+            local w={Hip=q}
+            local plan={originY=1.2,ride={hip=1,planes={
+                {0,1,0,.3,1},{0,1,0,.5,1},{1,0,0,.4,1},{0,1,0,0,0}}}}
+            for _,s in ipairs({'L','R'}) do
+                local key=s..'_'
+                plan[s]={key=key,stand={foot=.1,toe=.05},toe=p(0,-.05,.1),
+                    geometry={Thigh=zero,Knee=zero,Shin=zero,Foot=p(0,-.9,0)}}
+                for _,k in ipairs({'Thigh','Knee','Shin','Foot'}) do w[key..k]=q end
+            end
+            local function sample(i,f)
+                local delta=p(0,0,0)
+                Feet.apply(plan,{},delta,w,i,f)
+                return delta
+            end
+            assert(math.abs(sample(1,.5).y-.2)<1e-6)
+            assert(math.abs(sample(3,0).x-.5)<1e-6)
+            assert(math.abs(sample(4,0).y+.2)<1e-6)
+            assert(math.abs(sample(1,.5).y-.2)<1e-6)
+            plan.ride.planes=nil
+            assert(math.abs(sample(1,0).y+.2)<1e-6)
+        """)
+
     def test_adjacent_foot_holds_and_fast_release(self):
         self.lua.execute("""
             local feet=require('WildsDanceStudio.foot_plant')

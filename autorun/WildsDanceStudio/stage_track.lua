@@ -78,6 +78,11 @@ end
 -- Resolve against the actual cast before the first frame (also on song
 -- changes). Keep names, not borrowed joint pointers, across engine updates.
 function M.bind(row,actor,s)
+    local plant=s and s.plant
+    if plant and plant.L and plant.R and not s.rig.cat then
+        plant.ride=row.score.ride
+        plant.skates=row.score.skates
+    end
     if not row.score.sockets then return end
     row.links,row.impacts={},{}
     local function exists(key)return actor:call('getJointByName',key) end
@@ -94,6 +99,10 @@ function M.bind(row,actor,s)
         if found then
             row.links[i]={name=joint,grip=tip~=nil,tip=tip and exists(tip) and tip or nil,
                 surface=name:find('_Surface$')~=nil}
+            if plant and plant.skates and joint:find('_Toe$') then
+                local ref=plant[joint:sub(1,1)].stand
+                row.links[i].shoe=ref.toe-plant.skates[2]
+            end
         end
     end
     if #row.score.bursts>0 then impacts(row,actor,s) end
@@ -120,6 +129,7 @@ local function attachments(row,actor,anchor,frame,nextFrame,f,light,phase)
     end
     for i,link in pairs(row.links) do
         local p=position(link.name)
+        if p and link.shoe then p.y=p.y-link.shoe end
         local tip=link.tip and position(link.tip)
         targets[i]=p and tip and lerp(p,tip,.5) or p
     end

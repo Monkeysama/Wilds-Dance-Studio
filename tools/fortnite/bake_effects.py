@@ -194,15 +194,45 @@ def landmark(socket):
 # These sides follow the hands in the sampled takes (the PPAP pens and Fang
 # Dance blades in particular cross over from their nominal sides).
 HAND_PARTS = {
+    'g056': {4:'L', 5:'R'},  # Snare Solo, keep the drum independent
     'g088': {3:'L', 4:'R'},  # Miner's Shanty
     'g103': {3:'L', 4:'R'},  # Sandstorm drumsticks
     'g108': {10:'R', 'FX_HammerSwing':'R'},  # Ringer hammer and bell
+    # Houdini passes A and B between hands. Only C and D stay in the left.
+    'g114': {**dict.fromkeys(range(41, 49), 'L'), 'JNT_FlagPole_C':'L', 'JNT_FlagPole_D':'L'},
+    'g115': {3:'R', 4:'L', 'JNT_Sword_01':'R', 'JNT_Sword_02':'L'},  # BeatzBunny
     'g130': {5:'R', 6:'L', 'JNT_L_Pen':'R', 'JNT_R_Pen':'L'},
     'g145': {14:'L'},  # Moonlit Mystery arrow
     'g146': {3:'L', 4:'R'},  # I Am Evil Homer forks
     'g166': {i:'L' if i < 10 else 'R' for i in range(3, 17)},  # Frolic
     'g222': {i:'L' for i in range(4, 18)},  # Cupid's Arrow bow
 }
+
+# Top faces in the original skinned meshes, before each joint's scale.
+DECKS = {'g063': .005, 'g123': .163, 'g159': .159, 'g163': .023}
+SEATS = {'g085', 'g089', 'g092', 'g117', 'g121', 'g127', 'g139', 'g150'}
+SKATES = {'g137': 'L_Toe', 'g138': 'R_Toe', 'g173': 'L_Toe', 'g174': 'R_Toe'}
+
+
+def ride_track(model, points, origin, frames, loop):
+    # A seated actor follows the original pelvis track. A standing rider
+    # additionally needs the support plane, including during a full flip.
+    ride = dict(hip=float(points['pelvis'][0, 1]))
+    if model not in DECKS:
+        return ride
+    x, y, z, w = frames[:, 3:7].T
+    normal = np.stack((2*(x*y-z*w), 1-2*(x*x+z*z), 2*(y*z+x*w)), axis=1)
+    height = (frames[:, :3]*normal).sum(axis=1)+DECKS[model]*frames[:, 8]
+    gap = np.minimum.reduce([((points[k][:len(frames)]-origin)*normal).sum(axis=1)-height
+                             for k in ('ball_l', 'ball_r')])
+    # Release on jumps, throws and spawn/despawn, using the source pose
+    # rather than the retargeted feet to decide when contact is intended.
+    weight = np.clip((.14-np.abs(gap))/.06, 0, 1)
+    weight *= np.clip((frames[:, 8]-.4)/.3, 0, 1)
+    weight = np.convolve(np.pad(weight, 1, mode='edge'), [.25, .5, .25], mode='valid')
+    planes = np.column_stack((normal, height, weight)).round(6).tolist()
+    ride['planes'] = planes+[planes[min(len(frames)-1, round(loop*30))]]
+    return ride
 
 
 def attachments(take, points, layers, lights):
@@ -229,17 +259,17 @@ def attachments(take, points, layers, lights):
         if model == 'g164':
             name = name[0]+'_Grip'
             sticks[socket] = name
-        elif model in ('g324', 'g198'):
+        elif model in ('g062', 'g324', 'g198'):
             name, other = 'R_MiddleF1', 'L_MiddleF1'
         elif model == 'g142':  # Fang Dance holds the blades crosswise.
             name = 'R_MiddleF1' if socket == 'weapon_l' else 'L_MiddleF1'
         elif model == 'g152':
             name = 'L_MiddleF1' if socket.endswith('02') else 'R_MiddleF1'
-        elif model in ('g173', 'g174'):
-            name = 'L_Toe' if model == 'g173' else 'R_Toe'
+        elif model in SKATES:
+            name = SKATES[model]
         elif model in ('g154', 'g157'):
             name = 'L_MiddleF1'
-        elif model == 'g131':
+        elif model in ('g094', 'g099', 'g131', 'g156'):
             name = 'R_MiddleF1'
         elif model in ('g091', 'g223'):
             name, other = 'R_MiddleF1', 'L_MiddleF1'
@@ -360,6 +390,13 @@ def convert(art, resources, work, eid, take, dest):
     first, end = timing(take)
     score = dict(effect='Stage', props=parts, frames=len(poses), peak=peak,
                  samples=len(lights) if peak else 0, start=first/HZ, period=(end-first)/HZ)
+    if parts:
+        model = parts[0]['kind'].split('p')[0]
+        if model in DECKS or model in SEATS:
+            score['ride'] = ride_track(model, points, origin, matrices[0], take['loop'])
+        elif model in SKATES:
+            # Distance below sole, then source toe clearance above the binding.
+            score['skates'] = [.081, .02] if model in ('g137', 'g138') else [.055, .03]
     if exit_props:
         score['exitFrames'] = len(lights) - max(len(poses), round(end*30/HZ))
         assert score['exitFrames'] == 28, eid

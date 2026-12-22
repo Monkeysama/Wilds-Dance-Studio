@@ -292,8 +292,36 @@ local function solve_pose(plan,pose,offset,w,i,f,reference)
     end
     offset.y=offset.y+lift
 end
+-- A vehicle is above the ground even at the lowest point in its cycle.
+-- Keep the authored hip height and move the body along the deck normal
+-- when a boot touches it. No previous-frame state is needed after a seek.
+local function ride(plan,offset,w,i,f)
+    offset.y=offset.y+plan.ride.hip-plan.originY
+    local planes=plan.ride.planes
+    if not planes then return end
+    local a,b=planes[i],planes[i+1] or planes[i]
+    local weight=mix(a[5],b[5],f)
+    if weight<=0 then return end
+    local x,y,z=mix(a[1],b[1],f),mix(a[2],b[2],f),mix(a[3],b[3],f)
+    local height=mix(a[4],b[4],f)-plan.originY*y
+    local function gap(p,pad)
+        return p.x*x+p.y*y+p.z*z-height-pad
+    end
+    local low=math.huge
+    for _,side in ipairs(sides) do
+        local leg=plan[side]
+        local ankle,toe=chain(leg,w,offset)
+        local ref=leg.stand
+        low=math.min(low,gap(ankle,ref.foot),gap(toe,ref.toe))
+    end
+    local d=weight*low
+    offset.x,offset.y,offset.z=offset.x-x*d,offset.y-y*d,offset.z-z*d
+end
+
 function M.apply(plan,pose,offset,w,i,f)
-    return solve_pose(plan,pose,offset,w,i,f,false)
+    if plan.ride then return ride(plan,offset,w,i,f) end
+    solve_pose(plan,pose,offset,w,i,f,false)
+    if plan.skates then offset.y=offset.y+plan.skates[1] end
 end
 
 return M
