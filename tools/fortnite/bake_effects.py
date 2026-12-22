@@ -3,6 +3,7 @@
 Generate the fragment with stage_shader.py using the project's StageLight.shader.
 Use the same ExpTransparent splice as build_effect.py, naming the result
 StageSurface.mmtr.240906211 in natives/STM/Art/WildsDanceStudio/Fortnite.
+Splice prop.hlsl with build_room.py's room target as PropSurface.mmtr.240906211.
 """
 import argparse
 import importlib
@@ -20,12 +21,30 @@ from build_effect import mesh
 from build_song import channels
 
 
+def surface(tag, mat):
+    pbr = mat.get('pbrMetallicRoughness', {})
+    textured = 'baseColorTexture' in pbr
+    blend = mat.get('alphaMode') == 'BLEND'
+    name = tag if textured else ('Stage' if blend else 'Solid')
+    color = list(pbr.get('baseColorFactor', [1, 1, 1] if textured else [.78, .82, .89]))
+    if blend:
+        # Glass and the elemental platform have no opacity in their GLB.
+        if 'glass' in mat.get('name', '').lower():
+            return name, color[:3]+[.28]
+        if tag == 'g063p0':
+            return name, [.14, .74, 1, .38]
+        if len(color) == 3:
+            color.append(.7)
+    return name, color
+
+
 class Art:
     def __init__(self, tools, directory):
         sys.path.insert(0, str(tools))
         import reme_import
         from mdf_clone import Preset
         self.Preset = Preset
+        self.solid = tools/'../../assets/materials/self-luminous.mdf2.45'
         self.reme = reme_import.load()
         self.conv = self.reme.Texconv()
         self.parsed = importlib.import_module('reme.modules.mesh.re_mesh_parse')
@@ -34,25 +53,54 @@ class Art:
         self.path = 'Art/WildsDanceStudio/Fortnite/'
         self.models = {}
         directory.mkdir(parents=True, exist_ok=True)
-        self.material('Stage', None)
+        self.material('Stage', None, {'alphaMode': 'BLEND'})
+        self.material('Solid', None, {})
         self.write('light', np.array([[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0]]),
                    np.array([[0,1],[1,1],[1,0],[0,0]]), np.array([[0,1,2],[0,2,3]]))
 
-    def material(self, name, png):
+    def material(self, name, png, source):
         from png_to_tex import convert
-        preset = self.Preset(Path(__file__).resolve().parents[2]/'natives/STM/Art/WildsDanceStudio/Nocturne/sweep.mdf2.45')
+        mode = source.get('alphaMode', 'OPAQUE')
+        vfx = Path(__file__).resolve().parents[2]/'natives/STM/Art/WildsDanceStudio/Nocturne/sweep.mdf2.45'
+        preset = self.Preset(vfx if mode == 'BLEND' else self.solid)
         mat = preset.add('Concert')
-        mat.master = self.path+'StageSurface.mmtr'
-        mat.props.update(ColorParam=[0,0,0,1], Emissive_Intensity=[.36],
-                         VFX_Param1=[0,0,0,0], VFX_Param2=[1,1,1,1])
+        slots = {}
+        if mode == 'BLEND':
+            mat.master = self.path+'StageSurface.mmtr'
+            mat.props.update(ColorParam=[0,0,0,1], Emissive_Intensity=[.36],
+                             VFX_Param1=[0,0,0,0], VFX_Param2=[1,1,1,1])
+        else:
+            mat.master = self.path+'PropSurface.mmtr'
+            mat.flags[0] = (mat.flags[0] | 5) & ~2
+            mat.props.update(Emissive_Power=[0], Emissive_Intensity=[.31], UseDetail=[0],
+                             Use_VertexColor_Offset=[0], Film_Blend=[0], Emissive_Color=[0,0,0,1],
+                             Ripple_Emit_Pos=[0,22,0,int(bool(png))], Ripple_Color=[1,1,1,1])
+            slots.update(EmissiveMap='Art/WildsDanceStudio/Scenes/Shared/black_em.tex',
+                         NormalRoughnessOcclusionMap='Art/WildsDanceStudio/WhiteStudio/nrro180.tex',
+                         AlphaTranslucentOcclusionSSSMap='Art/WildsDanceStudio/WhiteStudio/atos.tex')
         if png:
             with tempfile.TemporaryDirectory() as folder:
                 file = Path(folder)/(name+'.png')
                 file.write_bytes(png)
                 convert(self.reme, self.conv, file, 'BC7_UNORM_SRGB', self.directory, folder)
-            for slot in mat.textures:
-                if slot[0] == 'BaseDielectricMap':
-                    slot[1] = self.path+name+'.tex'
+                slots['BaseDielectricMap'] = self.path+name+'.tex'
+                if mode == 'MASK':
+                    from PIL import Image
+                    alpha = Image.open(file).convert('RGBA').getchannel('A')
+                    if alpha.getextrema()[0] < 255:
+                        # The native depth pass reads ATOS.R before our V flip.
+                        mask = file.with_stem(name+'_atos')
+                        zero = Image.new('L', alpha.size)
+                        packed = Image.merge('RGBA', (alpha.transpose(Image.Transpose.FLIP_TOP_BOTTOM),
+                                                      zero, Image.new('L', alpha.size, 255), zero))
+                        packed.save(mask)
+                        convert(self.reme, self.conv, mask, 'BC7_UNORM', self.directory, folder)
+                        slots['AlphaTranslucentOcclusionSSSMap'] = self.path+mask.stem+'.tex'
+                        mat.flags[0] |= 2
+                        mat.props['AlphaTest_Ref'] = [source.get('alphaCutoff', .5)]
+        for slot in mat.textures:
+            if slot[0] in slots:
+                slot[1] = slots[slot[0]]
         preset.write(self.directory/(name+'.mdf2.45'))
 
     def write(self, name, xyz, uv, faces, normals=None, tangents=None):
@@ -83,12 +131,13 @@ class Art:
         for i, part in enumerate(glb['meshes'][0]['primitives']):
             tag = file.stem.split('_')[0]+'p'+str(i)
             mat = glb.get('materials', [{}])[part.get('material', 0)]
+            material, color = surface(tag, mat)
             tex = mat.get('pbrMetallicRoughness', {}).get('baseColorTexture')
             if tex is not None:
                 image = glb['images'][glb['textures'][tex['index']]['source']]
                 view = glb['bufferViews'][image['bufferView']]
                 offset = end+8+view.get('byteOffset', 0)
-                self.material(tag, data[offset:offset+view['byteLength']])
+                self.material(tag, data[offset:offset+view['byteLength']], mat)
             at = part['attributes']
             xyz = array(at['POSITION'], 3)
             normals = array(at['NORMAL'], 3)
@@ -109,7 +158,7 @@ class Art:
                 name = tag+'b'+str(bone)
                 self.write(name, xyz[indices], uv[indices], local.reshape(-1, 3),
                            normals[indices], tangents[indices])
-                parts.append((int(bone), name, tag if tex is not None else 'Stage'))
+                parts.append((int(bone), name, material, color))
         self.models[file] = parts
         return parts
 
@@ -255,7 +304,7 @@ def convert(art, resources, work, eid, take, dest):
     parts, matrices = [], []
     for prop_index, (definition, transforms, (base, other, overrides)) in enumerate(zip(take['props'], objects, bindings), 1):
         model = definition['model']
-        for bone, name, material in art.prop(resources/(model+'.stageprop')):
+        for bone, name, material, color in art.prop(resources/(model+'.stageprop')):
             frames = transforms[:, bone].copy()
             frames[:, [0, 4, 5]] *= -1
             frames[:, :3] -= origin
@@ -263,7 +312,6 @@ def convert(art, resources, work, eid, take, dest):
             frames[~valid] = 0
             if not valid.any():
                 continue
-            color = [1, 1, 1] if material != 'Stage' else [.78, .82, .89]
             if model.endswith('Glow_Stick'):
                 color = [.2,1,1] if 'left' in definition['socket'].lower() else [1,.28,.69]
             part = dict(kind=name, material=material, color=color)

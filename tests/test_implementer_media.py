@@ -185,13 +185,14 @@ class MediaTests(unittest.TestCase):
                 return {read=function()return pose..pose..fx..string.pack('<I4',0)end,close=function()end}
             end
             local stage=require('WildsDanceStudio.stage_track')
-            stage.prepare(row,{props={{kind='prop',material='Stage',color={1,1,1}}},
+            stage.prepare(row,{props={{kind='prop',material='Stage',color={1,1,1,.38}}},
                 frames=2,samples=2,peak=1,period=1},'A/effects.json')
             local anchor={origin={x=5,y=2,z=1},yaw={w=1,x=0,y=0,z=0}}
             local parts=row.model.effects
             local function at(t,level) stage.draw(row,anchor,t,0,{effect_brightness=level},{}) end
             at(0,100)
             assert(parts[1].set_Position.x==6 and parts[2].parameters[2]==8)
+            assert(parts[1].rgba[4]==.38 and parts[1].parameters[4]==0)
             assert(parts[2].set_LocalScale.x==1 and math.abs(parts[2].parameters[3]-.2)<1e-6)
             at(.04,100);assert(parts[1].visible and not parts[2].visible)
             at(0,100);assert(parts[2].visible)
@@ -201,10 +202,11 @@ class MediaTests(unittest.TestCase):
             local ending=pose..pose..string.pack('<I4',0)..fx..fx..fx
             function io.open()return {read=function()return ending end,close=function()end}end
             row={}
-            stage.prepare(row,{props={{kind='prop',material='Stage',color={1,1,1},hideOnExit=true}},
+            stage.prepare(row,{props={{kind='prop',material='Solid',color={1,1,1},hideOnExit=true}},
                 frames=2,samples=4,exitFrames=3,peak=1,period=1},'A/effects.json')
             parts=row.model.effects
             at(.04,100);assert(parts[1].visible and not parts[2].visible)
+            assert(parts[1].parameters[4]==0 and parts[1].rgba[4]==1)
             row.exitFrame=1;at(.04,100);assert(parts[1].visible and parts[2].visible)
             row.exitFrame=3;at(.04,100);assert(not parts[1].visible and parts[2].visible)
             row.exitFrame=nil;at(0,100);assert(parts[1].visible and not parts[2].visible)

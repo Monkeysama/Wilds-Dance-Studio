@@ -164,8 +164,32 @@ local function release_slot(slot)
     if slot.shade then destroy(slot.shade) end
 end
 
+-- The hunter's hidden silhouette otherwise shows through a solid vehicle.
+-- Only restore a component that we actually disabled on this camera.
+function M.prop_outline(row,hide)
+    if hide==row.hideOutline then return end
+    row.hideOutline=hide
+    if hide then
+        local camera=sdk.get_primary_camera()
+        local go=camera and camera:call('get_GameObject')
+        local outline=go and go:call('getComponent(System.Type)',sdk.typeof('via.render.Outline'))
+        if outline and outline:call('get_Enabled') and outline:call('get_OnlyDrawHiddenPart') then
+            row.outline={scene=row.model.scene,id=go:get_address(),name=go:call('get_Name'),
+                component=outline:get_address()}
+            outline:call('set_Enabled',false)
+        end
+    elseif row.outline then
+        local xf=resolve(row.outline)
+        local go=xf and xf:call('get_GameObject')
+        local outline=go and go:call('getComponent(System.Type)',sdk.typeof('via.render.Outline'))
+        if outline and outline:get_address()==row.outline.component then outline:call('set_Enabled',true) end
+        row.outline=nil
+    end
+end
+
 function M.destroy(row)
     if not row.model then return end
+    if row.outline then M.prop_outline(row,false) end
     for _,effect in ipairs(row.model.effects or {}) do destroy(effect) end
     for _,slot in ipairs(row.model.slots or {}) do release_slot(slot) end
     for _,wing in ipairs(row.model.wings or {}) do destroy(wing) end
@@ -288,8 +312,8 @@ function M.effects_ready(row,limit)
                 Background.display_only(mesh)
                 for i=0,mesh:call('getMaterialVariableNum',0)-1 do
                     local key=mesh:call('getMaterialVariableName',0,i)
-                    if key=='VFX_Param1' then part.params=i end
-                    if key=='VFX_Param2' then part.color=i end
+                    if key=='VFX_Param1' or (key=='Ripple_Emit_Pos' and not part.params) then part.params=i end
+                    if key=='VFX_Param2' or (key=='Ripple_Color' and not part.color) then part.color=i end
                     if key=='Emissive_Intensity' then part.gain=i end
                 end
                 assert(part.params and part.color and part.gain,'Concert material unavailable')

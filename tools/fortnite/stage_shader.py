@@ -74,7 +74,7 @@ void main(Input i, out float4 surface : SV_Target0, out float mixWeight : SV_Tar
     float diffuse=saturate(dot(n,float3(-.41,.81,.418))*.58+.42);
     float3 light=lerp(float3(.18,.22,.32),float3(1.25,1.21,1.14),diffuse);
     prop*=lerp(light,.55+.65*light,params[8].w);
-    result=lerp(result,float4(prop,1),1-step(.5,abs(shape-22)));
+    result=lerp(result,float4(prop*color.a,color.a),1-step(.5,abs(shape-22)));
     float alpha=max(result.a,saturate(.045*max(result.r,max(result.g,result.b))));
     surface=float4(result.rgb/max(alpha,.0001),alpha);
     mixWeight=1;

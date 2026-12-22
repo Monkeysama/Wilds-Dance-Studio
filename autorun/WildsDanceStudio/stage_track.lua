@@ -12,7 +12,7 @@ function M.prepare(row,score,path)
     file:close()
     local parts={}
     for i,p in ipairs(score.props) do
-        parts[i]={kind=p.kind,material=p.material,tint=p.color,textured=p.material~='Stage'}
+        parts[i]={kind=p.kind,material=p.material,tint=p.color,textured=p.material~='Stage' and p.material~='Solid'}
     end
     local offsets={}
     local at=1+40*#parts*score.frames
@@ -196,6 +196,9 @@ end
 
 function M.draw(row,anchor,time,loops,options,clip,actor)
     local score,parts,data=row.score,row.model.effects,row.data
+    if #score.props>0 and (options.hide_ui or row.hideOutline) then
+        Virtual.prop_outline(row,options.hide_ui)
+    end
     local motion=Clip.cursor(clip,time+loops*score.period)
     local frame=math.min(score.frames-1,math.floor(motion*30))
     local nextFrame=frame+1
@@ -253,7 +256,7 @@ function M.draw(row,anchor,time,loops,options,clip,actor)
             place(go,part,base,x,y,z,qx,qy,qz,qw,sx,sy,sz)
             if not part.power then
                 local c=part.tint
-                paint(go,part,22,0,.31,c[1],c[2],c[3],1,part.textured)
+                paint(go,part,22,0,.31,c[1],c[2],c[3],c[4] or 1,part.textured)
             end
         end
     end
