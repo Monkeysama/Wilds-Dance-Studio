@@ -16,6 +16,7 @@ local Walk=require('WildsDanceStudio.return_walk')
 local Input=require('WildsDanceStudio.return_input')
 local PoseInput=require('WildsDanceStudio.pose_input')
 local Arms=require('WildsDanceStudio.arm_retarget')
+local FortniteHands=require('WildsDanceStudio.fortnite_hands')
 local Hands=require('WildsDanceStudio.hand_retarget')
 local Palms=require('WildsDanceStudio.palm_contact')
 local Audio=require('WildsDanceStudio.implementer_audio')
@@ -379,19 +380,26 @@ local function bind_actor(request,member,clip,first,last)
         camera_status=request.camera and 'Starting' or (request.entry.camera and 'Off' or 'No file'),
         expression_status=request.expression and 'Starting' or (request.entry.expression and 'Off' or 'No file')}
     s.plant=plant
-    if clip.arm_geometry and not rig.cat and not rig.monster then
+    local credit=request.entry.credits and request.entry.credits.original_credit
+    local paired=s.options.contacts and request.entry.source==3 and credit and credit:match('^Fortnite / .+ / EID_')
+    if (clip.arm_geometry or paired) and not rig.cat and not rig.monster then
         local function lookup(name)
             local joint=assert(transform:call('getJointByName',name),name)
             return {parent=joint:call('get_Parent'):call('get_Name'),p=Q.vec(joint:call('get_BaseLocalPosition')),
                 q=Q.quat(joint:call('get_BaseLocalRotation'))}
         end
-        local ok,arms=pcall(Arms.bind,clip.arm_geometry,lookup)
-        if ok then s.arms=arms else log.info('[WDS] Arm calibration unavailable: '..tostring(arms)) end
         local tips
-        if rig.target.model and clip.hand_geometry then
+        if rig.target.model and (clip.hand_geometry or paired) then
             local loaded,profiles=pcall(json.load_file,'WildsDanceStudio/target_hands.json')
             if loaded and profiles then tips=profiles[rig.target.model] end
         end
+        if not clip.arm_geometry then
+            local ok,plan=pcall(FortniteHands.bind,clip,lookup,tips)
+            if ok then s.paired_hands=plan else log.info('[WDS] Hand spacing unavailable: '..tostring(plan)) end
+            return s
+        end
+        local ok,arms=pcall(Arms.bind,clip.arm_geometry,lookup)
+        if ok then s.arms=arms else log.info('[WDS] Arm calibration unavailable: '..tostring(arms)) end
         if clip.matched_contact then s.matched_contact=clip.matched_contact
         elseif request.entry.import and not clip.checked_contacts and not clip.hand_contacts and clip.hand_geometry then
             local ok,match=pcall(function()
@@ -803,6 +811,8 @@ local function drive(s,phase,shared,move)
                 local a=s.clip.frames[frame].arms
                 local b=s.clip.frames[math.min(frame+1,#s.clip.frames)].arms
                 Arms.apply(s.arms,pose,world,a,b,f)
+            elseif s.paired_hands then
+                FortniteHands.apply(s.paired_hands,pose,world)
             end
             if s.hands then s.contact,s.contact_label=Hands.apply(s.hands,pose,world,s.time) end
             if s.palms then s.proximity=Palms.apply(s.palms,pose,world,s.time,frame,f) end
