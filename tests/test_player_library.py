@@ -338,6 +338,43 @@ class LibraryTests(unittest.TestCase):
             assert(motion.value==0 and report:find('Stopped | Restored',1,true),report)
         """)
 
+    def test_pose_playlist_navigation_from_both_panels(self):
+        self.lua.execute("""
+            local methods
+            reff_native={is_visible=function()return true end}
+            package.loaded['reff.sdk']={register=function(_,web)methods=web.methods end}
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=4,name='one',path='one',pose=true},
+                {source=4,name='two',path='two',pose=true},{source=4,name='three',path='three',pose=true},
+                {source=3,name='dance',path='dance'}}end
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            require('WildsDanceStudio.implementer_player')
+            local read,send=methods['monkeysama.wds.state'],methods['monkeysama.wds.action']
+            local function check(name)
+                tick(time+.1);tick(time+.05)
+                local v=read({})
+                assert(v.playing and not v.busy and v.track.name==name and motion.value==1,report)
+            end
+            for _,name in ipairs({'three','one','two'}) do choose('Dance',name);click('Add to playlist') end
+            choose('Dance','three');click('Play');check('three')
+            assert(send({cmd='source',value=7}).index==1)
+            click('Previous');check('two')
+            click('Next');check('three')
+            choose('Dance','one');check('one')
+            assert(send({cmd='Next'}).busy);check('two')
+            assert(send({cmd='Previous'}).busy);check('one')
+            assert(send({cmd='select',value=3}).busy);check('two')
+            choose('Source','Unity dance')
+            assert(read({}).index==0)
+            choose('Dance','dance');check('dance')
+            assert(send({cmd='search',value='one'}).index==0)
+            assert(send({cmd='source',value=4}).index==0)
+            assert(send({cmd='Next'}).busy);check('one')
+            assert(not send({cmd='Next'}).busy)
+            click('Stop');tick(time+.1)
+            assert(motion.value==0)
+        """)
+
     def test_shuffle_never_repeats_the_current_track(self):
         self.lua.execute("""
             local lib=require('WildsDanceStudio.implementer_library')

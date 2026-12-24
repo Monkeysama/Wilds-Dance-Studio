@@ -10,7 +10,7 @@ const emit = defineEmits<{ open:[string] }>()
 const song = computed(() => props.p.track)
 const showArtist = computed(() => props.p.rows.some(row => artist(row)))
 const editLocked = computed(() => props.p.busy || props.p.importing || props.p.playing?.follow || props.p.playing?.recovery)
-const locked = computed(() => editLocked.value || props.p.playing?.room || (props.p.playing && props.p.track?.pose))
+const locked = computed(() => editLocked.value || props.p.playing?.room)
 const tracks = useTemplateRef('tracks')
 const search = shallowRef(props.p.query)
 let debounce = 0

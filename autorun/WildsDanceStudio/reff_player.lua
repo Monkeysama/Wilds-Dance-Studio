@@ -216,7 +216,7 @@ local function act(v,p,dispatch)
         return
     end
     if cmd=='source' and Library.sources[x] or cmd=='search' and type(x)=='string' then
-        if not v.importing and not (s and (s.link_room or s.entry.pose)) then dispatch(cmd,x) end
+        if not v.importing and not (s and s.link_room) then dispatch(cmd,x) end
         return
     end
     if cmd=='binding' then return C.rebind(k,x) end
@@ -245,12 +245,14 @@ local function act(v,p,dispatch)
             if k=='reset' then m.x,m.y,m.z,m.dx,m.dz=0,0,0,nil,nil
             elseif k=='x' or k=='y' or k=='z' then m[k]=math.max(-3,math.min(3,x)) end
             m.changed=true
+        elseif cmd=='select' and v.can_skip and v.entries[x] and x~=v.index then
+            dispatch('switch',x)
         elseif not s.entry.pose then
             if cmd=='pause' and (not not s.paused)~=x then dispatch(x and 'Pause' or 'Resume')
             elseif cmd=='seek' or cmd=='jump' or (cmd=='frame' and s.paused) then
                 local t=cmd=='seek' and x or (s.seek or s.time)+x/(cmd=='frame' and s.clip.fps or 1)
                 s.seek=math.max(s.first,math.min(s.last,t))
-            elseif cmd=='select' and not s.link_room and v.entries[x] and x~=v.index then dispatch('switch',x) end
+            end
         end
     elseif cmd=='stage' and Formation.stages[x] then
         v.cast.studio=x>1 and Formation.stages[x] or nil

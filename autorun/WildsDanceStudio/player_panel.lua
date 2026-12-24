@@ -250,13 +250,6 @@ local function player(s,y)
     if s.loops>0 then desc=desc..'     '..L('Loop')..'  '..s.loops end
     W.text(20,y+64,desc,W.muted,15,w-40)
     y=y+100
-    if not s.link_room and not s.recovery and not s.end_rendered then
-        local width=math.min(210,(w-40)*.5)
-        W.box(0,y,w,44,W.slate)
-        W.text(20,y+8,L('Playback order'),W.paper,16,w-width-52)
-        playback_order(w-width-20,y,width)
-        y=y+44
-    end
     if s.studio then y=lighting(y) end
     local function detail(label,value)
         if value then
@@ -548,35 +541,42 @@ local function cache_button(v,y)
     return y
 end
 
-local function library(v,entry,y)
+local function track_picker(v,entry,y)
     local w=W.width
-    local small=W.compact
     local col=math.min(210,(w-40)*.34)
-    local refresh=small and 78 or 102
+    local refresh=W.compact and 78 or 102
     W.box(0,y,w,142,W.slate)
     W.text(20,y+9,L('Source'),W.muted,14)
     W.text(32+col,y+9,L('Search'),W.muted,14)
     local changed,value=W.combo('Source',20,y+30,col,v.group,localized(Library.sources))
     if changed then v.action='source';v.value=value end
-    local edited,query=W.search(32+col,y+30,w-col-refresh-64,v.query)
+    local edited,query=W.search(32+col,y+30,w-col-52-(v.current and 0 or refresh+12),v.query)
     if edited then v.action='search';v.value=query end
-    if not v.importing and W.button('Refresh',w-refresh-20,y+30,refresh,32) then v.action='refresh' end
-    local pose=entry and entry.pose
-    local span=pose and w-40 or w-col-52
+    if not v.current and not v.importing and W.button('Refresh',w-refresh-20,y+30,refresh,32) then v.action='refresh' end
+    local span=w-col-52
     W.text(20,y+78,L('Dance'),W.muted,14)
-    if entry and entry.import then
+    if entry and entry.import and v.index>0 then
         local offset=g.language=='zh' and 86 or 60
         W.text(20+offset,y+78,L(entry.import.cached and 'Cached' or 'Imported'),W.peach,14,span-offset)
     end
-    if not pose then W.text(32+span,y+78,L('Playback order'),W.muted,14,col) end
-    if entry then
-        local selected,i=W.combo('Dance',20,y+99,span,v.index,v.names)
-        if selected then v.action='select';v.value=i end
+    W.text(32+span,y+78,L('Playback order'),W.muted,14,col)
+    if #v.entries>0 then
+        -- REF treats index zero as the first row. Keep that row selectable after filtering.
+        local offset=v.index==0 and 1 or 0
+        local items=offset==1 and table.move(v.names,1,#v.names,2,{L('Choose')..'…'}) or v.names
+        local selected,i=W.combo('Dance',20,y+99,span,v.index+offset,items)
+        if selected and i>offset then v.action=v.current and 'switch' or 'select';v.value=i-offset end
     else
         W.text(20,y+108,L(v.total==0 and 'Add actions to Songs and refresh' or 'No matching dances'),W.muted,15,span)
     end
-    if not pose then playback_order(32+span,y+99,col) end
-    y=y+142
+    playback_order(32+span,y+99,col)
+    return y+142,span
+end
+
+local function library(v,entry,y)
+    local w,small,pose=W.width,W.compact,entry and entry.pose
+    local span
+    y,span=track_picker(v,entry,y)
     if not entry then return cache_button(v,y) end
     if entry.tracks then
         local n=#entry.tracks
@@ -915,6 +915,7 @@ local function body(v)
     elseif tab=='Stage setup' then y=stage(v,y)
     elseif tab=='Dancers' then y=dancers(v,y)
     else
+        if playing and not s.link_room then y=track_picker(v,entry,y) end
         if playing and v.group==7 and v.index>0 then y=playlist_order(v,y,W.width-40) end
         if s then y=player(s,y) else y=library(v,entry,y) end
         if tab=='Library' and (not s or (playing and not s.link_room)) then

@@ -555,7 +555,11 @@ local function retain_cast(s,previous)
         local old=previous.actors[i]
         a.acquired,a.gear,a.stage_chains=old.acquired,old.gear,old.stage_chains
         a.rig.motion,a.rig.restart_leg_ik=old.rig.motion,old.rig.restart_leg_ik
-        if a.rig.cog and old.rig.cog then a.rig.cog.stage=old.rig.cog.stage end
+        if a.rig.cog and old.rig.cog then
+            -- Pose offsets are relative to the original place, which can be nil in the field.
+            if previous.placement then a.rig.cog.stage=old.pose_home
+            else a.rig.cog.stage=old.rig.cog.stage end
+        end
         a.stage,a.anchor,a.facing,a.center=old.stage,old.anchor,old.facing,old.center
         a.viewer,a.hidden,a.npc_rate=old.viewer,old.hidden,old.npc_rate
         a.lod,a.drawn,a.props=old.lod,old.drawn,old.props
@@ -565,6 +569,13 @@ local function retain_cast(s,previous)
     s.has_hunter=previous.has_hunter
     s.free_active,s.free_view=previous.free_active,previous.free_view
     s.camera,s.locked_view=previous.camera,previous.locked_view
+    if s.placement and previous.placement then
+        s.placement=previous.placement
+        s.placement.pending=true
+    elseif s.placement or previous.placement then
+        if s.formation then s.formation.pose_delta=nil end
+        if not s.free_view then s.free_active=nil end
+    end
 end
 
 local function start(request)
@@ -595,6 +606,7 @@ local function start(request)
     request.active_slot=nil
     local framing=s.formation
     if s.link_room or s.follow and s.follow.invite then framing=Link.position(s,transforms[1]) end
+    if s.entry.pose then s.placement={x=0,y=0,z=0} end
     if previous then
         release_media(previous,true)
         retain_cast(s,previous)
@@ -608,7 +620,6 @@ local function start(request)
         local score=s.concert and s.concert.score
         s.studio.has_fx=score and (score.effect=='JadeTowel' or score.peak>0)
     end
-    if s.entry.pose then s.placement={x=0,y=0,z=0} end
     for i,a in ipairs(actors) do
         s.active_slot=i
         local xf=transforms[i]
@@ -1425,7 +1436,7 @@ local function panel_state()
         link=Link,catalog=catalog,
         current=current,pending=pending,queued=queued,entries=entries,names=names,options=options,
         index=selected,group=group,query=query,total=#catalog,importing=importing,errors=import_errors,dancer=cast[1] and cast[1].dancer,cast=cast,
-        can_skip=#entries>(selected==0 and 0 or 1) and not (current and (current.entry.pose or current.link_room)),
+        can_skip=#entries>(selected==0 and 0 or 1) and not (current and current.link_room),
         status=status,expression=entry and face_status(entry),
         audio_ready=rawget(_G,'wds_audio') or (entry and entry.music and Audio.available())
     }

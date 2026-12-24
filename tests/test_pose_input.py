@@ -271,6 +271,30 @@ class PoseInputTests(unittest.TestCase):
             hook({nil,92});assert(cleared==51)
         """)
 
+    def test_switch_keeps_pose_offset_and_rebinds_movement_across_dances(self):
+        self.lua.execute("""
+            click('Stop');tick(time+.02)
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=4,name='one',path='one',pose=true},
+                {source=4,name='two',path='two',pose=true},{source=3,name='dance',path='dance'}}end
+            click('Refresh');click('Play');tick(time+.02)
+            local function next_track(name,x)
+                click('Next');tick(time+.02);tick(time+.02)
+                assert(group()[1].name==name,report)
+                near(joints.COG.p.x,x)
+            end
+            keys={MOVE_RIGHT=true};move(.02)
+            next_track('two',.12)
+            move(.02);near(joints.COG.p.x,.14)
+            click('Reset position');tick(time+.02);near(joints.COG.p.x,.1)
+            move(.02);near(joints.COG.p.x,.12)
+            next_track('dance',.1)
+            move(.02);near(joints.COG.p.x,.1)
+            next_track('one',.1)
+            move(.02);near(joints.COG.p.x,.12)
+            click('Stop');tick(time+.02);returned()
+        """)
+
     def test_voice_overlay_does_not_swallow_mapped_inputs_or_require_command_hook(self):
         self.lua.execute("""
             voice=true;overlay='PRIO_55'

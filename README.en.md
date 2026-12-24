@@ -118,7 +118,9 @@ The player saves changes under `reframework/data/WildsDanceStudio/`. Back up `So
 
 ## Poses and camera controls
 
-Clips in `Poses/` hold their first frame until you stop or playback is interrupted. Poses ignore looping and timing ranges and never advance to the next track automatically.
+Clips in `Poses/` hold their first frame until you switch, stop, or playback is interrupted. Poses ignore looping and timing ranges and never advance automatically.
+
+While holding a pose, use **Previous** or **Next**, click a row in the REFF library, or choose a different entry from the native panel’s **Dance** dropdown. Navigation follows the current category and search results. Select **Playlist** to use your own list. With shuffle on, **Next** picks a random entry and **Previous** still steps back in list order. Switching between poses keeps your position adjustments. Switching to a dance restores the original placement.
 
 | Action | Controls |
 |---|---|
