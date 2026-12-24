@@ -110,6 +110,41 @@ class DancerTests(unittest.TestCase):
         player.PlayerTests.setUp(self)
         self.lua.execute(SCENE)
 
+    def test_outfit_refresh_only_visits_enabled_actor_clothing(self):
+        self.lua.execute('''
+            local outfit=require('WildsDanceStudio.outfit')
+            local counts={}
+            sdk.typeof=function(t)return t end
+            local function node(name,enabled,valid,child,next_part)
+                local x={}
+                function x:call(k,t)
+                    if k=='get_GameObject' then return self end
+                    if k=='get_Child' then return child end
+                    if k=='get_Next' then return next_part end
+                    if k=='get_Name' then return name end
+                    if k=='get_UpdateSelf' then return true end
+                    if k=='getComponent(System.Type)' then
+                        assert(t=='via.motion.JointConstraints' or t=='app.SkirtBatchProcessing')
+                        return {call=function(_,method)
+                            if method=='get_Enabled' then return enabled end
+                            if method=='isValidJoint()' then return valid end
+                            assert(method=='update()')
+                            counts[name]=(counts[name] or 0)+1
+                        end}
+                    end
+                end
+                return x
+            end
+            local gear=node('ch03_arm',true,true,node('ch04_skirt',true,false),
+                node('ch03_off',false,true,nil,node('weapon',true,true)))
+            local actor=node('root',true,true,gear)
+            outfit({rig={}},actor)
+            assert(counts.ch03_arm==1 and not counts.root and not counts.ch04_skirt)
+            outfit({rig={},dancer={}},actor)
+            assert(counts.root==2 and counts.ch03_arm==3 and counts.ch04_skirt==1)
+            assert(not counts.weapon and not counts.ch03_off)
+        ''')
+
     def test_only_nearby_is_paged_and_catalog_has_independent_search(self):
         self.lua.execute("""
             local D=require('WildsDanceStudio.dancers')

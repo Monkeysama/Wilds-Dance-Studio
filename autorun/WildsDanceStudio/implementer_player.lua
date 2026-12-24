@@ -26,6 +26,7 @@ local Adjust=require('WildsDanceStudio.camera_adjust')
 local Camera=require('WildsDanceStudio.implementer_camera')
 local Background=require('WildsDanceStudio.implementer_background')
 local Eyes=require('WildsDanceStudio.eye_follow')
+local Outfit=require('WildsDanceStudio.outfit')
 local Expression=require('WildsDanceStudio.implementer_expression')
 local NativeFace=require('WildsDanceStudio.implementer_native_face')
 local Library=require('WildsDanceStudio.implementer_library')
@@ -473,7 +474,8 @@ local function bind_face(a,transform,expression,ok,track)
         elseif virtual then
             a.virtual_face,a.expression_status=VirtualFace.bind(transform,rig,dancer.asset,track)
         elseif not track then a.expression_status='No file'
-        elseif not dancer and Expression.supported(track) then a.expression=track
+        elseif not dancer and Expression.supported(track)
+            or dancer and Expression.npc(track,dancer,transform) then a.expression=track
         else
             local bound,native,why=pcall(NativeFace.bind,track.tracks,transform,dancer and dancer.kind)
             if bound and native then
@@ -914,6 +916,7 @@ local function drive(s,phase,shared,move)
     end
     Rig.apply(s.rig,transform,s.pose,s.position,phase=='PrepareRendering')
     if phase=='PrepareRendering' then
+        Outfit(s,transform)
         StageChains.align_floor(s.stage_chains,transform)
         Gear.draw(s.gear,transform,Controls.global.hide_equipment)
     end
@@ -1494,7 +1497,11 @@ local function face_status(entry)
     if not face_refresh or os.clock()>=face_refresh then
         face_refresh=os.clock()+1
         local ok,ready=pcall(function()
-            if dancer then return NativeFace.available(Dancers.resolve(dancer),dancer.kind) end
+            if dancer then
+                local xf=Dancers.resolve(dancer)
+                local api=dancer.kind=='Human NPC' and Expression.actor(xf)
+                return api and #api.channels()>0 or NativeFace.available(xf,dancer.kind)
+            end
             return Expression.available() or NativeFace.available(Rig.player())
         end)
         face_ready=ok and ready

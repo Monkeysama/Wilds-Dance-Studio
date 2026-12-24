@@ -311,6 +311,29 @@ local function resolve(s,api,now)
     if #missing>0 then s.status=s.status..' | unsupported: '..table.concat(missing,', ') end
 end
 
+-- A missing actor mapping must never route NPC weights to the hunter.
+local function actor_api(xf)
+    local root=rawget(_G,'ShapeKeySystemAPI')
+    if root and root.actor_of and root.actor_expression then
+        local id=root.actor_of(xf)
+        if id and id~='' and id~='hunter' then return root.actor_expression(id) end
+    end
+end
+
+function M.actor(xf)
+    local ok,api=pcall(actor_api,xf)
+    if ok then return api end
+end
+
+function M.npc(track,dancer,xf)
+    if dancer.kind~='Human NPC' then return false end
+    local api=M.actor(xf)
+    if not api then return false end
+    local ok=pcall(resolve,track,api,os.clock())
+    if ok and #track.bindings>0 then track.scoped=api;return true end
+    return false
+end
+
 function M.supported(track)
     local api=M.available()
     if not api then return false end
@@ -336,7 +359,7 @@ local function occupied(api,name)
 end
 
 function M.apply(s,time,now)
-    local api=M.available()
+    local api=s.scoped or M.available()
     if api~=s.api or now>=s.next_scan or s.eye_poses~=cfg.eye_poses or s.ef_mouth~=cfg.ef_mouth then resolve(s,api,now) end
     if not api then return end
     local desired,vowels,total={},nil,0
@@ -399,6 +422,7 @@ function M.apply(s,time,now)
 end
 
 function M.restore(s)
+    if s.scoped then s.scoped.release_all(owner);return end
     local api=rawget(_G,'ShapeKeySystemAPI')
     if api and api==s.api then api.release_all(owner) end
 end

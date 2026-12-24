@@ -21,6 +21,25 @@ class MediaTests(unittest.TestCase):
         self.lua.globals().base=(ROOT/'autorun/?.lua').as_posix()
         self.lua.execute("package.path=base..';'..package.path; Camera=require('WildsDanceStudio.implementer_camera')")
 
+    def test_npc_expression_is_scoped_and_requires_a_mapped_track(self):
+        self.lua.execute('''
+            local E=require('WildsDanceStudio.implementer_expression')
+            local npc={kind='Human NPC'}
+            local weight
+            local face={channels=function()return {{name='jawOpen'}} end,
+                get=function()end,set=function(_,k,w)weight=w;return true end,
+                release_all=function()weight=nil end}
+            ShapeKeySystemAPI={actor_of=function(x)return x end,
+                actor_expression=function(id)assert(id=='alma');return face end,
+                set=function()error('hunter must not receive NPC weights')end}
+            local t=E.open({tracks={['あ']={{0,.7}}}})
+            assert(not E.npc(t,npc,'hunter') and not E.npc(t,npc,''))
+            assert(not E.npc(E.open({tracks={missing={{0,1}}}}),npc,'alma'))
+            assert(E.npc(t,npc,'alma'))
+            E.apply(t,0,0);assert(weight==.7)
+            E.restore(t);assert(weight==nil)
+        ''')
+
     def test_camera_layers_pinning_and_restore(self):
         self.lua.execute("""
             local A=require('WildsDanceStudio.camera_adjust')
