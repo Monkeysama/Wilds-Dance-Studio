@@ -1,6 +1,7 @@
 local Clip=require('WildsDanceStudio.implementer_clip')
 local Cache=require('WildsDanceStudio.motion_cache')
 local Rig=require('WildsDanceStudio.implementer_rig')
+local Double=require('WildsDanceStudio.npc_double')
 local Dancers=require('WildsDanceStudio.dancers')
 local Virtual=require('WildsDanceStudio.virtual_dancer')
 local Concert=require('WildsDanceStudio.concert')
@@ -100,9 +101,11 @@ local function play(i,keep,edit)
     else
         index,options=i,opt
         pending.studio=studio(cast.studio)
-        pending.members=Formation.members(cast)
+        pending.members=Formation.members(cast,opt.standins)
         for j,member in ipairs(pending.members) do
-            if member.dancer and member.dancer.virtual then pending.loading_slot=j;break end
+            local row=member.dancer
+            if row and row.double then pending.wait_doubles=true end
+            if row and row.virtual and not pending.loading_slot then pending.loading_slot=j end
         end
     end
     if entry.pose and #cast>1 then
@@ -305,7 +308,8 @@ local function release_media(s,keep)
 end
 
 local function release_actor(a)
-    if a.dancer and a.dancer.virtual then
+    if a.dancer and a.dancer.double then Double.destroy(a.dancer)
+    elseif a.dancer and a.dancer.virtual then
         Virtual.destroy(a.dancer)
     elseif a.acquired then
         local transform,context=Dancers.resolve(a.dancer,true)
@@ -476,8 +480,9 @@ local function bind_face(a,transform,expression,ok,track)
         elseif not track then a.expression_status='No file'
         elseif not dancer and Expression.supported(track)
             or dancer and Expression.npc(track,dancer,transform) then a.expression=track
+        elseif dancer and dancer.double and not dancer.face_id then a.expression_status='NPC face unavailable'
         else
-            local bound,native,why=pcall(NativeFace.bind,track.tracks,transform,dancer and dancer.kind)
+            local bound,native,why=pcall(NativeFace.bind,track.tracks,transform,dancer and dancer.kind,dancer and dancer.face_id)
             if bound and native then
                 a.native_face=native
                 local backend=native.kind=='Palico' and 'Palico' or native.joints and 'NPC' or 'Native'
@@ -564,7 +569,11 @@ local function bind_cast(request)
                 end
                 ground.read=function()return floor end
             end
-            if not request.swap and a.dancer and a.dancer.virtual then Virtual.place(a.dancer,s.formation.points[i].origin) end
+            if not request.swap and a.dancer then
+                local p=s.formation.points[i].origin
+                if a.dancer.double then assert(Double.resolve(a.dancer)):call('set_Position',Vector3f.new(p.x,p.y,p.z))
+                elseif a.dancer.virtual then Virtual.place(a.dancer,p) end
+            end
         end
     end
     request.session,request.raw=s,raw
@@ -673,7 +682,7 @@ local function start(request)
                 s.has_hunter=true
                 a.gear=Gear.bind(xf)
                 if s.studio then a.stage_chains=StageChains.capture(xf,s.formation) end
-            elseif s.studio and not a.dancer.virtual and not a.rig.monster then
+            elseif s.studio and not a.dancer.virtual and not a.dancer.double and not a.rig.monster then
                 -- Protect live NPC clothing without borrowing the hunter's floor plane.
                 a.stage_chains=StageChains.capture(xf)
             end
@@ -684,7 +693,7 @@ local function start(request)
             elseif a.dancer or s.formation then
                 Dancers.hold(a,xf,contexts[i],s.formation and s.formation.points[i])
             end
-            if not a.rig.monster then Rig.pause(a.rig,xf) end
+            if not a.rig.monster and not (a.dancer and a.dancer.double) then Rig.pause(a.rig,xf) end
         end
         if s.placement and a.rig.cog then a.pose_home=a.rig.cog.stage end
         if #actors>1 then
@@ -804,7 +813,8 @@ cancel_pending=function()
     if pending and pending.concert then Virtual.destroy(pending.concert) end
     if pending and pending.panel then Background.release(pending.panel) end
     for _,m in ipairs(pending and not pending.swap and pending.members or {}) do
-        if m.dancer and m.dancer.virtual then Virtual.destroy(m.dancer) end
+        if m.dancer and m.dancer.double then Double.destroy(m.dancer)
+        elseif m.dancer and m.dancer.virtual then Virtual.destroy(m.dancer) end
     end
     pending=nil
 end
@@ -899,7 +909,7 @@ local function drive(s,phase,shared,move)
         s.havok=s.havok+1
     elseif phase=='PrepareRendering' then
         s.render=s.render+1
-        if s.dancer and s.rig.cog and s.rig.cog.stage then Dancers.stage_parts(s,transform,false) end
+        if s.dancer and not s.dancer.double and s.rig.cog and s.rig.cog.stage then Dancers.stage_parts(s,transform,false) end
     end
     if s.rig.monster then
         if phase=='PrepareRendering' then
@@ -917,6 +927,7 @@ local function drive(s,phase,shared,move)
     Rig.apply(s.rig,transform,s.pose,s.position,phase=='PrepareRendering')
     if phase=='PrepareRendering' then
         Outfit(s,transform)
+        if s.dancer and s.dancer.double then Double.show(s.dancer) end
         StageChains.align_floor(s.stage_chains,transform)
         Gear.draw(s.gear,transform,Controls.global.hide_equipment)
     end
@@ -941,6 +952,21 @@ local function on_phase(phase)
         cancel_pending()
         queued=nil
         if current then finish('Scene loading') else status='Wait for the scene to load' end
+        return
+    end
+    if phase=='UpdateMotion' and pending and pending.wait_doubles and not pending.stop then
+        assert(Dancers.solo(),'Solo only')
+        local viewer=assert(Rig.player(),'Hunter changed')
+        local ready=true
+        for i,m in ipairs(pending.members) do
+            local row=m.dancer
+            if row and row.double then
+                pending.active_slot=i
+                if not Double.advance(row,m.seat,viewer,Dancers.resolve) then ready=false end
+            end
+        end
+        pending.active_slot=nil
+        if ready then pending.wait_doubles=nil end
         return
     end
     if phase=='UpdateMotion' and pending and pending.measured and not pending.stop
@@ -1065,7 +1091,7 @@ re.on_pre_application_entry('UpdateBehavior',function()
     if not s or s.recovery then return end
     local function restore_frame(s)
         if s.gear then Gear.restore(s.gear,Rig.player()) end
-        if s.dancer and s.dancer.virtual or not (s.rig.monster or s.rig.cog and s.rig.cog.stage) then return end
+        if s.dancer and (s.dancer.virtual or s.dancer.double) or not (s.rig.monster or s.rig.cog and s.rig.cog.stage) then return end
         local xf,context=Dancers.resolve(s.dancer)
         if s.rig.monster then
             if xf then
@@ -1302,7 +1328,7 @@ re.on_pre_application_entry('LockScene',function()
                 if not viewer or viewer:get_address()~=next_song.viewer or not Dancers.solo() then return false end
             end
             for _,target in ipairs(next_song.targets) do
-                if not (target.dancer and target.dancer.virtual) then
+                if not (target.dancer and (target.dancer.virtual or target.dancer.double)) then
                     local actor=Dancers.resolve(target.dancer)
                     if not actor or not Rig.matches(actor,target.target) then return false end
                 end
@@ -1311,7 +1337,7 @@ re.on_pre_application_entry('LockScene',function()
         end)
         if ok and valid then play(next_song.index) else status='Playlist stopped before next dance' end
     end
-    if pending and not pending.stop and not pending.measured then
+    if pending and not pending.stop and not pending.measured and not pending.wait_doubles then
         local ok,err=pcall(prepare,pending)
         if not ok then status=failure(err);cancel_pending()
         else pending.measured=err~=false end
@@ -1478,6 +1504,16 @@ re.on_application_entry('BeginRendering',function()
         if ok then s.return_model=model end
     end
 end)
+re.on_application_entry('LateUpdateBehavior',function()
+    if not current or current.recovery or loading() then return end
+    for _,a in ipairs(current.actors) do
+        local row=a.dancer
+        if row and row.double and not row.face_error then
+            local ok,err=pcall(Double.flush,row)
+            if not ok then row.face_error=true;log.error('[WDS] Stand-in: '..tostring(err)) end
+        end
+    end
+end)
 re.on_script_reset(function()
     cancel_pending()
     queued=nil
@@ -1491,7 +1527,7 @@ local function face_status(entry)
     local dancer=cast[1].dancer
     if not entry.expression then return 'No expression' end
     if #cast>1 then return 'Per dancer' end
-    if dancer and dancer.virtual then return 'Check face joints on Play' end
+    if dancer and (dancer.virtual or Controls.global.standins and dancer.kind=='Human NPC') then return 'Check face joints on Play' end
     if dancer and dancer.monster then return 'Monster face not mapped' end
     if dancer and dancer.cat and dancer.kind~='Palico' then return 'Felyne face not mapped' end
     if not face_refresh or os.clock()>=face_refresh then

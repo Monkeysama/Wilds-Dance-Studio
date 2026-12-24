@@ -18,7 +18,7 @@ M.global={language='zh',reff_language='auto',midnight=false,music=true,camera=tr
     gaze_mode=2,gaze_strength=.8,gaze_smooth=.09,gaze_horizontal=25,gaze_vertical=15,
     gaze_lids=.65,gaze_blend=.5,eye_poses=true,ef_mouth=true,
     shared_volume=false,volume=100,
-    hide_ui=true,hide_pose_ui=false,pose_orbit=true,hide_equipment=true,shortcuts=false,order=1,npc_at_hunter=false}
+    hide_ui=true,hide_pose_ui=false,pose_orbit=true,hide_equipment=true,shortcuts=false,order=1,npc_at_hunter=false,standins=false}
 M.actions={'play','pause','stop','next'}
 M.bindings={mod={'Ctrl','Shift','Alt','–'},kbd={},pad={}}
 local vk,buttons={},{}

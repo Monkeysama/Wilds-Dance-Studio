@@ -327,7 +327,7 @@ end
 
 function M.npc(track,dancer,xf)
     if dancer.kind~='Human NPC' then return false end
-    local api=M.actor(xf)
+    local api=dancer.faceApi or M.actor(xf)
     if not api then return false end
     local ok=pcall(resolve,track,api,os.clock())
     if ok and #track.bindings>0 then track.scoped=api;return true end

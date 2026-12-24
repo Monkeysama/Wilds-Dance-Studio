@@ -49,7 +49,7 @@ const filtered=computed(()=>rows.value.filter(r=>
         <button v-if="!p.seats.some(r=>!r.name)" @click="send('hunter')">{{ t('添加猎人','Add hunter') }}</button>
         <button v-if="chosen" @click="send('remove')">{{ t('移除舞者','Remove') }}</button>
         <button v-if="chosen && p.seats.length>1" @click="send('solo')">{{ t('仅保留此舞者','Solo') }}</button>
-        <button v-if="chosen?.name && p.seats.length===1 && p.stage===1" :aria-pressed="!!p.settings.npc_at_hunter" @click="send('global',!p.settings.npc_at_hunter,'npc_at_hunter')">{{ t('在猎人位置表演','At hunter position') }}</button>
+        <button v-if="chosen?.name && p.seats.length===1 && p.stage===1 && !(p.settings.standins && chosen.kind==='Human NPC')" :aria-pressed="!!p.settings.npc_at_hunter" @click="send('global',!p.settings.npc_at_hunter,'npc_at_hunter')">{{ t('在猎人位置表演','At hunter position') }}</button>
       </div>
       <div v-if="p.track?.tracks && p.song && !p.playing" class="choreo">
         <div class="row"><strong>{{ t('编舞模式','Choreography') }}</strong><small>{{ p.track.tracks }} {{ t('条动作轨','tracks') }}</small></div>
@@ -107,13 +107,19 @@ const filtered=computed(()=>rows.value.filter(r=>
       <label class="search"><Search/><input v-model="query" type="search" :placeholder="t('名称或编号','Name or ID')"></label>
       <button v-if="!virtual" :aria-label="t('刷新','Refresh')" @click="send('rescan')"><RefreshCw/></button>
     </div>
-    <div v-if="!virtual" class="row choices">
+    <div v-if="!virtual" class="row choices radii">
       <button v-for="n in [5,10,20,30,50,100,Infinity]" :key="n" :aria-pressed="radius===n" @click="radius=n">{{ n===Infinity ? t('全部','All') : n+'m' }}</button>
     </div>
     <div class="row choices">
       <button :aria-pressed="!kind" @click="kind=''">{{ t('全部分类','All types') }}</button>
       <button v-for="k in kinds" :key="k" :aria-pressed="kind===k" @click="kind=k">{{ t(labels[k] || k,k) }}</button>
     </div>
+    <button v-if="!virtual && (!kind || kind==='Human NPC')" class="standins" role="switch"
+      :aria-checked="!!p.settings.standins" @click="send('global',!p.settings.standins,'standins')">
+      <span>{{ t('人类 NPC 替身','Human NPC stand-ins') }} <small>{{ t('实验','Experimental') }}</small>
+        <small>{{ t('复制外观在猎人身边表演，本体照常活动。','Perform beside the hunter without interrupting the NPC.') }}</small>
+      </span><i/>
+    </button>
     <div class="results scroll">
       <p v-if="!filtered.length">{{ p.scanError || t('没有匹配的舞者','No matching dancers') }}</p>
       <button v-for="r in filtered" :key="r.index" class="list-item" :disabled="!!r.reason || !!r.used" @click="send('assign',r.index)">
@@ -125,6 +131,18 @@ const filtered=computed(()=>rows.value.filter(r=>
 </template>
 
 <style scoped>
+@media (max-width:840px) {
+  .picker .radii { gap:.1em; justify-content:space-between }
+  .radii button { padding-inline:.35em }
+}
+@media (max-width:480px) {
+  .picker .tools { display:grid; grid-template-columns:auto 1fr auto }
+  .tools .search { grid-column:1/3; width:100%; max-width:none; margin:0 }
+  .tools .search:last-child { grid-column:1/-1 }
+}
+.standins { margin-top:1em; padding:.7em .9em; background:var(--surface) }
+.standins small:first-child { margin-left:.45em; color:var(--accent) }
+.standins small:last-child { display:block; margin-top:.3em; font-weight:400; line-height:1.4 }
 .multi .seats { margin:1em 0; gap:.6em }
 .multi .seats button { min-height:3.9em }
 .choreo { border-block:1px solid var(--line); padding:1em 0; margin-bottom:1em }

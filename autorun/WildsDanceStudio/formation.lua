@@ -58,11 +58,13 @@ end
 
 -- A virtual choice may occur more than once. Give every performance its
 -- own model handles. Live actors keep their updated lookup hint across songs.
-function M.members(cast)
+function M.members(cast,standins)
     local members={}
     for i,slot in ipairs(cast) do
         local row=slot.dancer
-        if row and row.virtual then
+        if standins and row and row.kind=='Human NPC' then
+            row={double=true,source=row,kind=row.kind,code=row.code,name=row.name}
+        elseif row and row.virtual then
             row={}
             for k,v in pairs(slot.dancer) do row[k]=v end
         end

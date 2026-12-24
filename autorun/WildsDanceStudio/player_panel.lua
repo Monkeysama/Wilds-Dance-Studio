@@ -829,6 +829,12 @@ local function nearby(v,y,selected)
     if edited then search,page=value,1 end
     Dancers.request(W.button('Refresh',w-100,y+12,80,32))
     y=y+56
+    W.box(0,y,w,46,W.slate)
+    if W.switch('NPC stand-ins (experimental)',20,y,w-40,g.standins) then
+        set('standins',not g.standins)
+        Dancers.request(true)
+    end
+    y=y+46
     local rows=Dancers.filter(Dancers.rows or {},Dancers.kinds[category],radii[radius],search)
     local pages=math.max(1,math.ceil(#rows/5))
     page=math.min(page,pages)
@@ -852,8 +858,9 @@ local function nearby(v,y,selected)
         if row.name~=row.code and row.kind~='Hunter' and row.kind~='Palico' then sub=sub..'   /   '..row.code end
         W.text(20,y+31,sub,row.low and W.peach or W.muted,13,w-156)
         W.text(w-216,y+9,('%.1f m'):format(row.distance),W.muted,15,76,'right')
-        if active or taken or row.reason then
-            W.text(w-136,y+18,taken and L('In group')..' '..used or L(row.reason or 'Selected'),active and W.peach or W.muted,14,116,'right')
+        local reason=Dancers.reason(row,C.global.standins)
+        if active or taken or reason then
+            W.text(w-136,y+18,taken and L('In group')..' '..used or L(reason or 'Selected'),active and W.peach or W.muted,14,116,'right')
         elseif W.button('Choose '..row.code,w-118,y+10,98,34,nil,L(Formation.slot(cast,cast.index) and 'Replace' or 'Add')..' '..cast.index) then
             v.action=row.kind=='Hunter' and 'hunter' or 'dancer'
             v.value=row
@@ -931,7 +938,7 @@ local function dancers(v,y)
     local hunter=not Formation.occupied(cast,nil)
     local right=hunter and 134 or 0
     W.box(0,y,w,46,W.slate)
-    if cast.studio or #cast>1 or not slot or selected and selected.virtual then
+    if cast.studio or #cast>1 or not slot or selected and (selected.virtual or g.standins and selected.kind=='Human NPC') then
         local hint=cast.studio and (g.fixed_camera and 'Fixed camera' or 'Studio camera') or (#cast>1 or not slot) and 'Group at hunter' or 'Summon at hunter on Play'
         W.text(20,y+9,L(hint),W.muted,15,w-40-right)
     elseif W.switch('NPC at hunter',20,y-3,w-40-right,g.npc_at_hunter) then set('npc_at_hunter',not g.npc_at_hunter) end

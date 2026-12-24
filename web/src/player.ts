@@ -44,7 +44,7 @@ export interface Player {
   settings: Record<string, boolean|number|string> & { order:number; speed:number; midnight:boolean; reff_language:Language|'auto' }
   song?: Record<string, boolean|number> & {volume:number}
   seat: number; layout: number; spacing: number; distinct?: boolean; original?: boolean
-  seats: {seat:number;name?:string;x?:number;y?:number;z?:number;angle?:number;pose?:string}[]
+  seats: {seat:number;kind?:string;name?:string;x?:number;y?:number;z?:number;angle?:number;pose?:string}[]
   poseGroup?: boolean; poses?: {id:string;name:string}[]
   people?: Person[]; scanError?: string; virtual?: boolean
   link: boolean; lobby?: {active:boolean; notice?:string; canCreate?:boolean; room?:Room

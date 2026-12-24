@@ -4,6 +4,8 @@ local Q=require('WildsDanceStudio.body_foot_orientation')
 local Walk=require('WildsDanceStudio.return_walk')
 local Cat=require('WildsDanceStudio.felyne')
 local Monster=require('WildsDanceStudio.monsters')
+local prefs=require('WildsDanceStudio.playback_controls').global
+local Double=require('WildsDanceStudio.npc_double')
 local Virtual=require('WildsDanceStudio.virtual_dancer')
 local M={kinds={'All','Hunter','Human NPC','Palico','Felyne NPC','Small monster','Large monster','Wildlife','Other NPC'}}
 local function singleton(name)return sdk.get_managed_singleton('app.'..name) end
@@ -100,6 +102,7 @@ local function scan_npcs(add,alone)
             row.cat=kind=='Felyne NPC'
             row.slot,row.context=slot,context:get_address()
             if kind=='Human NPC' then
+                if alone and prefs.standins then row.standin_reason=Double.reason(xf) end
                 local hip=xf:call('getJointByName','Hip'):call('get_Position')
                 row.low=hip.y-xf:call('get_Position').y<.75
             end
@@ -215,8 +218,16 @@ function M.filter(rows,kind,radius,query)
     return out
 end
 
+function M.reason(row,standins)
+    if standins and row.kind=='Human NPC' and (not row.reason or row.reason=='Busy') then
+        return row.standin_reason
+    end
+    return row.reason
+end
+
 function M.resolve(row,restoring)
     if not row then return Rig.player() end
+    if row.double then return Double.resolve(row) end
     if row.virtual then return Virtual.resolve(row) end
     local xf,context
     if row.monster then xf,context=enemy_at(row)
@@ -249,7 +260,7 @@ end
 local function check(xf,context,row,local_stage)
     assert((not row and local_stage) or M.solo(),'Solo only')
     local go=xf:call('get_GameObject')
-    if not row then return go end
+    if not row or row.double then return go end
     if row.virtual then Virtual.check_quest();return go end
     if row.monster then
         assert(go:call('get_DrawSelf') and go:call('get_UpdateSelf') and not enemy_busy(context),'Monster busy')
@@ -458,7 +469,7 @@ function M.hold(s,xf,context,place)
         s.plant.ground.base_y=s.stage.origin.y
         return
     end
-    if not s.dancer then
+    if not s.dancer or s.dancer.double then
         assert(s.plant and s.rig.cog,'Hunter pose unavailable')
         place_at_hunter(s,viewer,xf,place)
         return
@@ -485,6 +496,7 @@ function M.watch(s,xf,context)
     local viewer=Rig.player()
     assert(viewer and viewer:get_address()==s.viewer,'Hunter changed')
     if s.center then assert(Q.distance(viewer:call('get_Position'),s.center)<.2,'Hunter moved') end
+    if s.dancer and s.dancer.double then return end
     if not s.dancer then
         assert(Q.angle(Q.quat(xf:call('get_Rotation')),s.facing)<5,'Hunter moved')
         return

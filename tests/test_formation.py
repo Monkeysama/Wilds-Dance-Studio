@@ -284,6 +284,42 @@ class DuoPlaybackTests(unittest.TestCase):
         player.PlayerTests.setUp(self)
         self.lua.execute(test_dancers.SCENE+DUO)
 
+    def test_standins_cancel_swap_and_stop_without_holding_npc(self):
+        self.lua.execute('''
+            local C=require('WildsDanceStudio.playback_controls')
+            local D=require('WildsDanceStudio.dancers')
+            local B=require('WildsDanceStudio.npc_double')
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {{source=3,name='a',path='a'},{source=3,name='b',path='b'}}end
+            local busy={kind='Human NPC',reason='Busy'}
+            assert(D.reason(busy,false)=='Busy' and not D.reason(busy,true))
+            busy.standin_reason='NPC body not loaded'
+            assert(D.reason(busy,true)==busy.standin_reason)
+            local created,destroyed,shown=0,0,0
+            B.reason=function()end
+            B.advance=function(row,seat,viewer,resolve)
+                assert(seat==2 and resolve(row.source)==npc)
+                created=created+1
+                return created>1
+            end
+            B.resolve=function()return npc end
+            B.show=function()shown=shown+1 end
+            B.destroy=function(row)assert(row.double);destroyed=destroyed+1 end
+            C.global.standins=true
+            click('Library');click('Refresh');click('Dancers');member(2);click('Choose NPC_A')
+            click('Play');tick(.1)
+            assert(created==1 and not group() and not viewer.hidden,last_error)
+            click('Stop');tick(.15)
+            assert(destroyed==1 and not group())
+            click('Play');tick(.2);tick(.25)
+            local row=assert(group(),last_error or report)[2].dancer
+            assert(row.double and shown>0 and npc.rate==-1 and npc_motion.value==0)
+            click('Next');tick(.3);tick(.35)
+            assert(group()[1].name=='b' and group()[2].dancer==row and created==2 and destroyed==1)
+            click('Stop');tick(.4)
+            assert(not group() and destroyed==2 and npc.rate==-1 and npc_motion.value==0)
+        ''')
+
     def test_pose_move_is_camera_relative_render_only_and_temporary(self):
         self.lua.execute("""
             local lib=require('WildsDanceStudio.implementer_library')

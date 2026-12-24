@@ -72,8 +72,17 @@ local palico_maps={
 }
 palico_maps['い２']=palico_maps['い']
 
-local function locate(actor,allow_demo,kind)
+local function locate(actor,allow_demo,kind,face_id)
     if not actor then return end
+    if face_id then
+        -- A stand-in owns a face mesh but no NPC controller or animation layer.
+        local child=actor:call('get_Child')
+        while child do
+            if child:call('get_GameObject'):get_address()==face_id then return child end
+            child=child:call('get_Next')
+        end
+        return
+    end
     local demo=sdk.get_managed_singleton('app.DemoMediator')
     if not allow_demo and demo and (demo:call('get_IsBusy') or demo:call('get_IsBusyLoad')) then return end
     -- Wilds Makeover Project forwards this NPC's face slot to its visible model.
@@ -141,11 +150,11 @@ local function attach()
     installed=true
 end
 
-function M.bind(tracks,actor,kind)
-    local face,ctrl,layer=locate(actor,false,kind)
+function M.bind(tracks,actor,kind,face_id)
+    local face,ctrl,layer=locate(actor,false,kind,face_id)
     local palico=kind=='Palico'
     if kind and not face then return nil,palico and 'Palico face unavailable' or 'NPC face unavailable' end
-    assert(face and ctrl and layer,'Hunter face animation unavailable')
+    assert(face and (face_id or ctrl and layer),'Hunter face animation unavailable')
     -- A paused NPC can skip updateAfterMotion even with IsJointFacial off.
     -- Its face slot still exposes the same eyelid and mouth joints.
     local hashes,profile={}
@@ -182,7 +191,8 @@ function M.bind(tracks,actor,kind)
         else missing[#missing+1]=track.name end
     end
     if #bindings==0 then return nil,'No compatible facial inputs' end
-    local s={actor=actor:get_address(),face=face:get_address(),ctrl=ctrl:get_address(),layer=layer:get_address(),
+    local s={actor=actor:get_address(),face=face:get_address(),face_id=face_id,
+        ctrl=ctrl and ctrl:get_address(),layer=layer and layer:get_address(),
         slots=slots,bindings=bindings,missing=missing,writes=0,kind=kind}
     if profile then
         s.joints=NpcFace.bind(face,slots,profile)
@@ -207,8 +217,8 @@ function M.apply(s,time,sample)
 end
 
 function M.pose(s,actor)
-    local face,ctrl=locate(actor,false,s.kind)
-    assert(face and face:get_address()==s.face and ctrl:get_address()==s.ctrl,
+    local face,ctrl=locate(actor,false,s.kind,s.face_id)
+    assert(face and face:get_address()==s.face and (s.face_id or ctrl:get_address()==s.ctrl),
         s.kind=='Palico' and 'Palico face unavailable' or 'NPC face unavailable')
     NpcFace.apply(s.joints,face,s.weights)
     s.writes=s.writes+1
@@ -217,7 +227,7 @@ end
 function M.restore(s,actor)
     if active[s.ctrl]==s then active[s.ctrl]=nil end
     if not actor or actor:get_address()~=s.actor then return end
-    local face,ctrl,layer=locate(actor,true,s.kind)
+    local face,ctrl,layer=locate(actor,true,s.kind,s.face_id)
     if s.joints then
         if face and face:get_address()==s.face then NpcFace.restore(s.joints,face) end
         return
@@ -233,7 +243,7 @@ end
 
 function M.readback(s,actor)
     if s.joints then return end
-    local face,ctrl,layer=locate(actor,false,s.kind)
+    local face,ctrl,layer=locate(actor,false,s.kind,s.face_id)
     if not face or not layer or face:get_address()~=s.face or ctrl:get_address()~=s.ctrl or layer:get_address()~=s.layer then return end
     local result={}
     for id,slot in pairs(s.slots) do

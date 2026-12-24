@@ -61,9 +61,10 @@ local function dancers(v,p,out)
         sync_nearby()
     end
     for i,r in ipairs(p.virtual and Virtual.catalog or Dancers.rows or {}) do
+        local reason=Dancers.reason(r,C.global.standins)
         local name=p.virtual and Virtual.display_name(r,out.lang) or dancer_name(r,out.lang)
         rows[i]={index=p.virtual and i or nearby[r.id].index,name=name,kind=r.kind,code=r.code,distance=r.distance,
-            number=p.virtual and r.id or nil,addon=r.addon,reason=r.reason and L(r.reason,out.lang),
+            number=p.virtual and r.id or nil,addon=r.addon,reason=reason and L(reason,out.lang),
             used=not p.virtual and Formation.occupied(v.cast,r.kind~='Hunter' and r or nil) or nil}
     end
     out.people,out.virtual=rows,p.virtual
@@ -106,7 +107,7 @@ local function snapshot(v,p)
     end
     for i,slot in ipairs(cast) do
         local name=slot.dancer and dancer_name(slot.dancer,lang)
-        out.seats[i]={seat=slot.seat,name=name,x=slot.x,y=slot.y,z=slot.z,angle=slot.angle,pose=slot.pose}
+        out.seats[i]={seat=slot.seat,kind=slot.dancer and slot.dancer.kind,name=name,x=slot.x,y=slot.y,z=slot.z,angle=slot.angle,pose=slot.pose}
     end
     if last_list~=v.entries then last_list=v.entries;revision=revision+1 end
     out.revision=revision
@@ -195,7 +196,8 @@ local function lineup(v,p,dispatch)
             for _,item in pairs(nearby) do
                 if item.index==x then
                     local r=item.row
-                    if r.reason then return r.reason end
+                    local reason=Dancers.reason(r,C.global.standins)
+                    if reason then return reason end
                     dispatch(r.kind=='Hunter' and 'hunter' or 'dancer',r)
                     return
                 end
@@ -238,6 +240,10 @@ local function act(v,p,dispatch)
     end
     if cmd=='binding' then return C.rebind(k,x) end
     if cmd=='global' then
+        if k=='standins' then
+            if s then return end
+            Dancers.request(true)
+        end
         if k=='lights' then
             C.reset_lights()
             if not C.save_global() then return 'Save failed' end
