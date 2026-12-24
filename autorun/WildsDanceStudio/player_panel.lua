@@ -654,14 +654,29 @@ local category,radius,search,page=1,4,'',1
 local group,query=1,''
 local groups={'All','Large monster','Small monster','Wildlife','Fish'}
 local radii={5,10,20,30,50,100,math.huge}
-local angles={'-150°','-120°','-90°','-60°','-30°','0°','+30°','+60°','+90°','+120°','+150°','180°'}
 local adjust,previous=false,nil
+
+local function pose_picker(v,slot,y)
+    local items,index={L('Follow library')},1
+    for i,entry in ipairs(v.poses) do
+        items[i+1]=entry.name
+        if Library.key(entry)==slot.pose then index=i+1 end
+    end
+    W.box(0,y,W.width,44,W.slate)
+    W.text(20,y+8,L('Seat pose'),W.muted,15,95)
+    local picked,n=W.combo('Seat pose',118,y,W.width-138,index,items)
+    if picked then v.action,v.value='seat_pose',n==1 and '' or Library.key(v.poses[n-1]) end
+    return y+44
+end
 
 local function lineup(v,y)
     local w,cast=W.width,v.cast
+    local live=v.current
     W.box(0,y,w,54,W.slate)
     W.text(20,y+16,L('Lineup')..'   '..#cast..' / '..Formation.limit,W.paper,19,w-170)
-    if Formation.slot(cast,cast.index) then
+    if live then
+        W.text(w-210,y+17,L('Stop to change dancers'),W.muted,14,190,'right')
+    elseif Formation.slot(cast,cast.index) then
         if W.button('Remove dancer',w-164,y+9,144,34) then v.action='remove' end
     elseif previous and W.button('Cancel add',w-148,y+9,128,34) then
         cast.index,previous=previous,nil
@@ -669,8 +684,10 @@ local function lineup(v,y)
     y=y+54
     local cols=W.compact and 2 or 3
     local width=(w-40+8)/cols
-    for i=1,Formation.limit do
-        local col=(i-1)%cols
+    local count=live and #cast or Formation.limit
+    for j=1,count do
+        local i=live and cast[j].seat or j
+        local col=(j-1)%cols
         if col==0 then W.box(0,y,w,50,W.slate) end
         local slot=Formation.slot(cast,i)
         local name=slot and (slot.dancer and slot.dancer.name or L('Hunter'))
@@ -678,41 +695,55 @@ local function lineup(v,y)
             if Formation.slot(cast,cast.index) then previous=cast.index end
             cast.index=i
         end
-        if col==cols-1 then y=y+50 end
+        if col==cols-1 or j==count then y=y+50 end
     end
     local slot=Formation.slot(cast,cast.index)
     if slot then previous=nil end
     if #cast>1 then
         W.box(0,y,w,44,W.slate)
-        local controls=W.compact and 0 or 284
+        local controls=(W.compact or live) and 0 or v.pose_group and 152 or 284
         local col=math.min(150,(w-controls)*.34)
-        local picked,n=W.combo('Formation',20,y,col,cast.layout,localized(Formation.layouts))
-        if picked then cast.layout=n end
+        if live then W.text(20,y+8,L(Formation.layouts[cast.layout]),W.paper,15,col)
+        else
+            local picked,n=W.combo('Formation',20,y,col,cast.layout,localized(Formation.layouts))
+            if picked then cast.layout=n end
+        end
         W.text(32+col,y+8,L('Spacing'),W.muted,14,60)
-        cast.spacing=W.slider('Spacing',94+col,y,w-controls-114-col,cast.spacing,.6,2.5,'%.2fx')
-        if W.compact and slot then
+        local spacing=W.slider('Spacing',94+col,y,w-controls-114-col,cast.spacing,.6,2.5,'%.2fx')
+        if live and spacing~=cast.spacing then live.placement.arrange=true end
+        cast.spacing=spacing
+        if W.compact and slot and not live then
             y=y+44
             W.box(0,y,w,44,W.slate)
         end
-        if slot then
+        if slot and not live then
             local x=W.compact and 20 or w-292
             local size=(w-x-54)/2
-            if W.button('Adjust',x,y,size,32,nil,L(adjust and 'Close offsets' or 'Adjust')) then adjust=not adjust end
+            if not v.pose_group and W.button('Adjust',x,y,size,32,nil,L(adjust and 'Close offsets' or 'Adjust')) then adjust=not adjust end
             if W.button('Solo',x+size+8,y,size+26,32) then v.action='solo' end
         end
         y=y+44
     end
-    if adjust and #cast>1 and slot then
-        W.box(0,y,w,138,W.slate)
-        W.text(20,y+8,L('Facing'),W.muted,15,95)
-        local turned,index=W.combo('Stage rotation',118,y,105,6+(slot.angle or 0)//30,angles)
-        if turned then slot.angle=(index-6)*30 end
-        if W.button('Reset slot',w-128,y,108,32) then slot.x,slot.z,slot.angle=nil,nil,nil end
-        W.text(20,y+51,L('Side (m)'),W.muted,15,95)
-        W.text(20,y+93,L('Depth (m)'),W.muted,15,95)
-        slot.x=W.slider('Side (m)',118,y+43,w-138,slot.x or 0,-12,12,'%.2f')
-        slot.z=W.slider('Depth (m)',118,y+85,w-138,slot.z or 0,-12,12,'%.2f')
-        y=y+130
+    if v.pose_group and slot then y=pose_picker(v,slot,y) end
+    if (adjust or v.pose_group) and #cast>1 and slot then
+        local function axis(key,label,limit)
+            W.box(0,y,w,42,W.slate)
+            W.text(20,y+8,L(label),W.muted,15,95)
+            local value=W.slider(label,118,y,w-138,slot[key] or 0,-limit,limit,key=='angle' and '%.0f°' or '%.2f')
+            if live and value~=(slot[key] or 0) then live.placement.arrange=true end
+            slot[key]=value
+            y=y+42
+        end
+        axis('angle','Facing',180)
+        axis('x','Side (m)',12)
+        axis('z','Depth (m)',12)
+        if v.pose_group then axis('y','Height (m)',3) end
+        W.box(0,y,w,42,W.slate)
+        if W.button('Reset slot',w-128,y,108,32) then
+            slot.x,slot.y,slot.z,slot.angle=nil,nil,nil,nil
+            if live then live.placement.arrange=true end
+        end
+        y=y+42
     end
     return y
 end
@@ -851,7 +882,9 @@ end
 local function dancers(v,y)
     local w,cast=W.width,v.cast
     if v.current then
+        if v.pose_group then y=lineup(v,y) end
         if v.current.studio then y=lighting(y) end
+        if v.pose_group then return y end
         W.box(0,y,w,54+32*#v.current.actors,W.slate)
         heading(y+16,L('Stop to change dancers'),'')
         for i,a in ipairs(v.current.actors) do
@@ -876,8 +909,7 @@ local function dancers(v,y)
     if selected and #cast==1 then
         W.box(0,y,w,44,W.slate)
         W.text(26,y+7,L('Stage rotation'),W.paper,16,w-182)
-        local turned,i=W.combo('Stage rotation',w-144,y,124,6+(slot.angle or 0)//30,angles)
-        if turned then slot.angle=(i-6)*30 end
+        slot.angle=W.slider('Stage rotation',180,y,w-200,slot.angle or 0,-180,180,'%.0f°')
         y=y+44
     end
     y=catalog(v,y)

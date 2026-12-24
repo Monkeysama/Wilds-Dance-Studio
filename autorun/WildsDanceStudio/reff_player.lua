@@ -102,10 +102,17 @@ local function snapshot(v,p)
     end
     for i,slot in ipairs(cast) do
         local name=slot.dancer and dancer_name(slot.dancer,lang)
-        out.seats[i]={seat=slot.seat,name=name,x=slot.x,z=slot.z,angle=slot.angle}
+        out.seats[i]={seat=slot.seat,name=name,x=slot.x,y=slot.y,z=slot.z,angle=slot.angle,pose=slot.pose}
     end
     if last_list~=v.entries then last_list=v.entries;revision=revision+1 end
     out.revision=revision
+    if p.tab=='dancers' and v.pose_group then
+        out.poseGroup=true
+        if p.poseRevision~=revision then
+            out.poses={}
+            for i,e in ipairs(v.poses) do out.poses[i]={id=Library.key(e),name=e.name} end
+        end
+    end
     if p.revision~=revision then
         out.rows={}
         for i,e in ipairs(v.entries) do out.rows[i]={name=e.name,source=e.source} end
@@ -156,18 +163,24 @@ local function song_option(o,s,k,x)
     if not C.save_song(o) then return 'Save failed' end
 end
 
-local function lineup(cast,p,dispatch)
+local function lineup(v,p,dispatch)
+    local cast=v.cast
     local cmd,x=p.cmd,p.value
     local slot=Formation.slot(cast,cast.index)
-    if cmd=='seat' and x>=1 and x<=Formation.limit then cast.index=x
+    if cmd=='seat' and x>=1 and x<=Formation.limit then
+        if not v.current or Formation.slot(cast,x) then cast.index=x end
+    elseif cmd=='seat_pose' and slot and v.pose_group then dispatch(cmd,x)
+    elseif cmd=='spacing' or cmd=='offset' and slot then
+        if cmd=='spacing' then cast.spacing=math.max(.6,math.min(2.5,x))
+        elseif p.key=='angle' then slot.angle=math.max(-180,math.min(180,x))
+        elseif p.key=='x' or p.key=='z' then slot[p.key]=math.max(-12,math.min(12,x))
+        elseif p.key=='y' and v.pose_group then slot.y=math.max(-3,math.min(3,x))
+        elseif p.key=='reset' then slot.angle,slot.x,slot.y,slot.z=nil,nil,nil,nil end
+        if v.current then v.current.placement.arrange=true end
+    elseif v.current then return
     elseif cmd=='layout' and Formation.layouts[x] then cast.layout=x
-    elseif cmd=='spacing' then cast.spacing=math.max(.6,math.min(2.5,x))
     elseif cmd=='unison' then cast.unison=not not x
     elseif cmd=='hunter' or (slot and (cmd=='solo' or cmd=='remove')) then dispatch(cmd)
-    elseif cmd=='offset' and slot then
-        if p.key=='angle' then slot.angle=math.max(-150,math.min(180,x))
-        elseif p.key=='x' or p.key=='z' then slot[p.key]=math.max(-12,math.min(12,x))
-        elseif p.key=='reset' then slot.angle,slot.x,slot.z=nil,nil,nil end
     elseif cmd=='rescan' then Dancers.request(true)
     elseif cmd=='assign' then
         if p.virtual then
@@ -240,7 +253,9 @@ local function act(v,p,dispatch)
     elseif cmd=='Next' or cmd=='Previous' then
         if v.can_skip and not v.importing then dispatch(cmd) end
     elseif s then
-        if s.placement and cmd=='position' then
+        if v.pose_group and p.tab=='dancers' and (cmd=='seat' or cmd=='offset' or cmd=='spacing' or cmd=='seat_pose') then
+            return lineup(v,p,dispatch)
+        elseif s.placement and cmd=='position' then
             local m=s.placement
             if k=='reset' then m.x,m.y,m.z,m.dx,m.dz=0,0,0,nil,nil
             elseif k=='x' or k=='y' or k=='z' then m[k]=math.max(-3,math.min(3,x)) end
@@ -256,7 +271,7 @@ local function act(v,p,dispatch)
         end
     elseif cmd=='stage' and Formation.stages[x] then
         v.cast.studio=x>1 and Formation.stages[x] or nil
-    elseif p.tab=='dancers' and cmd~='Play' then return lineup(v.cast,p,dispatch)
+    elseif p.tab=='dancers' and cmd~='Play' then return lineup(v,p,dispatch)
     elseif not v.importing then
         if cmd=='select' and v.entries[x] or cmd=='refresh'
             or cmd=='clean' and wds_import and wds_import.canClean then dispatch(cmd,x)

@@ -44,7 +44,8 @@ export interface Player {
   settings: Record<string, boolean|number|string> & { order:number; speed:number; midnight:boolean; reff_language:Language|'auto' }
   song?: Record<string, boolean|number> & {volume:number}
   seat: number; layout: number; spacing: number; unison: boolean
-  seats: {seat:number;name?:string;x?:number;z?:number;angle?:number}[]
+  seats: {seat:number;name?:string;x?:number;y?:number;z?:number;angle?:number;pose?:string}[]
+  poseGroup?: boolean; poses?: {id:string;name:string}[]
   people?: Person[]; scanError?: string; virtual?: boolean
   link: boolean; lobby?: {active:boolean; notice?:string; canCreate?:boolean; room?:Room
     peers?:Partner[]; choices?:Partner[]}
@@ -85,12 +86,13 @@ export function useStudio() {
         const next = await client.call<Player>(cmd ? 'monkeysama.wds.action' : 'monkeysama.wds.state', {
           cmd, value, key, lang: reffLanguage.value, ...view,
           language: disconnected ? undefined : prev?.lang,
-          revision: prev?.revision
+          revision: prev?.revision, poseRevision: prev?.poses ? prev.revision : undefined
         })
         if (next.hidden) { waitingForPlay = false; return }
         next.rows = Array.isArray(next.rows) ? next.rows : next.rows ? [] : prev?.rows ?? []
         next.stages ??= prev?.stages ?? []
         if (!Array.isArray(next.seats)) next.seats = []
+        if (next.poseGroup && !Array.isArray(next.poses)) next.poses = prev?.poses ?? []
         if (!Array.isArray(next.people)) next.people = []
         if (cmd || disconnected || prev?.lang !== next.lang) error.value = next.warning || ''
         disconnected = false

@@ -284,11 +284,7 @@ local function local_offset(xf,facing,delta)
 end
 
 -- Offset the visual skeleton only. The original COG is still owned by Rig.restore.
-local function place_at_hunter(s,viewer,xf,place)
-    s.center=Q.vec(viewer:call('get_Position'))
-    local origin=place and place.origin or s.center
-    local q=viewer:call('get_Rotation')
-    local yaw=place and place.yaw or rotate_stage(Q.quat({x=0,y=q.y,z=0,w=q.w}),s.dancer.angle)
+function M.place(s,xf,origin,yaw)
     local turn=Q.mul(Q.inverse(s.facing),yaw)
     if not s.rig.monster then
         local offset=local_offset(xf,s.facing,Q.sub(origin,s.anchor))
@@ -299,10 +295,20 @@ local function place_at_hunter(s,viewer,xf,place)
     s.stage={origin=origin,yaw=yaw,turn=turn}
     s.plant.ground.base_y=origin.y
     s.plant.ground.return_stance=nil
+end
+
+local function place_at_hunter(s,viewer,xf,place)
+    s.center=Q.vec(viewer:call('get_Position'))
+    local q=viewer:call('get_Rotation')
+    local yaw=place and place.yaw or rotate_stage(Q.quat({x=0,y=q.y,z=0,w=q.w}),s.dancer.angle)
+    M.place(s,xf,place and place.origin or s.center,yaw)
     if not place then M.hide_viewer(s,viewer) end
 end
 
 function M.move_pose(s,xf,delta)
+    if s.pose_lift and s.pose_lift~=0 then
+        delta={x=delta and delta.x or 0,y=(delta and delta.y or 0)+s.pose_lift,z=delta and delta.z or 0}
+    end
     if s.rig.monster then
         s.pose_delta=delta
         return

@@ -131,6 +131,12 @@ While holding a pose, use **Previous** or **Next**, click a row in the REFF libr
 
 Movement works with playback shortcuts disabled. Full-screen menus, text entry, and the REFramework menu suspend movement. Stopping restores normal controls. In the current scene without a track camera, use the game camera. On a stage or with a dedicated camera, you can orbit the dancers.
 
+### Group poses
+
+Select a pose in the library, then add performers under **Dancers**. Pick an occupied seat and open **Seat pose** to assign a pose before or during playback. Seats set to **Follow library** switch together. An assigned seat keeps its pose until you select **Follow library** again.
+
+Use the sliders under **Dancers** to adjust facing, side and depth (±12 m each), and height (±3 m). **Reset** affects only the selected seat. Spacing moves the group closer together or farther apart. Dances use the same spacing, facing and horizontal offsets. Individual height and pose assignments apply only during poses.
+
 ## Dancers and formations
 
 Your hunter performs solo by default. Stop playback and open **Dancers → Lineup**. Pick a numbered seat, then choose a performer from **Nearby** or **Summon**. The stage and lineup last until scripts reload.

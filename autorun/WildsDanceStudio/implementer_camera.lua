@@ -215,7 +215,7 @@ local function group_shot(group,key,offset,aspect,heading)
     for _,p in ipairs(group.points) do
         local delta=Q.rotate(p.turn,p.offset or offset)
         local x,z=p.x+delta.x*p.scale,p.z+delta.z*p.scale
-        local floor=p.origin.y-group.origin.y
+        local floor=p.origin.y-group.origin.y+(p.pose_lift or 0)
         local lift=math.max(0,delta.y+(group.hip_bias or 0))*p.scale
         p.center={x=x,y=floor+p.h*.5+lift,z=z}
         x0,x1=math.min(x0,x-p.r),math.max(x1,x+p.r)

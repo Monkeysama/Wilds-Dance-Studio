@@ -34,6 +34,7 @@ local Link=rawget(_G,'wds_link') and require('WildsDanceStudio.link_client')
 local Gear=require('WildsDanceStudio.hunter_accessories')
 local StageChains=require('WildsDanceStudio.stage_chains')
 local catalog,entries,names,index={},{},{},1
+local poses,pose_by_id={},{}
 local group,query=1,''
 local options
 local Panel=require('WildsDanceStudio.player_panel')
@@ -80,9 +81,9 @@ local function studio(name)
     if name and name~='Current scene' then return {name=name,night=name~='White studio',theme=Panel.themes[name]} end
 end
 
-local function play(i,keep)
-    local entry=entries[i]
-    local opt=Controls.select(entry,options)
+local function play(i,keep,edit)
+    local entry=edit and current.entry or entries[i]
+    local opt=edit and current.options or Controls.select(entry,options)
     pending={members={},path=entry.path,name=entry.name,entry=entry,options=opt,music=opt.music and entry.music,
         camera=opt.camera and entry.camera,expression=opt.expression and entry.expression,
         background=opt.background and entry.background}
@@ -102,6 +103,22 @@ local function play(i,keep)
         for j,member in ipairs(pending.members) do
             if member.dancer and member.dancer.virtual then pending.loading_slot=j;break end
         end
+    end
+    if entry.pose and #cast>1 then
+        -- Track one owns the library cursor even when the first seat is pinned.
+        local tracks,indices={entry},{[entry]=1}
+        for j,m in ipairs(pending.members) do
+            local slot=cast[j]
+            local id=slot.pose
+            if edit and slot==edit.slot then id=edit.id end
+            local pose=pose_by_id[id] or entry
+            if not indices[pose] then
+                tracks[#tracks+1]=pose
+                indices[pose]=#tracks
+            end
+            m.track,m.pose_entry=indices[pose],pose
+        end
+        pending.pose_tracks,pending.edit=tracks,edit
     end
     status='Loading '..entry.name
 end
@@ -165,6 +182,21 @@ local function sample_time(s,now)
     return time
 end
 
+local function scan(result)
+    catalog=Library.scan(result)
+    poses,pose_by_id={},{}
+    for _,entry in ipairs(catalog) do
+        if entry.pose then
+            poses[#poses+1]=entry
+            pose_by_id[Library.key(entry)]=entry
+        end
+    end
+    for _,slot in ipairs(cast) do
+        if not pose_by_id[slot.pose] then slot.pose=nil end
+    end
+    filter()
+end
+
 local function refresh(clean)
     Cache.reset()
     importing=rawget(_G,'wds_import')
@@ -172,7 +204,7 @@ local function refresh(clean)
         importing.refresh(clean)
         scan_after=0
     end
-    if not importing then catalog=Library.scan();filter() end
+    if not importing then scan() end
 end
 
 local function poll_import()
@@ -186,8 +218,7 @@ local function poll_import()
     for _,row in ipairs(result) do
         if row.error then import_errors[#import_errors+1]=row end
     end
-    catalog=Library.scan(result)
-    filter()
+    scan(result)
 end
 
 -- One short status snapshot, independent of motion length and playback decisions.
@@ -429,15 +460,15 @@ local function bind_actor(request,member,clip,first,last)
     return s
 end
 
-local function bind_face(a,transform,request,ok,track)
+local function bind_face(a,transform,expression,ok,track)
     local rig,dancer=a.rig,a.dancer
     local virtual=dancer and dancer.virtual
     if virtual then a.secondary=dancer.model.fx end
-    if request.expression and rig.monster and not virtual then
+    if expression and rig.monster and not virtual then
         a.expression_status='Monster face not mapped'
-    elseif request.expression and rig.cat and dancer.kind~='Palico' then
+    elseif expression and rig.cat and dancer.kind~='Palico' then
         a.expression_status='Felyne face not mapped'
-    elseif request.expression or virtual and a.options.expression then
+    elseif expression or virtual and a.options.expression then
         if not ok then a.expression_status=tostring(track)
         elseif virtual then
             a.virtual_face,a.expression_status=VirtualFace.bind(transform,rig,dancer.asset,track)
@@ -456,7 +487,7 @@ local function bind_face(a,transform,request,ok,track)
 end
 
 local function read_clips(request)
-    local tracks=request.entry.tracks
+    local tracks=request.pose_tracks or request.entry.tracks
     local clips=request.clips or {}
     request.clips=clips
     for i=#clips+1,tracks and #tracks or 1 do
@@ -467,7 +498,7 @@ local function read_clips(request)
     local room=request.link_room or request.follow and request.follow.invite
     if room then room.cached_tracks=nil end
     for i,m in ipairs(request.members) do
-        m.track=request.follow and request.follow.track or request.link_room and request.link_room.seats[1].track
+        m.track=m.track or request.follow and request.follow.track or request.link_room and request.link_room.seats[1].track
             or (tracks and not cast.unison and ((m.seat or i)-1)%#clips+1 or 1)
     end
     return true
@@ -488,6 +519,7 @@ local function bind_cast(request)
         local track=member.track
         local a=bind_actor(request,member,clips[track],first,last)
         a.seat=member.seat
+        a.pose_entry=member.pose_entry
         a.track,a.duration,a.face_data=track,duration,clips[track].source_data.expression
         assert(not seen[a.rig.id],'Already in group')
         seen[a.rig.id]=true
@@ -499,7 +531,7 @@ local function bind_cast(request)
     s.link_room=request.link_room
     s.link_stage=request.link_stage
     s.actors,s.body=actors,request.body
-    s.independent=tracks and not cast.unison and #actors>1
+    s.independent=request.pose_tracks and #clips>1 or tracks and not cast.unison and #actors>1
     if #actors>1 or request.studio then
         local viewer=Rig.player()
         assert(viewer and viewer:get_address()==request.viewer,'Hunter changed')
@@ -561,6 +593,7 @@ local function retain_cast(s,previous)
             else a.rig.cog.stage=old.rig.cog.stage end
         end
         a.stage,a.anchor,a.facing,a.center=old.stage,old.anchor,old.facing,old.center
+        a.reposition=old.reposition
         a.viewer,a.hidden,a.npc_rate=old.viewer,old.hidden,old.npc_rate
         a.lod,a.drawn,a.props=old.lod,old.drawn,old.props
         if a.stage and a.plant then a.plant.ground.base_y=a.stage.origin.y end
@@ -611,6 +644,12 @@ local function start(request)
         release_media(previous,true)
         retain_cast(s,previous)
         index,options=request.swap,request.options
+        if request.edit then s.next_row=previous.next_row end
+        if #actors>1 and (previous.placement or s.placement) then Formation.resize(s.formation,actors) end
+    end
+    if request.pose_tracks then
+        if not Formation.slot(cast,cast.index) then cast.index=cast[1].seat end
+        s.placement.pending=true
     end
     current=s
     s.studio,request.studio=request.studio,nil
@@ -642,12 +681,21 @@ local function start(request)
             if not a.rig.monster then Rig.pause(a.rig,xf) end
         end
         if s.placement and a.rig.cog then a.pose_home=a.rig.cog.stage end
+        if #actors>1 then
+            a.pose_lift=request.pose_tracks and cast[i].y
+            s.formation.points[i].pose_lift=a.pose_lift
+        end
+        local expression=request.expression
+        if a.pose_entry then
+            expression=a.options.expression and a.pose_entry.expression
+            a.expression_status=expression and 'Starting' or (a.pose_entry.expression and 'Off' or 'No file')
+        end
         local ok,track=pcall(function()
-            if type(request.expression)=='string' then return Expression.open(json.load_file(request.expression)) end
-            if request.expression and a.face_data then return Expression.open(a.face_data) end
+            if type(expression)=='string' then return Expression.open(json.load_file(expression)) end
+            if expression and a.face_data then return Expression.open(a.face_data) end
         end)
         a.face_data=nil
-        bind_face(a,xf,request,ok,track)
+        bind_face(a,xf,expression,ok,track)
         if not a.dancer and not a.expression and a.options.expression and Expression.available() then
             local eyes=Expression.open({tracks={}})
             Expression.supported(eyes)
@@ -717,7 +765,10 @@ local function start(request)
     end
     s.started=os.clock()
     Clock.start(s,request.music,s.started)
-    if not s.follow then Library.played(s.entry) end
+    if request.edit then
+        request.edit.slot.pose=request.edit.id
+        s.started,s.time=previous.started,previous.time
+    elseif not s.follow then Library.played(s.entry) end
     report(s,'Playing')
 end
 
@@ -775,6 +826,12 @@ local function drive(s,phase,shared,move)
             s.pose_anchor=s.pose_anchor or p
             assert(not p or Q.distance(p,s.pose_anchor)<.2,'Hunter moved')
         end
+        if s.reposition then
+            local point=s.reposition
+            Dancers.place(s,transform,point.origin,point.yaw)
+            if move and s.rig.cog then s.pose_home=s.rig.cog.stage end
+            s.reposition=nil
+        end
         if move then Dancers.move_pose(s,transform,move.delta) end
         if s.end_rendered then
             release_media(s)
@@ -797,7 +854,7 @@ local function drive(s,phase,shared,move)
             if changed then report(s,'Returning') end
         else
             local pose,offset,frame,world,f=Clip.sample(s.clip,s.time+(s.motion_offset or 0),s.rig.tracks or s.rig.channels,shared)
-            if s.camera or s.entry.tracks then s.camera_offset=(s.formation or s.entry.tracks) and {x=offset.x,y=offset.y,z=offset.z} or offset end
+            if s.camera or s.entry.tracks or s.pose_entry then s.camera_offset=(s.formation or s.entry.tracks) and {x=offset.x,y=offset.y,z=offset.z} or offset end
             if s.rig.monster then
                 s.pose,s.local_hip=Monster.pose(s.plant,pose,offset,frame,f)
                 if s.virtual_face then
@@ -1067,7 +1124,7 @@ local function prepare(request)
     if request.link_room and request.link_room~=Link.room then error('Room closed',0) end
     if request.link_stage and request.link_stage~=Link.session then error('Room closed',0) end
     if request.work then return finish_preparation(request,multi) end
-    if (request.swap or Cache.managed(request.path)) and not read_clips(request) then return false end
+    if (request.swap or request.pose_tracks or Cache.managed(request.path)) and not read_clips(request) then return false end
     if multi then
         if request.studio and Link and Link.session and #request.members==1
             and not request.members[1].dancer and not request.entry.pose then
@@ -1161,6 +1218,16 @@ local function prepare(request)
 end
 
 local function update_scene(s)
+    if s.placement and s.placement.arrange then
+        local ok,read=pcall(Terrain.ground_reader)
+        Formation.arrange(s.formation,cast,ok and read)
+        for i,a in ipairs(s.actors) do
+            local point=s.formation.points[i]
+            point.pose_lift,a.pose_lift=cast[i].y,cast[i].y
+            if a.stage.origin~=point.origin or a.stage.yaw~=point.yaw then a.reposition=point end
+        end
+        s.placement.arrange,s.placement.pending=nil,true
+    end
     if s.placement then update_placement(s) end
     if s.concert and not s.end_rendered then
         local anchor=s.stage or s.formation and s.formation.points[s.link_seat or 1]
@@ -1433,7 +1500,8 @@ local function panel_state()
         and not (Link and (Link.room or Link.joined)) then Cache.prefetch(entry.path) end
     if entry and not current and not pending then options=Controls.select(entry,options) end
     return {
-        link=Link,catalog=catalog,
+        link=Link,catalog=catalog,poses=poses,
+        pose_group=entry and entry.pose and #cast>1 and not importing and (not current or same_scene(current) and not current.recovery),
         current=current,pending=pending,queued=queued,entries=entries,names=names,options=options,
         index=selected,group=group,query=query,total=#catalog,importing=importing,errors=import_errors,dancer=cast[1] and cast[1].dancer,cast=cast,
         can_skip=#entries>(selected==0 and 0 or 1) and not (current and current.link_room),
@@ -1457,6 +1525,12 @@ local function dispatch(action,value,language)
         if current and current.link_room then status='Stop the room before changing songs'
         elseif current then skip(next_track(current,step)) else index=Library.next_index(index,#entries,Controls.global.order,step) end
     elseif action=='switch' then skip(value)
+    elseif action=='seat_pose' then
+        local slot=Formation.slot(cast,cast.index)
+        local id=value~='' and value or nil
+        if not slot or slot.pose==id or id and not pose_by_id[id] then return end
+        if current then play(index,true,{slot=slot,id=id})
+        else slot.pose=id end
     elseif action=='Play' then
         web_language=language
         play(index)

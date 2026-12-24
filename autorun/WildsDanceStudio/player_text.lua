@@ -54,6 +54,7 @@ local zh={
     ['Remove dancer']='删除舞者',['Dancer removed']='已移除舞者',['In group']='在队中',['Already in group']='该舞者已在队中',
     Solo='仅保留此舞者',Adjust='调整站位',['Close offsets']='收起站位',['Reset slot']='重置站位',
     Row='横排',Column='纵列',Triangle='三角',Circle='环形',Spacing='间距',Facing='朝向',
+    ['Seat pose']='个人姿势',['Follow library']='跟随曲库',['Height (m)']='高度 (米)',
     ['Side (m)']='左右 (米)',['Depth (m)']='前后 (米)',['Per dancer']='按各舞者适配',
     ['Group at hunter']='编队以猎人为中心，停止后恢复原位',['Hunter pose unavailable']='猎人站姿或骨架不可用',
     ['Group camera']='自动编队镜头',

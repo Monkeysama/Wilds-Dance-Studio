@@ -611,7 +611,7 @@ function M.show_studio(row,group,eye,offset,time,levels,camera_pose)
         local move=Q.rotate(slot.yaw,slot.offset or offset)
         local p={x=slot.origin.x+move.x*slot.scale,y=slot.origin.y,z=slot.origin.z+move.z*slot.scale}
         if group.pose_delta then p=Q.add(p,group.pose_delta) end
-        p.y=p.y+slot.h*.48
+        p.y=p.y+slot.h*.48+(slot.pose_lift or 0)
         lights.focus=p
         local shade=lights.shade
         if shade then

@@ -308,6 +308,99 @@ class DuoPlaybackTests(unittest.TestCase):
             click('Pose up');tick(.6);callbacks.reset();returned()
         """)
 
+    def setup_poses(self):
+        extra=player.small_clip()
+        extra['frames'][0]['bones']['Hip']['wrot']=[1,0,0,0]
+        self.lua.globals().extra=self.lua.table_from(extra,recursive=True)
+        self.lua.execute("""
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {
+                {source=4,name='Stand',path='A',pose=true},
+                {source=4,name='Sit',path='B',pose=true},
+                {source=4,name='Missing',path='bad',pose=true},
+                {source=3,name='Dance',path='song'}} end
+            require('WildsDanceStudio.foot_plant').pose=function()end
+            extra.frames[2].bones=extra.frames[1].bones
+            data.frames[2].bones=data.frames[1].bones
+            json.load_file=function(p)
+                if p=='bad' then error('Missing pose') end
+                return p=='B' and extra or data
+            end
+            reff_native={is_visible=function()return true end}
+            package.loaded['reff.sdk']={register=function(_,web)methods=web.methods end}
+            package.loaded['WildsDanceStudio.implementer_player']=nil
+            read_player=require('WildsDanceStudio.implementer_player')
+            function edit(cmd,x,key)
+                return methods['monkeysama.wds.action']({tab='dancers',cmd=cmd,value=x,key=key,lang='en'})
+            end
+            click('Dancers');member(5);click('Choose NPC_A')
+        """)
+
+    def test_individual_pose_survives_filtered_navigation_and_failed_replacement(self):
+        self.setup_poses()
+        self.lua.execute("""
+            member(1)
+            imgui.combo=function(k)return k=='##Seat pose',3 end
+            click();imgui.combo=function()return false,1 end
+            click('Play');tick(.1)
+            local a,b=group()[1],group()[2]
+            assert(a.entry.path=='A' and a.pose_entry.path=='B' and b.seat==5)
+            assert(a.independent and math.abs(a.pose.Hip.x)>.99 and math.abs(b.pose.Hip.x)<.001)
+            local before=a.formation
+            assert(edit('seat',2).seat==1 and #edit('remove').seats==2)
+            local state=edit('search','Sit')
+            assert(#state.poses==3 and #state.rows==1 and state.index==0)
+            assert(edit('seat_pose','bad').busy);tick(.2)
+            assert(group()[1]==a and edit('seat',1).seats[1].pose=='B')
+            edit('seat_pose','');tick(.3)
+            assert(group()[1].clip==group()[2].clip and edit('seat',5).index==0)
+            edit('seat_pose','A');tick(.4)
+            edit('Next');tick(.5)
+            a,b=group()[1],group()[2]
+            assert(a.formation==before and a.entry.path=='B' and b.pose_entry.path=='A')
+            assert(math.abs(a.pose.Hip.x)>.99 and math.abs(b.pose.Hip.x)<.001)
+            edit('Stop');tick(.6);returned()
+        """)
+
+    def test_live_slot_reposition_combines_with_group_movement_and_resets_separately(self):
+        self.setup_poses()
+        self.lua.execute("""
+            local Q=require('WildsDanceStudio.body_foot_orientation')
+            npc.scale={x=.8,y=.5,z=1.2}
+            edit('offset',.25,'y');edit('Play');tick(.1)
+            local a,b=group()[1],group()[2]
+            local plan=a.formation
+            local start=a.stage.origin.x
+            assert(math.abs(npc_joints.COG.p.y-b.pose_home.y-.5)<1e-5)
+            edit('position',.4,'x');tick(.2)
+            local hunter=joints.COG.p
+            edit('offset',.8,'x');edit('offset',-.6,'z')
+            edit('offset',.5,'y');edit('offset',37,'angle');tick(.3)
+            assert(Q.distance(hunter,joints.COG.p)<1e-5)
+            assert(math.abs(b.stage.origin.x+start-.8)<1e-5 and b.stage.origin.z==-.6)
+            assert(math.abs(b.stage.yaw.y-math.sin(math.rad(37)/2))<1e-5)
+            assert(math.abs(npc_joints.COG.p.y-b.pose_home.y-1)<1e-5)
+            assert(math.abs(npc_joints.COG.p.x-b.pose_home.x-.5)<1e-5)
+            local placed=npc_joints.COG.p
+            edit('seat_pose','B');tick(.4)
+            assert(Q.distance(placed,npc_joints.COG.p)<1e-5 and Q.distance(hunter,joints.COG.p)<1e-5)
+            imgui.slider_float=function(k,v)return k=='##Spacing',k=='##Spacing' and 1.5 or v end
+            click();tick(.5)
+            assert(math.abs(plan.points[1].x-start*1.5)<1e-5)
+            assert(math.abs(plan.points[2].x+start*1.5-.8)<1e-5)
+            -- Two panel actions may arrive before the next UpdateMotion.
+            edit('offset',.3,'z');edit('select',4);tick(.6)
+            assert(not group()[1].placement and not plan.points[2].pose_lift)
+            assert(group()[2].stage.origin.z==.3)
+            edit('select',1);tick(.7)
+            assert(group()[2].pose_entry.path=='B' and plan.points[2].pose_lift==.5)
+            click('Reset slot');tick(.8)
+            assert(math.abs(plan.points[2].x+start*1.5)<1e-5 and plan.points[2].z==0)
+            assert(not plan.points[2].pose_lift and group()[2].stage.yaw.y==0)
+            assert(npc.pos.x==3 and npc.pos.z==4 and viewer.pos.x==0)
+            edit('Stop');tick(.9);returned()
+        """)
+
     def test_empty_lineup_and_restart_from_a_nonfirst_seat(self):
         self.lua.execute("""
             click('Dancers');click('Remove dancer')

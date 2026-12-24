@@ -45,7 +45,8 @@ const axes = computed(() => ({x:t('左右','Side'),z:t('前后','Depth'),y:t('�
       </div>
     </header>
     <div v-if="error" class="row alert" role="alert">{{ error }}<button :aria-label="t('关闭','Dismiss')" @click="error=''"><X/></button></div>
-    <div v-if="p.pose && !p.playing?.recovery && !p.playing?.follow" class="row axes">
+    <div v-if="p.pose && !p.playing?.recovery && !p.playing?.follow && !(tab==='dancers' && p.seats.length>1)" class="row axes">
+      <strong v-if="p.seats.length>1">{{ t('整组','Group') }}</strong>
       <Slider v-for="(label,k) in axes" :key="k" :label="label" :min="-3" :max="3" :step=".01" unit="m"
         :value="p.pose[k]" :commit="value => send('position',value,k)"/>
       <button @click="send('position',0,'reset')">{{ t('重置位置','Reset position') }}</button>

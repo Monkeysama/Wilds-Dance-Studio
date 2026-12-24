@@ -43,14 +43,17 @@ function M.select(cast,row)
         slot={seat=cast.index}
         table.insert(cast,i,slot)
     elseif #cast==1 then slot.angle=nil end
-    slot.dancer=row
+    slot.dancer,slot.pose=row,nil
     return true
 end
 
 function M.remove(cast)
     local slot,i=M.slot(cast,cast.index)
     if slot then table.remove(cast,i) end
-    if #cast==1 then cast[1].x,cast[1].z=nil,nil end
+    if #cast==1 then
+        local last=cast[1]
+        last.x,last.y,last.z,last.pose=nil,nil,nil,nil
+    end
 end
 
 -- A virtual choice may occur more than once. Give every performance its
@@ -114,6 +117,31 @@ local function floor_at(read,origin,target)
     return y
 end
 
+-- Reuse the opening centre and preset distances even if a pose changes size.
+function M.arrange(group,cast,read)
+    for i,p in ipairs(group.points) do
+        local slot=cast[i]
+        local x=p.base_x*cast.spacing+(slot.x or 0)
+        local z=p.base_z*cast.spacing+(slot.z or 0)
+        if not p.origin or x~=p.x or z~=p.z then
+            p.x,p.z=x,z
+            p.origin=Q.add(group.origin,Q.rotate(group.yaw,{x=x,y=0,z=z}))
+            if read and not group.studio then p.origin.y=floor_at(read,group.origin,p.origin) end
+        end
+        local angle=slot.angle or 0
+        if angle~=p.angle then
+            local half=math.rad(angle)*.5
+            p.angle=angle
+            p.turn={w=math.cos(half),x=0,y=math.sin(half),z=0}
+            p.yaw=Q.mul(group.yaw,p.turn)
+        end
+    end
+end
+
+function M.resize(group,actors)
+    for i,p in ipairs(group.points) do p.r,p.h,p.scale=dimensions(actors[i]) end
+end
+
 -- A rigid preset scales to the closest pair. Manual offsets remain in
 -- metres and therefore retain their meaning when a model is replaced.
 function M.plan(cast,actors,viewer,read)
@@ -132,9 +160,7 @@ function M.plan(cast,actors,viewer,read)
         if not actor.dancer then has_hunter=true end
         local x,z=unit(layout,i,#actors)
         local r,h,scale=dimensions(actor)
-        local half=math.rad(cast[i].angle or 0)*.5
-        local turn={w=math.cos(half),x=0,y=math.sin(half),z=0}
-        local point={x=x,z=z,r=r,h=h,scale=scale,turn=turn,yaw=Q.mul(yaw,turn)}
+        local point={x=x,z=z,r=r,h=h,scale=scale}
         point.face=actor.rig.monster and (actor.plant.tiny and 0 or .16) or .3
         for _,p in ipairs(points) do
             local distance=math.sqrt((x-p.x)^2+(z-p.z)^2)
@@ -143,17 +169,15 @@ function M.plan(cast,actors,viewer,read)
         points[i]=point
         sumx,sumz=sumx+x,sumz+z
     end
-    step=step*cast.spacing
-    for i,p in ipairs(points) do
-        p.x=(p.x-sumx/#actors)*step+(cast[i].x or 0)
-        p.z=(p.z-sumz/#actors)*step+(cast[i].z or 0)
-        p.origin=Q.add(origin,Q.rotate(yaw,{x=p.x,y=0,z=p.z}))
-        if read and not cast.studio then p.origin.y=floor_at(read,origin,p.origin) end
+    for _,p in ipairs(points) do
+        p.base_x,p.base_z=(p.x-sumx/#actors)*step,(p.z-sumz/#actors)*step
     end
     local pose=#actors==1 and actors[1].plant and actors[1].plant.pose_height
     local heading=pose and actors[1].plant.heading
-    return {points=points,origin=origin,yaw=yaw,layout=layout,has_hunter=has_hunter,studio=cast.studio,
+    local group={points=points,origin=origin,yaw=yaw,layout=layout,has_hunter=has_hunter,studio=cast.studio,
         pose_height=pose,heading=heading,reclined=heading~=nil}
+    M.arrange(group,cast,read)
+    return group
 end
 
 return M

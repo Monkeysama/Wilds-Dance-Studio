@@ -241,6 +241,13 @@ input[type=range]:hover::-webkit-slider-thumb { background:var(--accent) }
 .seats button[aria-pressed=true] { color:var(--accent); border:1px solid var(--accent) }
 .seats small { font-size:1em; margin-right:.55em; color:inherit; font-weight:700 }
 .seats svg { margin-left:auto }
+.seats button>span { min-width:0; text-align:left }
+.seat-pose { display:block; margin-top:.25em; color:var(--sub); font-size:.84em; font-weight:500 }
+.roster .personal { display:grid; grid-template-columns:1fr auto; gap:.85em }
+.personal strong { overflow-wrap:anywhere }
+.personal button { grid-area:1/2; font-size:.9em; color:var(--sub) }
+.personal .slider { grid-column:1/-1 }
+.picker>.list-item { margin-top:1em; border:1px solid var(--line); border-radius:var(--r) }
 fieldset { min-width:0; border:none; margin:0; padding:0 }
 .axes,.choices { flex-wrap:wrap; margin-bottom:1em }
 .axes { padding:1em; gap:1.1em; background:var(--surface); border-radius:var(--r) }
