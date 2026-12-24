@@ -45,6 +45,7 @@
 - **Unity 动作**支持文本格式的 Humanoid AnimationClip，包括身体、手指、根位移和旋转。请先从压缩包或 `.unitypackage` 中提取 `.anim`。单曲目录里只有一个动作时可保留原名，有多个时将要播放的文件命名为 `motion.anim`。二进制动画、Generic 路径动画、仅手势片段、加权切线和外部约束暂不支持。
 - **音乐**可用与单文件动作同名的 OGG、MP3 或 WAV。单曲目录下优先使用 `music.ogg`、`music.mp3` 或 `music.wav`。
 - **镜头、表情和背景**可分别放在 `camera.json`、`expression.json` 和 `background.json` 中。VMD 可随动作导入自带的镜头和表情，也可以配套使用 `camera.vmd`。已转换的动作可按来源放入对应分类，使用 `曲名/motion.json`。
+- **独立 VMD 表情**。把 `facial.vmd` 和 `motion.vmd` 放在同一曲目目录。只有一份纯表情 VMD 时可保留原名，有多份时请将要用的那份命名为 `facial.vmd`。单文件曲目可搭配 `曲名_facial.vmd`。独立文件中有动画的表情通道覆盖动作中的同名通道，其他通道保留。多人曲目共用这份表情。
 - **曲目特效与道具**随单曲目录中的 `effects.json` 加载。请保留随附的 `stage.bin`（如有），并安装舞蹈包内的 `natives` 资源。暂停和拖动进度条时，特效与道具跟随动作。关闭音乐仍可显示特效，将灯效亮度调到零可隐藏特效并保留道具。
 - **多人 VMD** 将 `Motion 1.vmd`、`Motion 2.vmd`、`Cam.vmd` 和一份音乐放在同一曲目目录下，刷新后会合并成一个条目。支持 2～6 条动作轨，从 1 开始连续编号。目录里有 `motion.vmd` 时只选这一份。
 

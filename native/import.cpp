@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <bcrypt.h>
 #include <fstream>
+#include <initializer_list>
 #include <stdexcept>
 #include <array>
 #include <algorithm>
@@ -21,7 +22,7 @@ string read(const fs::path& path) {
 }
 
 // One digest skips PMX parsing, all motion solving and cache serialization on subsequent scans.
-string cache_key(const std::array<std::string_view,4>& files) {
+string cache_key(std::initializer_list<std::string_view> files) {
     BCRYPT_HASH_HANDLE hash{};
     if (BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE,&hash,nullptr,0,nullptr,0,0)<0)
         throw std::runtime_error("Cache key unavailable");
@@ -44,14 +45,16 @@ string cache_key(const std::array<std::string_view,4>& files) {
     return key;
 }
 
-// A camera-only VMD has no bone keys. Inspect just the counts, without decoding every key twice.
-bool camera_only(const fs::path& path) {
+// Inspect section counts without decoding all the keys on every library scan.
+enum class Part { Body, Camera, Face };
+Part vmd_part(const fs::path& path) {
     std::ifstream f(path,std::ios::binary);
     uint32_t bones=0,morphs=0,keys=0;
     f.seekg(50);
-    if(!f.read((char*)&bones,4) || bones || !f.read((char*)&morphs,4))return false;
+    if(!f.read((char*)&bones,4) || bones || !f.read((char*)&morphs,4))return Part::Body;
     f.seekg(23LL*morphs,std::ios::cur);
-    return f.read((char*)&keys,4) && keys;
+    if(f.read((char*)&keys,4) && keys)return Part::Camera;
+    return morphs?Part::Face:Part::Body;
 }
 
 const wchar_t* formats[]={L".ogg",L".mp3",L".wav"};
@@ -80,12 +83,14 @@ bool reuse(const fs::path& root,Entry& entry,const string& key) {
     return false;
 }
 
-string publish(const fs::path& root,Entry& entry,const std::array<string,4>& inputs,bool anim=false,bool pose=false) {
-    auto key=cache_key({inputs[0],inputs[1],inputs[2],inputs[3]});
-    // A separate camera, reference rig or contact profile is local to the viewer.
+string publish(const fs::path& root,Entry& entry,const std::array<string,5>& inputs,bool anim=false,bool pose=false) {
+    const auto& facial=inputs[4];
+    auto key=facial.empty()?cache_key({inputs[0],inputs[1],inputs[2],inputs[3]}):
+        cache_key({inputs[0],inputs[1],inputs[2],inputs[3],facial});
+    // Companion files are local to the viewer.
     // Compare source motions independently of those choices and of the filename.
     if(!pose){
-        entry.motionId=(inputs[1].empty() && inputs[2].empty() && inputs[3].empty())?
+        entry.motionId=(inputs[1].empty() && inputs[2].empty() && inputs[3].empty() && facial.empty())?
             key:cache_key({inputs[0],{},{},{}});
     }
     if (!reuse(root,entry,key)) {
@@ -95,7 +100,7 @@ string publish(const fs::path& root,Entry& entry,const std::array<string,4>& inp
             std::ofstream out(work,std::ios::binary|std::ios::trunc);
             out.exceptions(std::ios::badbit|std::ios::failbit);
             if(anim)bake_anim(out,entry,inputs[0],pose,inputs[2],inputs[3]);
-            else bake(out,entry,inputs[0],inputs[1],inputs[2],inputs[3]);
+            else bake(out,entry,inputs[0],inputs[1],inputs[2],inputs[3],facial);
             out.close();
             if (!MoveFileExW(work.c_str(),target.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
                 throw std::runtime_error("Cannot publish cache file");
@@ -111,8 +116,8 @@ string publish(const fs::path& root,Entry& entry,const std::array<string,4>& inp
 
 void import_one(const fs::path& root,const fs::path& item,bool nested,Entry& entry) {
     auto file=item;
-    fs::path camera,music;
-    std::vector<fs::path> dances,cameras;
+    fs::path camera,music,facial;
+    std::vector<fs::path> dances,cameras,faces;
     if(nested) {
         std::set<std::wstring> songs;
         for(auto& child:fs::directory_iterator(item)) {
@@ -120,8 +125,10 @@ void import_one(const fs::path& root,const fs::path& item,bool nested,Entry& ent
             auto p=child.path();
             auto ext=p.extension();
             if(!_wcsicmp(ext.c_str(),L".vmd")) {
-                if(!_wcsicmp(p.filename().c_str(),L"camera.vmd") || camera_only(p))
-                    cameras.push_back(p);
+                auto part=vmd_part(p);
+                if(!_wcsicmp(p.filename().c_str(),L"facial.vmd"))facial=p;
+                else if(!_wcsicmp(p.filename().c_str(),L"camera.vmd") || part==Part::Camera)cameras.push_back(p);
+                else if(part==Part::Face)faces.push_back(p);
                 else dances.push_back(p);
             }
             for(auto type:formats)if(!_wcsicmp(ext.c_str(),type))songs.insert(p.stem().wstring());
@@ -144,6 +151,10 @@ void import_one(const fs::path& root,const fs::path& item,bool nested,Entry& ent
         if(fs::is_regular_file(item/L"camera.vmd"))camera=item/L"camera.vmd";
         else if(cameras.size()==1)camera=cameras.front();
         else if(cameras.size()>1)entry.warning="Multiple cameras. Specify camera.vmd. ";
+        if(facial.empty()){
+            if(faces.size()==1)facial=faces.front();
+            else if(faces.size()>1)entry.warning+="Multiple expressions. Specify facial.vmd. ";
+        }
         music=music_for(item,L"music");
         if(music.empty())music=music_for(item,file.stem().wstring());
         if(music.empty() && songs.size()==1)music=music_for(item,*songs.begin());
@@ -151,7 +162,9 @@ void import_one(const fs::path& root,const fs::path& item,bool nested,Entry& ent
     } else {
         const auto stem=file.stem().wstring();
         if(!_wcsicmp(stem.c_str(),L"camera") ||
-           (stem.size()>=7 && !_wcsicmp(stem.c_str()+stem.size()-7,L"_camera")) || camera_only(file))return;
+           (stem.size()>=7 && (!_wcsicmp(stem.c_str()+stem.size()-7,L"_camera") ||
+                               !_wcsicmp(stem.c_str()+stem.size()-7,L"_facial"))) || vmd_part(file)!=Part::Body)return;
+        facial=file.parent_path()/(stem+L"_facial.vmd");
         for(auto suffix:{L"_camera.vmd",L"_镜头.vmd",L"_カメラ.vmd"}) {
             auto p=file.parent_path()/(stem+suffix);
             if(fs::is_regular_file(p)){camera=p;break;}
@@ -169,14 +182,14 @@ void import_one(const fs::path& root,const fs::path& item,bool nested,Entry& ent
     if (!music.empty()) entry.music=music.lexically_relative(root.parent_path()).generic_u8string();
     entry.reference=fs::exists(model)?model.filename().u8string():"Built-in";
     auto optional=[](const fs::path& p){return fs::exists(p)?read(p):string{};};
-    const std::array<string,4> inputs={read(file),optional(model),optional(camera),optional(contacts)};
+    const std::array<string,5> inputs={read(file),optional(model),optional(camera),optional(contacts),optional(facial)};
     publish(root,entry,inputs);
     if(dances.size()>1){
         for(auto& dance:dances){
             Entry track;
             if(dance==file)track.path=entry.path;
             else {
-                publish(root,track,{read(dance),inputs[1],{},{}});
+                publish(root,track,{read(dance),inputs[1],{},{},inputs[4]});
                 entry.expression|=track.expression;
                 entry.cached&=track.cached;
             }

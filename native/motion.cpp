@@ -306,7 +306,7 @@ struct Solver {
 }
 
 void bake(std::ostream& out,Entry& entry,const string& bytes,const string& pmx,
-          const string& camera,const string& contacts){
+          const string& camera,const string& contacts,const string& facial){
     auto m=parse_motion(bytes);
     if(!camera.empty()){
         m.cameras=parse_motion(camera).cameras;
@@ -314,6 +314,12 @@ void bake(std::ostream& out,Entry& entry,const string& bytes,const string& pmx,
     }
     Solver solver(skeleton(pmx),m);
     auto expression=m.expression();
+    if(!facial.empty()){
+        // Replace whole animated channels. Neutral placeholder keys in the
+        // companion must not erase the body's lip sync or extend its duration.
+        auto face=parse_motion(facial).expression();
+        expression.at("tracks").update(face.at("tracks"));
+    }
     entry.expression=!expression.at("tracks").empty();
     entry.camera=!m.cameras.empty();
     Json header={{"hasCamera",entry.camera},{"hasExpression",entry.expression},{"source","vmd"}};

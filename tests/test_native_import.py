@@ -43,6 +43,11 @@ def body(x=1):
     return vmd([('センター',0,ZERO,IDENTITY),('センター',6,(x,0,0),IDENTITY)])
 
 
+def morphs(*keys):
+    return struct.pack('<I',len(keys))+b''.join(
+        struct.pack('<15sIf',name.encode('cp932'),frame,weight) for name,frame,weight in keys)
+
+
 def camera(ortho=0):
     def key(frame):
         return struct.pack('<I7f24sIB',frame,-3,1,2,0,.1,.3,0,bytes((20,107,20,107))*6,30,ortho)
@@ -254,6 +259,55 @@ print(#stages)
             actual=(self.cwd/(name+'.bin')).read_bytes()
             self.assertEqual(len(actual),8*len(values))
             self.assertLess(max(abs(a-b) for a,b in zip(struct.unpack(f'<{len(values)}d',actual),values)),1e-12)
+
+    def test_facial_companion_merges_channels_and_only_invalidates_the_cache(self):
+        folder=self.songs/'Dance'
+        folder.mkdir()
+        (folder/'motion.vmd').write_bytes(body()+morphs(('あ',0,.25),('あ',6,1),('い',3,.5)))
+        (folder/'camera.vmd').write_bytes(camera())
+        original=self.scan()['Dance'][1]
+        identity=self.ids['Dance']
+        face=folder/'Facial.vmd'
+        # Ignore unrelated bone keys, including a later end frame and a different centre.
+        face.write_bytes(vmd([('センター',90,(5,0,0),IDENTITY)])+
+                         morphs(('あ',3,.75),('い',0,0),('まばたき',30,1)))
+        merged=self.scan()['Dance'][1]
+        self.assertNotEqual(original,merged)
+        self.assertEqual(identity,self.ids['Dance'])
+        before,after=[json.loads(path.read_bytes()) for path in (original,merged)]
+        for key in ('duration','frames','camera'):
+            self.assertEqual(before[key],after[key])
+        self.assertEqual(after['expression']['tracks'],
+                         {'あ':[[.1,.75]],'い':[[.1,.5]],'まばたき':[[1,1]]})
+        self.assertEqual(self.scan()['Dance'],('HIT',merged))
+        face.write_bytes(vmd([])+morphs(('あ',0,1)))
+        self.assertEqual(self.scan()['Dance'][0],'BUILT')
+        face.unlink()
+        self.assertEqual(self.scan()['Dance'],('HIT',original))
+
+    def test_morph_only_files_are_not_body_tracks(self):
+        folder=self.songs/'Dance'
+        folder.mkdir()
+        face=vmd([])+morphs(('あ',0,1))
+        (folder/'表情.vmd').write_bytes(face)
+        (folder/'dance.vmd').write_bytes(body())
+        (folder/'Cam.vmd').write_bytes(camera())
+        (self.songs/'Flat.vmd').write_bytes(body())
+        (self.songs/'Flat_facial.vmd').write_bytes(face)
+        rows=self.scan()
+        self.assertEqual(set(rows),{'Dance','Flat.vmd'})
+        for _,path in rows.values():
+            self.assertEqual(json.loads(path.read_bytes())['expression']['tracks'],{'あ':[[0,1]]})
+        (folder/'dance.vmd').rename(folder/'1.vmd')
+        (folder/'2.vmd').write_bytes(body(2))
+        (folder/'口パク.vmd').write_bytes(vmd([])+morphs(('い',3,.5)))
+        rows=self.scan()
+        self.assertIn('facial.vmd',self.details['Dance'][3])
+        self.assertFalse(json.loads(rows['1.vmd'][1].read_bytes())['hasExpression'])
+        (folder/'表情.vmd').rename(folder/'facial.vmd')
+        rows=self.scan()
+        for name in ('1.vmd','2.vmd'):
+            self.assertEqual(json.loads(rows[name][1].read_bytes())['expression']['tracks'],{'あ':[[0,1]]})
 
     def test_multi_cache_preserves_each_track(self):
         folder=self.songs/'Duet'
