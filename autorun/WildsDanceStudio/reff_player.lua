@@ -78,9 +78,13 @@ local function snapshot(v,p)
     local out={index=v.index,total=v.total,group=v.group,query=v.query,track=track(entry),
         importing=not not v.importing,busy=not not busy,settings=C.global,lightMax=C.light_max,
         song=entry and (s and s.options or v.options),seat=cast.index,seats={},layout=cast.layout,
-        spacing=cast.spacing,unison=not not cast.unison,stage=Formation.stage_index(cast.studio),
+        spacing=cast.spacing,stage=Formation.stage_index(cast.studio),
         lang=lang,status=L(Library.error or v.status,lang),link=not not v.link,
         canClean=not not (wds_import and wds_import.canClean),audio=not not v.audio_ready}
+    if entry and entry.tracks then
+        out.distinct=Formation.distinct(cast,#entry.tracks)
+        if s then out.original=not not s.opening end
+    end
     if out.song and C.global.shared_volume then
         local song={}
         for k,value in pairs(out.song) do song[k]=value end
@@ -140,13 +144,14 @@ local function valid(key,value,options)
     if key=='speed' then
         for _,speed in ipairs(C.speeds) do if value==speed then return true end end
     elseif key=='gaze_mode' then return C.gaze_modes[value]~=nil
+    elseif key=='choreography' then return C.choreography[value]~=nil
     elseif key=='order' then return Library.modes[value]~=nil end
     local bounds=ranges[key] or C.lights[key] or C.tuning[key]
     return bounds and type(value)=='number' and value>=bounds[1] and value<=bounds[2]
 end
 
 local function song_option(o,s,k,x)
-    if s and (s.link_room or k=='pitch' or k=='outro' or k=='background') then return end
+    if s and (s.link_room or k=='choreography' or k=='pitch' or k=='outro' or k=='background') then return end
     if k=='resetTiming' then
         C.set_range(o,s,0,0)
         o.music_delay,o.camera_delay,o.expression_delay=0,0,0
@@ -179,7 +184,6 @@ local function lineup(v,p,dispatch)
         if v.current then v.current.placement.arrange=true end
     elseif v.current then return
     elseif cmd=='layout' and Formation.layouts[x] then cast.layout=x
-    elseif cmd=='unison' then cast.unison=not not x
     elseif cmd=='hunter' or (slot and (cmd=='solo' or cmd=='remove')) then dispatch(cmd)
     elseif cmd=='rescan' then Dancers.request(true)
     elseif cmd=='assign' then

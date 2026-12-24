@@ -120,9 +120,10 @@ end
 -- Reuse the opening centre and preset distances even if a pose changes size.
 function M.arrange(group,cast,read)
     for i,p in ipairs(group.points) do
-        local slot=cast[i]
-        local x=p.base_x*cast.spacing+(slot.x or 0)
-        local z=p.base_z*cast.spacing+(slot.z or 0)
+        local slot=group.exact and {} or cast[i]
+        local spacing=group.exact and 1 or cast.spacing
+        local x=p.base_x*spacing+(slot.x or 0)
+        local z=p.base_z*spacing+(slot.z or 0)
         if not p.origin or x~=p.x or z~=p.z then
             p.x,p.z=x,z
             p.origin=Q.add(group.origin,Q.rotate(group.yaw,{x=x,y=0,z=z}))
@@ -142,21 +143,36 @@ function M.resize(group,actors)
     for i,p in ipairs(group.points) do p.r,p.h,p.scale=dimensions(actors[i]) end
 end
 
+function M.distinct(cast,n)
+    local used={}
+    for _,slot in ipairs(cast) do
+        local index=(slot.seat-1)%n+1
+        if used[index] then return false end
+        used[index]=true
+    end
+    return true
+end
+
 -- Clip.sample subtracts each track's first hip position. Restore the horizontal
 -- differences once, in stage coordinates, leaving grounding local to each dancer.
-function M.opening(clips,seats)
-    if #seats<2 then return end
+function M.opening(clips,seats,mode)
+    if #seats<2 or mode==3 or mode==4 then return end
     local points={}
+    local used={}
     for i,seat in ipairs(seats) do
+        if used[seat.track] then return end
+        used[seat.track]=true
         local clip=clips[seat.track]
         if not clip then return end
         local x,z=-clip.origin[1],clip.origin[3]
         for _,p in ipairs(points) do
             -- Repeated tracks and small differences in stance need the preset.
-            if (x-p.x)^2+(z-p.z)^2<.5^2 then return end
+            if mode~=2 and (x-p.x)^2+(z-p.z)^2<.5^2 then return end
         end
         points[i]={x=x,z=z}
     end
+    points.exact=mode==2
+    points.first=clips[1].origin
     return points
 end
 
@@ -190,6 +206,11 @@ function M.layout(cast,actors,origin,yaw,read,opening)
     local heading=pose and actors[1].plant.heading
     local group={points=points,origin=origin,yaw=yaw,layout=layout,has_hunter=has_hunter,studio=cast.studio,
         pose_height=pose,heading=heading,reclined=heading~=nil}
+    if opening then
+        -- The importer stored camera positions relative to track one, even when that seat is empty.
+        group.lens={x=-opening.first[1]-sumx/#actors,y=0,z=opening.first[3]-sumz/#actors}
+        group.exact=opening.exact
+    end
     M.arrange(group,cast,read)
     return group
 end

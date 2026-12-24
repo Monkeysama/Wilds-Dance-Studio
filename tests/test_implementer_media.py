@@ -627,6 +627,21 @@ class MediaTests(unittest.TestCase):
             Camera.apply(plan,0);assert(fov==30)
             Camera.apply(plan,.25);assert(fov==22.75)
             Camera.apply(plan,1.5);assert(fov==1)
+            local F=require('WildsDanceStudio.formation')
+            local A=require('WildsDanceStudio.camera_adjust')
+            local g=F.layout({{},{},spacing=1},{{rig={}},{rig={}}},plan.anchor,plan.yaw,nil,
+                {{x=-1,z=0},{x=1,z=0},first={1,0,0}})
+            plan.formation=g
+            A.bind(plan,'hunter','sample')
+            local function frame(original)
+                Camera.apply(plan,0,nil,nil,nil,nil,nil,nil,{original_camera=original})
+            end
+            frame(false);assert(fov>30)
+            frame(true);assert(fov==30 and p.x==-1 and p.z==3)
+            A.edit(plan.adjust,'orbit',90)
+            for i=1,2 do
+                frame(true);assert(math.abs(p.x-3)<1e-5 and math.abs(p.z-1)<1e-5)
+            end
             Camera.restore(plan);assert(fov==45)
         ''')
 

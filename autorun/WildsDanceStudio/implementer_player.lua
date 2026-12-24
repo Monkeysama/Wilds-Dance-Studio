@@ -499,9 +499,11 @@ local function read_clips(request)
     if room then room.cached_tracks=nil end
     for i,m in ipairs(request.members) do
         m.track=m.track or request.follow and request.follow.track or request.link_room and request.link_room.seats[1].track
-            or (tracks and not cast.unison and ((m.seat or i)-1)%#clips+1 or 1)
+            or (tracks and request.options.choreography~=4 and ((m.seat or i)-1)%#clips+1 or 1)
     end
-    if request.entry.tracks then request.opening=Formation.opening(clips,room and room.seats or request.members) end
+    if request.entry.tracks then
+        request.opening=Formation.opening(clips,room and room.seats or request.members,room and 1 or request.options.choreography)
+    end
     return true
 end
 
@@ -533,7 +535,7 @@ local function bind_cast(request)
     s.link_stage=request.link_stage
     s.opening=request.opening
     s.actors,s.body=actors,request.body
-    s.independent=request.pose_tracks and #clips>1 or tracks and not cast.unison and #actors>1
+    s.independent=request.pose_tracks and #clips>1 or tracks and request.options.choreography~=4 and #actors>1
     if #actors>1 or request.studio then
         local viewer=Rig.player()
         assert(viewer and viewer:get_address()==request.viewer,'Hunter changed')

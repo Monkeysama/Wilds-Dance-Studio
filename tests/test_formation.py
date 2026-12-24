@@ -23,6 +23,19 @@ class LayoutTests(unittest.TestCase):
             end}
         """)
 
+    def test_original_sparse_tracks_ignore_manual_layout_and_keep_camera_reference(self):
+        self.lua.execute('''
+            local clips={{origin={3,0,0}},{origin={1,0,0}},{origin={1,0,.2}}}
+            local cast={{seat=2,track=2,x=8,angle=90},{seat=3,track=3},spacing=2,layout=1}
+            assert(not F.opening(clips,cast,1) and not F.opening(clips,cast,3))
+            local opening=assert(F.opening(clips,cast,2))
+            local g=F.plan(cast,{{rig={}},{rig={}}},viewer,nil,opening)
+            assert(g.points[1].x==0 and g.points[1].angle==0 and g.points[2].z==.1)
+            assert(g.lens.x==-2 and g.lens.z==-.1)
+            cast[2].seat,cast[2].track=5,2
+            assert(not F.distinct(cast,3) and not F.opening(clips,cast,2))
+        ''')
+
     def test_base_install_keeps_original_stages_without_local_room_pack(self):
         self.lua.execute("""
             assert(F.preview and #F.stages==14)

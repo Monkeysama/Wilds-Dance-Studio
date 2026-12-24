@@ -69,6 +69,18 @@ class PlaybackControlsTest(unittest.TestCase):
             end
         """)
 
+    def test_choreography_is_saved_per_song(self):
+        self.lua.execute('''
+            local C=require('WildsDanceStudio.playback_controls')
+            local a=C.select({path='a'})
+            a.choreography,a.original_camera=2,false
+            assert(C.save_song(a))
+            local b=C.select({path='b'},a)
+            assert(b.choreography==1 and b.original_camera)
+            local restored=C.select({path='a'},b)
+            assert(restored.choreography==2 and not restored.original_camera)
+        ''')
+
     def test_play_shortcut_starts_selected_track_once_with_menu_closed(self):
         self.lua.execute("""
             local C=require('WildsDanceStudio.playback_controls')

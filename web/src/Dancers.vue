@@ -12,6 +12,9 @@ const kind=shallowRef('')
 watch(virtual,()=>{query.value='';kind.value=''})
 const slot=(seat:number)=>props.p.seats.find(s=>s.seat===seat)
 const chosen=computed(()=>slot(props.p.seat))
+const mode=computed(()=>Number(props.p.song?.choreography ?? 1))
+const modes=computed(()=>[t('自动识别','Auto'),t('原始编舞','Original'),t('自定义队形','Custom'),t('全员同舞','Unison')])
+const original=computed(()=>props.p.playing ? props.p.original : mode.value===2 && props.p.distinct)
 const seats=computed(()=>props.p.playing && props.p.poseGroup ? props.p.seats.map(s=>s.seat) : [1,2,3,4,5,6])
 const choosingPose=shallowRef(false)
 const poseSearch=shallowRef('')
@@ -27,7 +30,7 @@ const filtered=computed(()=>rows.value.filter(r=>
 </script>
 
 <template>
-  <section class="roster scroll">
+  <section class="roster scroll" :class="{multi:p.track?.tracks}">
     <div class="row headline">
       <h2>{{ t('出场阵容','Lineup') }} <small>{{ p.seats.length }} / 6</small></h2>
       <span v-if="p.playing && !p.poseGroup">{{ t('停止后可调整编队','Stop playback to edit the lineup') }}</span>
@@ -37,6 +40,7 @@ const filtered=computed(()=>rows.value.filter(r=>
         <button v-for="i in seats" :key="i" :aria-pressed="p.seat===i" @click="send('seat',i)">
           <small>{{ i }}</small><span v-if="slot(i)">{{ slot(i)?.name || t('猎人','Hunter') }}
             <span v-if="p.poseGroup" class="seat-pose">{{ poseName(slot(i)?.pose) }}</span>
+            <span v-if="p.track?.tracks" class="seat-pose">{{ t('轨道 ','Track ') }}{{ mode===4 ? 1 : (i-1)%p.track.tracks+1 }}</span>
           </span><Plus v-else/>
         </button>
       </div>
@@ -45,16 +49,31 @@ const filtered=computed(()=>rows.value.filter(r=>
         <button v-if="!p.seats.some(r=>!r.name)" @click="send('hunter')">{{ t('添加猎人','Add hunter') }}</button>
         <button v-if="chosen" @click="send('remove')">{{ t('移除舞者','Remove') }}</button>
         <button v-if="chosen && p.seats.length>1" @click="send('solo')">{{ t('仅保留此舞者','Solo') }}</button>
-        <button v-if="p.track?.tracks" :aria-pressed="p.unison" @click="send('unison',!p.unison)">{{ t('全员同舞','Unison') }}</button>
         <button v-if="chosen?.name && p.seats.length===1 && p.stage===1" :aria-pressed="!!p.settings.npc_at_hunter" @click="send('global',!p.settings.npc_at_hunter,'npc_at_hunter')">{{ t('在猎人位置表演','At hunter position') }}</button>
       </div>
-      <div v-if="p.seats.length>1" class="row choices">
+      <div v-if="p.track?.tracks && p.song && !p.playing" class="choreo">
+        <div class="row"><strong>{{ t('编舞模式','Choreography') }}</strong><small>{{ p.track.tracks }} {{ t('条动作轨','tracks') }}</small></div>
+        <div class="segments">
+          <button v-for="(label,i) in modes" :key="i" :aria-pressed="mode===i+1" @click="send('song',i+1,'choreography')">{{ label }}</button>
+        </div>
+        <p v-if="mode<=2 && !p.distinct">{{ t('席位重复用轨，使用自定义队形。','Repeated tracks use the selected formation.') }}</p>
+        <p v-else-if="mode===1">{{ t('起点分开时保留原舞站位，过近时使用下方队形。','Use the preset below when dancers start too close together.') }}</p>
+        <p v-else-if="mode===2">{{ t('保留作者的站位与朝向，忽略手动偏移。','Use the original positions and facing without manual offsets.') }}</p>
+        <div v-if="p.track.camera && mode<=2 && p.distinct && p.seats.length>1" class="lens">
+          <small>{{ t('多人镜头','Group camera') }}</small>
+          <div class="segments">
+            <button v-for="(label,i) in [t('原始运镜','Original'),t('全队取景','Frame group')]" :key="i"
+              :aria-pressed="p.song.original_camera===(i===0)" @click="send('song',i===0,'original_camera')">{{ label }}</button>
+          </div>
+        </div>
+      </div>
+      <div v-if="p.seats.length>1 && !original" class="row choices">
         <template v-if="!p.playing || !p.poseGroup">
           <button v-for="(name,i) in layouts()" :key="i" :aria-pressed="p.layout===i+1" @click="send('layout',i+1)">{{ name }}</button>
         </template>
         <Slider :label="p.poseGroup ? t('整组间距','Group spacing') : t('间距','Spacing')" :min=".6" :max="2.5" :step=".01" unit="×" :value="p.spacing" :commit="value => send('spacing',value)"/>
       </div>
-      <div v-if="chosen && (chosen.name || p.seats.length>1)" :key="chosen.seat" class="row axes" :class="{personal:p.poseGroup}">
+      <div v-if="chosen && (!original || p.seats.length===1) && (chosen.name || p.seats.length>1)" :key="chosen.seat" class="row axes" :class="{personal:p.poseGroup}">
         <strong v-if="p.poseGroup">{{ t('席位 ','Seat ')+p.seat }} · {{ chosen.name || t('猎人','Hunter') }}</strong>
         <Slider :label="t('朝向','Facing')" :min="-180" :max="180" unit="°" :value="chosen.angle ?? 0" :commit="value => send('offset',value,'angle')"/>
         <template v-if="p.seats.length>1">
@@ -104,3 +123,16 @@ const filtered=computed(()=>rows.value.filter(r=>
     </div>
   </fieldset>
 </template>
+
+<style scoped>
+.multi .seats { margin:1em 0; gap:.6em }
+.multi .seats button { min-height:3.9em }
+.choreo { border-block:1px solid var(--line); padding:1em 0; margin-bottom:1em }
+.choreo .row { justify-content:space-between; margin-bottom:.7em }
+.segments { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; padding:3px; background:var(--surface); border-radius:var(--r) }
+.segments button { color:var(--sub); font-size:.94em; padding:.58em .3em }
+.segments button[aria-pressed=true] { color:var(--accent); background:var(--active); font-weight:700 }
+.choreo p { font-size:.86em; margin:.65em 0 0; line-height:1.5 }
+.lens { display:flex; flex-wrap:wrap; gap:.6em; align-items:center; margin-top:.8em }
+.lens .segments { flex:1 1 13em }
+</style>

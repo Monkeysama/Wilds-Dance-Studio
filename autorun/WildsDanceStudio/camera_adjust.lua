@@ -4,6 +4,7 @@ local Q=require('WildsDanceStudio.body_foot_orientation')
 local M={}
 M.fields={
     {'x','Right (cm)',-60,60,0},{'y','Up (cm)',-60,60,0},{'z','Forward (cm)',-100,100,0},
+    {'orbit','Orbit (deg)',-180,180,0},
     {'yaw','Yaw (deg)',-35,35,0},{'pitch','Pitch (deg)',-35,35,0},{'roll','Roll (deg)',-45,45,0},
     {'fov','FOV scale',.4,2,1},
 }
@@ -91,7 +92,7 @@ local function axis(x,y,z,degrees)
     return {x=x*s,y=y*s,z=z*s,w=math.cos(half)}
 end
 
-function M.correct(plan,shot,p,q,fov)
+function M.correct(plan,shot,p,q,fov,anchor,offset,group)
     local a=plan.adjust
     local frame=plan.frames[shot or 1]
     a.at,a.raw,a.shot=frame and frame.time or 0,fov,shot or 1
@@ -101,6 +102,14 @@ function M.correct(plan,shot,p,q,fov)
     local base,cut=saved[a.id],saved[a.cut]
     if not a.enabled or not (base or cut) then return p,q,fov end
     local function sum(k) return (base and base[k] or 0)+(cut and cut[k] or 0) end
+    local angle=sum('orbit')
+    if angle~=0 then
+        local pivot=group and group.focus or Q.add(anchor,Q.rotate(plan.yaw,offset or {x=0,y=0,z=0}))
+        local turn=axis(0,1,0,angle)
+        p=Q.add(pivot,Q.rotate(turn,Q.sub(p,pivot)))
+        q=Q.mul(turn,q)
+        if group and group.backdrop then group.backdrop=Q.add(pivot,Q.rotate(turn,Q.sub(group.backdrop,pivot))) end
+    end
     p=Q.add(p,Q.rotate(q,{x=sum('x')*.01,y=sum('y')*.01,z=-sum('z')*.01}))
     local rot=Q.mul(axis(0,1,0,-sum('yaw')),Q.mul(axis(1,0,0,sum('pitch')),axis(0,0,1,sum('roll'))))
     q=Q.quat(Q.mul(q,rot))

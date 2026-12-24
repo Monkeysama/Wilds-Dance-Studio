@@ -16,7 +16,7 @@ const gaze = computed(() => [
 ] as const)
 const axes = computed(() => [
   ['x',t('左右','Right'),-60,60,'cm'],['y',t('上下','Up'),-60,60,'cm'],['z',t('前后','Forward'),-100,100,'cm'],
-  ['yaw',t('偏航','Yaw'),-35,35,'°'],['pitch',t('俯仰','Pitch'),-35,35,'°'],['roll',t('翻滚','Roll'),-45,45,'°'],
+  ['orbit',t('绕焦点','Orbit'),-180,180,'°'],['yaw',t('偏航','Yaw'),-35,35,'°'],['pitch',t('俯仰','Pitch'),-35,35,'°'],['roll',t('翻滚','Roll'),-45,45,'°'],
   ['fov',t('视野倍率','FOV scale'),.4,2,'×']
 ] as const)
 function edit(key:string,value?:number|boolean) {

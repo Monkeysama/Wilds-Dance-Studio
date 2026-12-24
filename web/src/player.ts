@@ -43,7 +43,7 @@ export interface Player {
   bindings?: Record<'mod'|'kbd'|'pad',string[]>
   settings: Record<string, boolean|number|string> & { order:number; speed:number; midnight:boolean; reff_language:Language|'auto' }
   song?: Record<string, boolean|number> & {volume:number}
-  seat: number; layout: number; spacing: number; unison: boolean
+  seat: number; layout: number; spacing: number; distinct?: boolean; original?: boolean
   seats: {seat:number;name?:string;x?:number;y?:number;z?:number;angle?:number;pose?:string}[]
   poseGroup?: boolean; poses?: {id:string;name:string}[]
   people?: Person[]; scanError?: string; virtual?: boolean

@@ -205,11 +205,7 @@ end
 
 -- Bound each moving dancer by a vertical cylinder in stage coordinates.
 -- Centre between opposite projected edges, including on an asymmetric set.
-local function group_shot(group,key,offset,aspect,heading)
-    local back=Q.rotate(key.q,{x=0,y=0,z=1})
-    local half=.5*(heading-math.atan(back.x,back.z))
-    local q=Q.mul({w=math.cos(half),x=0,y=math.sin(half),z=0},key.q)
-    back=Q.rotate(q,{x=0,y=0,z=1})
+local function group_bounds(group,offset)
     local x0,x1,z0,z1=math.huge,-math.huge,math.huge,-math.huge
     local top,bottom,wide=0,0,false
     for _,p in ipairs(group.points) do
@@ -224,6 +220,24 @@ local function group_shot(group,key,offset,aspect,heading)
         if p.r>2.5 then wide=true end
     end
     local center={x=(x0+x1)*.5,y=(top+bottom)*.5,z=(z0+z1)*.5}
+    return center,wide,top
+end
+
+local function group_focus(group,center,back)
+    local far=0
+    for _,p in ipairs(group.points) do
+        far=math.max(far,dot(Q.sub(center,p.center),back)+p.r+math.abs(back.y)*p.h*.5)
+    end
+    group.focus=Q.add(group.origin,Q.rotate(group.yaw,center))
+    group.backdrop=Q.add(group.focus,Q.rotate(group.yaw,scale(back,-far)))
+end
+
+local function group_shot(group,key,offset,aspect,heading)
+    local back=Q.rotate(key.q,{x=0,y=0,z=1})
+    local half=.5*(heading-math.atan(back.x,back.z))
+    local q=Q.mul({w=math.cos(half),x=0,y=math.sin(half),z=0},key.q)
+    back=Q.rotate(q,{x=0,y=0,z=1})
+    local center,wide,top=group_bounds(group,offset)
     local elevation=wide and .39 or group.layout=='Row' and .14 or .27
     if group.pose_height then elevation=group.reclined and .66 or top<1.4 and .31 or .14 end
     if back.y<elevation then
@@ -248,12 +262,7 @@ local function group_shot(group,key,offset,aspect,heading)
     end
     center=Q.add(center,Q.rotate(q,{x=(edges[3]-edges[4])*tan*aspect*.5,y=(edges[1]-edges[2])*tan*.5,z=0}))
     local depth=math.max(edges[1]+edges[2],edges[3]+edges[4])*.5
-    local far=0
-    for _,p in ipairs(group.points) do
-        far=math.max(far,dot(Q.sub(center,p.center),back)+p.r+math.abs(back.y)*p.h*.5)
-    end
-    group.focus=Q.add(group.origin,Q.rotate(group.yaw,center))
-    group.backdrop=Q.add(group.focus,Q.rotate(group.yaw,scale(back,-far)))
+    group_focus(group,center,back)
     return {q=q,p=Q.add(center,scale(back,depth)),center=center,fov=fov,subject_depth=depth}
 end
 
@@ -580,7 +589,11 @@ function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move
     else
         key=M.sample(plan.frames,time)
         shot=key.shot
-        if group then key=M.frame_group(group,key,offset or zero,plan.aspect) end
+        if group and group.lens and plan.tail and not plan.followers and options and options.original_camera then
+            local center=group_bounds(group,offset or zero)
+            group_focus(group,center,Q.rotate(key.q,{x=0,y=0,z=1}))
+            key={p=Q.add(key.p,group.lens),q=key.q,fov=key.fov,center=center}
+        elseif group then key=M.frame_group(group,key,offset or zero,plan.aspect) end
     end
     local p=Q.add(anchor,Q.rotate(yaw,key.p))
     local q=Q.mul(yaw,key.q)
@@ -612,7 +625,7 @@ function M.apply(plan,time,offset,height_adjust,distance_adjust,actor,avoid,move
         local lift=Adjust.slope(plan,time,shot,h,options and options.terrain_gain,options and options.terrain_damping)
         plan.adjust.terrain=h and lift or nil
         p.y=p.y+lift
-        p,q,adjusted=Adjust.correct(plan,shot,p,q,adjusted)
+        p,q,adjusted=Adjust.correct(plan,shot,p,q,adjusted,anchor,offset,group)
         tangent=math.tan(math.rad(adjusted/2))
     end
     local floor,hit=floor_at(plan,p)

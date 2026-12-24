@@ -81,7 +81,7 @@ local function header(v,s,entry)
         if s.walk_elapsed then subtitle=subtitle..'    '..s.walk_step..' / '..#s.walk.steps end
     end
     if not s and entry.pose then subtitle=subtitle..'    /    '..L('Hold until stopped') end
-    if #v.cast>1 then subtitle=L(Formation.layouts[v.cast.layout])..'  × '..#v.cast..'    /    '..subtitle
+    if #v.cast>1 then subtitle=L(s and s.opening and 'Original choreography' or Formation.layouts[v.cast.layout])..'  × '..#v.cast..'    /    '..subtitle
     elseif v.dancer then subtitle=v.dancer.name..'    /    '..subtitle end
     local scene=v.cast.studio
     if s and s.link_room then scene=Formation.stages[s.link_room.stage] end
@@ -573,25 +573,40 @@ local function track_picker(v,entry,y)
     return y+142,span
 end
 
+local function choreography(v,entry,y)
+    local w,o,n=W.width,v.options,#entry.tracks
+    local col=(w-56)/2
+    W.box(0,y,w,78,W.slate)
+    W.text(20,y+10,L('Motion tracks')..' × '..n,W.peach,15,col)
+    local changed,i=W.combo('Track mode',36+col,y+3,col,o.choreography,localized(C.choreography))
+    if changed then o.choreography=i;defer_save(o) end
+    local distinct=Formation.distinct(v.cast,n)
+    local hint
+    if o.choreography<=2 and not distinct then hint=L('Repeated tracks use the preset')
+    elseif #v.cast<n and o.choreography~=4 then hint=L('Add dancers for all tracks') end
+    local names={}
+    for j,slot in ipairs(v.cast) do
+        local track=entry.tracks[o.choreography==4 and 1 or (slot.seat-1)%n+1]
+        names[j]=slot.seat..' / '..(track.file or track.path)
+    end
+    W.text(20,y+46,hint or table.concat(names,'     '),W.muted,14,w-40)
+    y=y+78
+    if entry.camera and o.choreography<=2 and distinct and #v.cast>1 then
+        W.box(0,y,w,44,W.slate)
+        W.text(20,y+8,L('Group camera'),W.paper,15,col)
+        local edit,k=W.combo('Group camera',36+col,y,col,o.original_camera and 1 or 2,localized({'Original camera','Frame group'}))
+        if edit then o.original_camera=k==1;defer_save(o) end
+        y=y+44
+    end
+    return y
+end
+
 local function library(v,entry,y)
     local w,small,pose=W.width,W.compact,entry and entry.pose
     local span
     y,span=track_picker(v,entry,y)
     if not entry then return cache_button(v,y) end
-    if entry.tracks then
-        local n=#entry.tracks
-        W.box(0,y,w,78,W.slate)
-        W.text(20,y+10,L('Motion tracks')..'   × '..n,W.peach,16,w*.47)
-        local changed,i=W.combo('Track mode',w*.51,y+3,w*.49-20,v.cast.unison and 2 or 1,localized({'Track per seat','Unison'}))
-        if changed then v.cast.unison=i==2 end
-        local hint=#v.cast<n and not v.cast.unison and L('Add dancers for all tracks')
-        local names={}
-        for j,slot in ipairs(v.cast) do
-            names[j]=slot.seat..' / '..entry.tracks[v.cast.unison and 1 or (slot.seat-1)%n+1].file
-        end
-        W.text(20,y+46,hint or table.concat(names,'     '),W.muted,14,w-40)
-        y=y+78
-    end
+    if entry.tracks then y=choreography(v,entry,y) end
     if v.group==7 then y=playlist_order(v,y,span) end
     W.box(0,y,w,54,W.slate)
     local x=20
@@ -699,7 +714,16 @@ local function lineup(v,y)
     end
     local slot=Formation.slot(cast,cast.index)
     if slot then previous=nil end
-    if #cast>1 then
+    local entry=not live and v.entries[v.index]
+    local original=false
+    if entry and entry.tracks then
+        y=choreography(v,entry,y)
+        original=v.options.choreography==2 and Formation.distinct(cast,#entry.tracks)
+    end
+    if #cast>1 and original then
+        if slot and W.button('Solo',w-164,y,144,32) then v.action='solo' end
+        y=y+40
+    elseif #cast>1 then
         W.box(0,y,w,44,W.slate)
         local controls=(W.compact or live) and 0 or v.pose_group and 152 or 284
         local col=math.min(150,(w-controls)*.34)
@@ -725,7 +749,7 @@ local function lineup(v,y)
         y=y+44
     end
     if v.pose_group and slot then y=pose_picker(v,slot,y) end
-    if (adjust or v.pose_group) and #cast>1 and slot then
+    if not original and (adjust or v.pose_group) and #cast>1 and slot then
         local function axis(key,label,limit)
             W.box(0,y,w,42,W.slate)
             W.text(20,y+8,L(label),W.muted,15,95)

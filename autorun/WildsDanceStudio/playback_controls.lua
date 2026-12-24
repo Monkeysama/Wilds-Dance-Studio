@@ -50,7 +50,8 @@ function M.reset_lights()
     for key,range in pairs(M.lights) do M.global[key]=range[3] end
 end
 M.reset_lights()
-local defaults={background=true,height=0,distance=1,volume=100,avoid=false,first=0,last=0,
+M.choreography={'Auto','Original choreography','Custom formation','Unison'}
+local defaults={choreography=1,original_camera=true,background=true,height=0,distance=1,volume=100,avoid=false,first=0,last=0,
     music_delay=0,camera_delay=0,expression_delay=0,pitch=false,outro=false}
 local store={songs={}}
 local function read(path)
@@ -126,6 +127,7 @@ function M.select(entry,previous)
         o[k]=v
         if type(saved)=='table' and type(saved[k])==type(v) then o[k]=saved[k] end
     end
+    if not M.choreography[o.choreography] then o.choreography=1 end
     return o
 end
 
