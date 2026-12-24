@@ -267,6 +267,7 @@ class DancerTests(unittest.TestCase):
                     if k=='get_Components' then return {} end
                     if k=='get_Visible' then return visible end
                     if k=='get_VisibleOffTrigger' then return off end
+                    if k=='get_IsVisibleState' then return self.visible_state end
                     if k=='get_AlphaOverall' then return self.alpha or 1 end
                     if k=='set_AlphaOverall' then self.alpha=v end
                     if k=='updateAlpha' then self.applied=self.alpha end
@@ -280,6 +281,9 @@ class DancerTests(unittest.TestCase):
             npc.child=face;face.child=hair;face.next=hidden;hidden.next=other
             local faded,partial=part(114,false,true),part(115,false,true)
             other.next=faded;faded.next=partial
+            local suppressed=part(116,false,true)
+            suppressed.visible_state=true
+            partial.next=suppressed
             faded.alpha,partial.alpha,hidden.alpha=0,.4,0
             partial.mesh.enabled=true
             start_npc();assert(not face.mesh.enabled)
@@ -289,15 +293,18 @@ class DancerTests(unittest.TestCase):
             click('Play');tick(.3)
             assert(face.mesh.enabled and hair.mesh.enabled,report)
             assert(not hidden.mesh.enabled and not other.mesh.enabled)
+            assert(suppressed.mesh.enabled,'visible NPC missing without a visibility trigger')
             assert(faded.mesh.enabled and faded.applied==1 and partial.applied==1 and hidden.alpha==0)
             callbacks.UpdateBehavior()
             assert(not face.mesh.enabled and not hair.mesh.enabled)
+            assert(not suppressed.mesh.enabled)
             assert(not faded.mesh.enabled and faded.applied==0 and partial.mesh.enabled and partial.applied==.4)
             callbacks.PrepareRendering()
             assert(face.mesh.enabled)
             hair.id=120
             callbacks.reset()
             assert(not face.mesh.enabled and hair.mesh.enabled)
+            assert(not suppressed.mesh.enabled)
             assert(not faded.mesh.enabled and faded.applied==0 and partial.mesh.enabled and partial.applied==.4)
         """)
 

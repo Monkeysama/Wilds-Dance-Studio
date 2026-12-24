@@ -377,7 +377,12 @@ local function stage_mesh(s,go,mesh,restore)
     local enabled=mesh:call('get_Enabled')
     local alpha=setting:call('get_AlphaOverall')
     local faded=alpha and alpha<1
-    if not faded and (enabled or not setting:call('get_VisibleOffTrigger')) then return end
+    -- A staged NPC can lose all its meshes while VisibleOffTrigger is clear.
+    -- Only borrow such parts when the NPC's own visibility state is still on.
+    if not faded then
+        if enabled then return end
+        if not setting:call('get_VisibleOffTrigger') and not (s.dancer and setting:call('get_IsVisibleState')) then return end
+    end
     if not (setting:call('get_Visible') and setting:call('get_VisibleOverall')
         and setting:call('get_VisibleManager')) then return end
     s.drawn=s.drawn or {}
