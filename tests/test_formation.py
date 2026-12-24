@@ -168,6 +168,24 @@ class LayoutTests(unittest.TestCase):
             assert(#members==2 and members[2].seat==6 and members[2].dancer.angle==90)
         """)
 
+    def test_numbered_openings_follow_track_order_and_rotate_with_stage(self):
+        self.lua.execute("""
+            local clips={{origin={-1,1,2}},{origin={-1.2,2,2}},{origin={2,1,-2}}}
+            local c=F.new()
+            c[1].track=3
+            c[2]={seat=4,track=1,x=.5,angle=90}
+            local opening=assert(F.opening(clips,c))
+            local plan=F.plan(c,{{rig={}},{rig={}}},viewer,nil,opening)
+            local a,b=plan.points[1],plan.points[2]
+            assert(plan.layout=='VMD' and a.x==-1.5 and b.x==2 and a.z==-2 and b.z==2)
+            assert(math.abs(b.origin.x-7)<1e-6 and math.abs(b.origin.z+6)<1e-6)
+            assert(math.abs(b.yaw.w)<1e-6)
+            c[1].track=1
+            assert(not F.opening(clips,c))
+            c[1].track=2
+            assert(not F.opening(clips,c))
+        """)
+
     def test_manual_offsets_use_stage_axes_and_heading_is_independent(self):
         self.lua.execute("""
             local c=F.new()
@@ -423,6 +441,36 @@ class DuoPlaybackTests(unittest.TestCase):
             click('Play');tick(.1)
             assert(#group()==2 and group()[2].seat==5 and group()[2].track==1)
             click('Stop');tick(.2);returned()
+        """)
+
+    def test_authored_positions_survive_motion_and_switch_back_to_preset(self):
+        self.lua.globals().extra=self.lua.table_from(player.small_clip(),recursive=True)
+        self.lua.execute("""
+            local lib=require('WildsDanceStudio.implementer_library')
+            lib.scan=function()return {
+                {source=2,name='duet',path='1',tracks={{path='1'},{path='2'}}},
+                {source=2,name='single',path='1'}} end
+            extra.frames[1].bones.Hip.wpos={-3,1,2}
+            extra.frames[2].bones.Hip.wpos={3,1,1}
+            json.load_file=function(p)return p=='2' and extra or data end
+            click('Refresh');pair()
+            local function check(x,z)
+                local a,b=group()[1],group()[2]
+                assert(math.abs(a.stage.origin.x+x)<1e-6 and math.abs(b.stage.origin.x-x)<1e-6)
+                assert(a.stage.origin.z==-z and b.stage.origin.z==z)
+                assert(a.stage.origin.y==-.06 and b.stage.origin.y==.12)
+            end
+            check(1.5,1)
+            tick(.85)
+            local a,b=group()[1],group()[2]
+            -- Three quarters into the move, the dancers have crossed.
+            assert(math.abs(b.stage.origin.x+b.camera_offset.x-a.stage.origin.x-a.camera_offset.x+.75)<1e-6)
+            assert(math.abs(b.stage.origin.z+b.camera_offset.z-a.stage.origin.z-a.camera_offset.z+1)<1e-6)
+            click('Next');tick(.9)
+            check(1.025,0)
+            click('Previous');tick(.95)
+            check(1.5,1)
+            click('Stop');tick(1);returned()
         """)
 
     def test_independent_tracks_have_one_clock_but_separate_rotations(self):

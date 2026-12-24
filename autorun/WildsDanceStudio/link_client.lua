@@ -233,7 +233,7 @@ function M.stage_plan(s,xf)
     local inv=s.follow and s.follow.invite
     if not r and not inv then return end
     local leader=r and xf or assert(Roster.resolve(s.follow.peer.key),'Leader left')
-    return Room.plan(r or inv,leader),r and 1 or inv.seat
+    return Room.plan(r or inv,leader,s.opening),r and 1 or inv.seat
 end
 
 function M.position(s,xf)

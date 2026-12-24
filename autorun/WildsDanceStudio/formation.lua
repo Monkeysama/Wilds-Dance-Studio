@@ -142,29 +142,43 @@ function M.resize(group,actors)
     for i,p in ipairs(group.points) do p.r,p.h,p.scale=dimensions(actors[i]) end
 end
 
+-- Clip.sample subtracts each track's first hip position. Restore the horizontal
+-- differences once, in stage coordinates, leaving grounding local to each dancer.
+function M.opening(clips,seats)
+    if #seats<2 then return end
+    local points={}
+    for i,seat in ipairs(seats) do
+        local clip=clips[seat.track]
+        if not clip then return end
+        local x,z=-clip.origin[1],clip.origin[3]
+        for _,p in ipairs(points) do
+            -- Repeated tracks and small differences in stance need the preset.
+            if (x-p.x)^2+(z-p.z)^2<.5^2 then return end
+        end
+        points[i]={x=x,z=z}
+    end
+    return points
+end
+
 -- A rigid preset scales to the closest pair. Manual offsets remain in
 -- metres and therefore retain their meaning when a model is replaced.
-function M.plan(cast,actors,viewer,read)
-    local origin=assert(Q.vec(viewer:call('get_Position')))
-    if cast.studio then
-        -- The wider sets need extra vertical clearance above the cliffs around camp.
-        local classic=cast.studio=='White studio' or cast.studio=='Nocturne'
-        origin.y=origin.y+(classic and 60 or 96)
-    end
-    local q=viewer:call('get_Rotation')
-    local yaw=assert(Q.quat({x=0,y=q.y,z=0,w=q.w}))
-    local layout=M.layouts[cast.layout]
-    local points,step,sumx,sumz={},0,0,0
+function M.layout(cast,actors,origin,yaw,read,opening)
+    local layout=opening and 'VMD' or M.layouts[cast.layout]
+    local points,step,sumx,sumz={},opening and 1 or 0,0,0
     local has_hunter=false
     for i,actor in ipairs(actors) do
         if not actor.dancer then has_hunter=true end
-        local x,z=unit(layout,i,#actors)
+        local x,z
+        if opening then x,z=opening[i].x,opening[i].z
+        else x,z=unit(layout,i,#actors) end
         local r,h,scale=dimensions(actor)
         local point={x=x,z=z,r=r,h=h,scale=scale}
         point.face=actor.rig.monster and (actor.plant.tiny and 0 or .16) or .3
-        for _,p in ipairs(points) do
-            local distance=math.sqrt((x-p.x)^2+(z-p.z)^2)
-            step=math.max(step,(p.r+r+.25)/distance)
+        if not opening then
+            for _,p in ipairs(points) do
+                local distance=math.sqrt((x-p.x)^2+(z-p.z)^2)
+                step=math.max(step,(p.r+r+.25)/distance)
+            end
         end
         points[i]=point
         sumx,sumz=sumx+x,sumz+z
@@ -178,6 +192,18 @@ function M.plan(cast,actors,viewer,read)
         pose_height=pose,heading=heading,reclined=heading~=nil}
     M.arrange(group,cast,read)
     return group
+end
+
+function M.plan(cast,actors,viewer,read,opening)
+    local origin=assert(Q.vec(viewer:call('get_Position')))
+    if cast.studio then
+        -- The wider sets need extra vertical clearance above the cliffs around camp.
+        local classic=cast.studio=='White studio' or cast.studio=='Nocturne'
+        origin.y=origin.y+(classic and 60 or 96)
+    end
+    local q=viewer:call('get_Rotation')
+    local yaw=assert(Q.quat({x=0,y=q.y,z=0,w=q.w}))
+    return M.layout(cast,actors,origin,yaw,read,opening)
 end
 
 return M

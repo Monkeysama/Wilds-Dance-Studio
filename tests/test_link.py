@@ -594,6 +594,12 @@ class LinkTests(unittest.TestCase):
             local inv=Room.read_offer(Room.offer(r,2),{duet})
             local first=Room.plan(r,hunter(10))
             local second=Room.plan(inv,hunter(10))
+            local F=require('WildsDanceStudio.formation')
+            local clips={{origin={-2,1,1}},{origin={1,1,-1}}}
+            local host=Room.plan(r,hunter(10),F.opening(clips,r.seats))
+            local guest=Room.plan(inv,hunter(10),F.opening(clips,inv.seats))
+            assert(host.points[1].origin.x==11.5 and guest.points[1].origin.x==11.5)
+            assert(host.points[2].origin.z==-1 and guest.points[2].origin.z==-1)
             for i=1,2 do
                 local orig=first.points[i].origin
                 assert(math.abs(orig.x-second.points[i].origin.x)<1e-6)

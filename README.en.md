@@ -48,6 +48,7 @@ Click **Library → Refresh** after adding files. The player also scans the libr
 - **Separate VMD expressions**. Place `facial.vmd` next to `motion.vmd`. A single expression-only VMD can keep its original name. If there are several, name the one you want `facial.vmd`. Pair a standalone `Song.vmd` with `Song_facial.vmd`. Animated facial channels replace matching channels in the motion and leave the others intact. All dancers in a multi-track song share this file.
 - **Track effects and props** load from `effects.json` in the song folder. Keep the accompanying `stage.bin` if present and install the dance pack's `natives` files. Effects and props follow the dancer when you pause or seek. Effects still play with music off. Set effect brightness to zero to hide effects while keeping props visible.
 - **Multi-track VMD dances** can share one folder. Put `Motion 1.vmd`, `Motion 2.vmd`, `Cam.vmd`, and one soundtrack together. The library shows a single entry. Use two to six motion files numbered consecutively from 1. If `motion.vmd` is present, the player uses that file alone.
+- **Built-in VMD spacing**. If every pair of dancers starts at least 0.5 m apart horizontally at the hips, the player centers the original formation and preserves position changes. Use 1× spacing and reset seat offsets and angles to match the choreography. Unison, repeated tracks, and closer starts use the selected formation preset. For online groups, install the same complete set of numbered tracks on each PC.
 
 ## Track credits
 

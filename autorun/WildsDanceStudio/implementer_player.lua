@@ -501,6 +501,7 @@ local function read_clips(request)
         m.track=m.track or request.follow and request.follow.track or request.link_room and request.link_room.seats[1].track
             or (tracks and not cast.unison and ((m.seat or i)-1)%#clips+1 or 1)
     end
+    if request.entry.tracks then request.opening=Formation.opening(clips,room and room.seats or request.members) end
     return true
 end
 
@@ -530,6 +531,7 @@ local function bind_cast(request)
     s.follow=request.follow
     s.link_room=request.link_room
     s.link_stage=request.link_stage
+    s.opening=request.opening
     s.actors,s.body=actors,request.body
     s.independent=request.pose_tracks and #clips>1 or tracks and not cast.unison and #actors>1
     if #actors>1 or request.studio then
@@ -537,7 +539,7 @@ local function bind_cast(request)
         assert(viewer and viewer:get_address()==request.viewer,'Hunter changed')
         local ok,read=pcall(Terrain.ground_reader)
         if request.swap then
-            s.formation=current.formation
+            s.formation=request.formation or current.formation
         elseif request.link_stage and (s.link_room or s.follow and s.follow.invite) then
             s.formation,s.link_seat=Link.stage_plan(s,viewer)
         elseif s.follow then
@@ -545,7 +547,7 @@ local function bind_cast(request)
             local solo=Formation.new()
             solo.studio=request.studio.name
             s.formation=Formation.plan(solo,actors,viewer)
-        else s.formation=Formation.plan(cast,actors,viewer,ok and read) end
+        else s.formation=Formation.plan(cast,actors,viewer,ok and read,s.opening) end
         if request.studio then s.formation.plane=request.studio.model.plane end
         for i,a in ipairs(actors) do
             if request.studio then
@@ -593,7 +595,7 @@ local function retain_cast(s,previous)
             else a.rig.cog.stage=old.rig.cog.stage end
         end
         a.stage,a.anchor,a.facing,a.center=old.stage,old.anchor,old.facing,old.center
-        a.reposition=old.reposition
+        a.reposition=s.formation~=previous.formation and s.formation.points[i] or old.reposition
         a.viewer,a.hidden,a.npc_rate=old.viewer,old.hidden,old.npc_rate
         a.lod,a.drawn,a.props=old.lod,old.drawn,old.props
         if a.stage and a.plant then a.plant.ground.base_y=a.stage.origin.y end
@@ -1114,6 +1116,12 @@ end
 
 local function finish_preparation(request,multi)
     if request.clips and not Cache.advance(request,function(step)calibrate(request,step)end) then return false end
+    if request.swap and (request.opening or current.opening) then
+        -- Sample the new floor in LockScene without moving the current cast until binding succeeds.
+        local group=current.formation
+        local ok,read=pcall(Terrain.ground_reader)
+        request.formation=Formation.layout(cast,current.actors,group.origin,group.yaw,ok and read,request.opening)
+    end
     if multi and not request.swap then bind_cast(request) end
     return true
 end

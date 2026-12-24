@@ -94,14 +94,14 @@ function M.stop(r)
 end
 
 -- Resolve once against the host, then transfer only the resulting display anchors.
-function M.plan(r,viewer)
+function M.plan(r,viewer,opening)
     local cast={layout=r.layout,spacing=r.spacing,studio=r.stage and r.stage>1 and Formation.stages[r.stage] or nil}
     local actors={}
     for i=1,r.count or #r.seats do
         cast[i]={}
         actors[i]={rig={}}
     end
-    local plan=Formation.plan(cast,actors,viewer)
+    local plan=Formation.plan(cast,actors,viewer,nil,opening)
     if cast.studio then
         local lift=plan.origin.y-viewer:call('get_Position').y
         for _,point in ipairs(plan.points) do point.lift=lift end
