@@ -153,6 +153,11 @@ const songFlags = computed(() => ({pitch:t('变速保调','Keep pitch'),outro:t(
           <button role="switch" :aria-checked="!!p.song.avoid" @click="send('song',!p.song.avoid,'avoid')">{{ t('镜头避障','Collision avoidance') }}<i/></button>
           <button @click="send('song',0,'resetCamera')">{{ t('重置镜头','Reset camera') }}</button>
         </div>
+        <div v-if="p.original && p.adjust" class="row choices">
+          <span>{{ t('多人镜头','Group camera') }}</span>
+          <button :aria-pressed="!!p.song.original_camera" @click="send('song',true,'original_camera')">{{ t('原始运镜','Original') }}</button>
+          <button :aria-pressed="!p.song.original_camera" @click="send('song',false,'original_camera')">{{ t('全队取景','Frame group') }}</button>
+        </div>
         <details v-if="p.track.camera" class="tuning">
           <summary>{{ t('运镜微调','Camera fine-tuning') }}<ChevronDown/></summary>
           <template v-if="p.adjust">

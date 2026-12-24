@@ -1,9 +1,8 @@
 local prefs=require('WildsDanceStudio.playback_controls').global
 local zh={
     Auto='自动识别',['Original choreography']='原始编舞',['Custom formation']='自定义队形',
-    ['Original camera']='原始运镜',['Frame group']='全队取景',['Group camera']='多人镜头',
+    ['Original camera']='原始运镜',['Frame group']='全队取景',['Group camera mode']='多人镜头',
     ['Repeated tracks use the preset']='重复用轨，使用自定义队形',['Orbit (deg)']='绕焦点 (度)',
-    ['Choreography']='编舞模式',
     ['Camera fine-tuning']='运镜微调',['Play with the song camera to adjust.']='启用曲目运镜并播放后可微调，请关闭固定镜头。',
     ['Whole song']='整首曲目',['Pin current shot']='锁定当前分镜',['Apply edits']='应用微调',
     ['Reset layer']='重置本层',['Pinned shot']='锁定分镜',['All shots for this model']='当前模型的全部分镜',
@@ -43,7 +42,7 @@ local zh={
     ['Cafe lights above the city skyline']='城市夜景、远处的观景塔与露台暖灯',
     ['Sunset through the conservatory arches']='落日穿过花房拱窗，树影间流萤飞舞',
     ['Track per seat']='按席位分轨',['Unison']='全员同舞',['Seat']='席位',
-    ['Add dancers for all tracks']='在舞者页添加席位即可合舞',
+    ['Add dancers for all tracks']='可添加舞者补齐空缺轨道',
     ['Motion tracks']='动作轨道',['Importing...']='正在导入…',['Import failed']='导入失败',
     ['Expected a text Unity AnimationClip (.anim)']='请使用文本格式的 Unity .anim',
     ['No humanoid body curves. Use a full-body text .anim']='没有人形身体曲线，请使用全身 .anim',

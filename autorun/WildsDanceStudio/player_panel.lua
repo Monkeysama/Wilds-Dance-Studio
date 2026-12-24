@@ -432,6 +432,16 @@ local function settings(y,s,o)
     return row+8
 end
 
+local function group_camera(o,y)
+    local w=W.width
+    local col=(w-56)/2
+    W.box(0,y,w,44,W.slate)
+    W.text(20,y+8,L('Group camera mode'),W.paper,15,col)
+    local edit,k=W.combo('Group camera',36+col,y,col,o.original_camera and 1 or 2,localized({'Original camera','Frame group'}))
+    if edit then o.original_camera=k==1;defer_save(o) end
+    return y+44
+end
+
 local function song(o,entry,s,y,multi)
     if not entry or (entry.pose and not entry.camera and not multi) then return y end
     if W.song_header(y,song_open) then song_open=not song_open end
@@ -469,6 +479,7 @@ local function song(o,entry,s,y,multi)
         switch('Camera collision','avoid',20)
         if W.button('Reset camera adjustments',right,y+3,col,32) then change('height',0);change('distance',1) end
         y=y+44
+        if s and s.opening and Adjust.active(s) then y=group_camera(o,y) end
         if entry.camera then y=fine_camera(y,s) end
     end
     if entry.pose then
@@ -592,11 +603,7 @@ local function choreography(v,entry,y)
     W.text(20,y+46,hint or table.concat(names,'     '),W.muted,14,w-40)
     y=y+78
     if entry.camera and o.choreography<=2 and distinct and #v.cast>1 then
-        W.box(0,y,w,44,W.slate)
-        W.text(20,y+8,L('Group camera'),W.paper,15,col)
-        local edit,k=W.combo('Group camera',36+col,y,col,o.original_camera and 1 or 2,localized({'Original camera','Frame group'}))
-        if edit then o.original_camera=k==1;defer_save(o) end
-        y=y+44
+        y=group_camera(o,y)
     end
     return y
 end
