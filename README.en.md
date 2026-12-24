@@ -48,7 +48,7 @@ Click **Library → Refresh** after adding files. The player also scans the libr
 - **Separate VMD expressions**. Place `facial.vmd` next to `motion.vmd`. A single expression-only VMD can keep its original name. If there are several, name the one you want `facial.vmd`. Pair a standalone `Song.vmd` with `Song_facial.vmd`. Animated facial channels replace matching channels in the motion and leave the others intact. All dancers in a multi-track song share this file.
 - **Track effects and props** load from `effects.json` in the song folder. Keep the accompanying `stage.bin` if present and install the dance pack's `natives` files. Effects and props follow the dancer when you pause or seek. Effects still play with music off. Set effect brightness to zero to hide effects while keeping props visible.
 - **Multi-track VMD dances** can share one folder. Put `Motion 1.vmd`, `Motion 2.vmd`, `Cam.vmd`, and one soundtrack together. The library shows a single entry. Use two to six motion files numbered consecutively from 1. If `motion.vmd` is present, the player uses that file alone.
-- **Built-in VMD spacing**. If every pair of dancers starts at least 0.5 m apart horizontally at the hips, the player centers the original formation and preserves position changes. Use 1× spacing and reset seat offsets and angles to match the choreography. Unison, repeated tracks, and closer starts use the selected formation preset. For online groups, install the same complete set of numbered tracks on each PC.
+- For online groups, install the same complete set of numbered tracks on each PC. Room assignments determine the motion tracks and spacing is detected automatically.
 
 ## Track credits
 
@@ -103,7 +103,7 @@ During poses, the movement keys control the free camera. Turn it off to move the
 
 ### Camera fine-tuning and eye tracking
 
-- Turn on **Settings → Camera**, turn off **Stages → Fixed camera**, and play a track with a camera animation. Open **Song settings → Camera fine-tuning** to adjust position, rotation, and field of view. Pause to compare the same frame.
+- Turn on **Settings → Camera**, turn off **Stages → Fixed camera**, and play a track with a camera animation. Open **Song settings → Camera fine-tuning** to adjust position, rotation, and field of view. Use **Orbit** to rotate the camera horizontally around the dancer or group by up to 180° in either direction. Pause to compare the same frame.
 - **Whole song** applies to the current model and track. **Pin current shot** adds a correction on top of it. If playback moves to another shot, edits still apply to the pinned shot. Turn off **Apply edits** to compare with the original framing. **Reset layer** clears only the selected layer.
 - **Settings → Slope correction** is on by default. It compensates for changes in ground height during solo playback with a song camera at the original location. Adjust gain and damping in Settings.
 - Enable **Expression** before playback. On hunter models with directional SKS eye controls, **Settings → Eye tracking** defaults to **Smart follow**. The hunter looks at the camera only when the song has no usable gaze animation. You can also choose **Original only**, **Blend**, or **Always follow**. Endfield eye poses and vowels require matching shape keys on the model.
@@ -145,10 +145,25 @@ Your hunter performs solo by default. Stop playback and open **Dancers → Lineu
 
 1. **Pick performers.** The nearby list sorts by distance. Filter by category, name, or ID. The default radius is 30 meters. Select **All** to see every loaded candidate. A nearby character can occupy only one seat. Summoned models can be reused.
 2. **Arrange the group.** Only occupied seats participate. Choose **Row**, **Column**, **Triangle**, or **Circle**. Adjust spacing from 0.6× to 2.5×. Use **Adjust** for individual facing and position offsets. Removing a dancer leaves other seat numbers intact.
-3. **Assign motions.** **Track per seat** maps each seat to the corresponding motion, cycling back to the first when there are more seats than tracks. **Unison** gives everyone track 1. Shorter tracks hold their final pose until the longest motion ends.
+3. **Assign motions.** The player maps each seat to the corresponding motion, cycling back to the first when there are more seats than tracks. **Unison** gives everyone track 1. Shorter tracks hold their final pose until the longest motion ends.
 4. **Play.** Once the models load, the group starts together and shares playback position, speed, and looping. The formation centers on the hunter. If a performer leaves or becomes unavailable, the group stops. Choose **Solo** to keep only the selected dancer.
 
+For multi-track dances, choose **Choreography** and **Group camera** under **Dancers**. The native panel also offers these controls in the library. The player saves both choices per song.
+
+| Mode | Starting positions |
+| --- | --- |
+| Auto | Keep the original positions when all occupied tracks start at least 0.5 m apart horizontally at the hips. Manual adjustments still apply. Closer starts use your preset |
+| Original | Keep the authored starting positions even for close starts. Ignore manual spacing, offsets and facing |
+| Custom | Apply your formation preset while keeping separate motion tracks |
+| Unison | Apply your preset and play track 1 for everyone |
+
+Repeated tracks use your preset. With authored positions and a camera track, **Original** preserves the recorded framing, including close-ups. Choose **Frame group** to keep everyone in view. Switch between them during playback under **Song settings**.
+
 ### Nearby characters and summons
+
+**Human NPC stand-ins** is experimental and off by default. Enable it under **Nearby** to copy loaded appearances at playback start. The NPCs continue their activities. Stand-ins perform at the hunter or on stage, stay for song changes on the same set, and disappear when you stop. Move closer and refresh if a model has not loaded. For incompatible split skeletons, turn stand-ins off to use the actual NPCs. Accessories, cloth and expressions can differ from the originals.
+
+Human NPCs use matching ShapeKeySystem channels for that actor, falling back to native facial joints when no track maps. Outfit constraints update with the final pose.
 
 Nearby performers include loaded NPCs, your active Palico, monsters, and wildlife. Camp cats appear under **Felyne NPC**. Entries marked **Not supported** cannot be selected.
 
