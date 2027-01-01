@@ -7,19 +7,30 @@ local maps={
     ['ウィンク']={{1,1}},
     ['ウィンク右']={{2,1}},
     ['笑い']={{1,.82},{2,.82},{31,.35},{32,.35}},
+    ['にこり']={{19,.55},{20,.55}},
+    ['にっこり']={{33,.55},{34,.55}},
     ['にやり']={{33,.8},{34,.8}},
     ['口角上げ']={{33,1},{34,1}},
     ['口角下げ']={{39,1},{40,1}},
     ['困る']={{19,.8},{20,.8}},
     ['怒り']={{17,.8},{18,.8}},
+    ['真面目']={{17,.55},{18,.55}},
+    ['下']={{17,.8},{18,.8}},
+    ['上']={{21,.8},{22,.8}},
     ['あ']={{52,1}},
-    ['い']={{37,1},{38,1}},
+    -- Stretch and funnel alone leave the native jaw shut on sung I and U.
+    ['い']={{37,.45},{38,.45},{52,.22}},
     ['ワ']={{52,1},{33,.8},{34,.8}},
-    ['う']={{43,1},{44,1},{177,.65},{178,.65}},
-    ['え']={{37,.75},{38,.75},{52,.32}},
-    ['お']={{43,1},{44,1},{52,.55}},
+    ['う']={{43,.55},{44,.55},{52,.29}},
+    ['え']={{37,.45},{38,.45},{52,.38}},
+    ['お']={{43,.62},{44,.62},{52,.5}},
 }
 maps['い２']=maps['い']
+maps['い2']=maps['い']
+maps['にやり２']=maps['にやり']
+maps['ウィンク２']=maps['ウィンク']
+maps['ｳｨﾝｸ２右']=maps['ウィンク右']
+local vowels={['あ']=true,['い']=true,['い２']=true,['い2']=true,['う']=true,['え']=true,['お']=true}
 
 -- Fortnite frequently combines a full smile with lip stretch and closure.
 -- Both native face rigs add these movements. In the NPC profile, full closure
@@ -198,7 +209,8 @@ function M.bind(tracks,actor,kind,face_id)
         end
         if map and #bound==#map then
             for _,slot in ipairs(bound) do slots[slot.id]=slot end
-            bindings[#bindings+1]={keys=track.keys,targets=bound,source=track.name}
+            bindings[#bindings+1]={keys=track.keys,targets=bound,source=track.name,
+                vowel=not palico and vowels[track.name]}
         else missing[#missing+1]=track.name end
     end
     if #bindings==0 then return nil,'No compatible facial inputs' end
@@ -218,12 +230,19 @@ end
 function M.apply(s,time,sample)
     if s.error then error(s.error) end
     local weights={}
+    local jaw,total=0,0
     for _,binding in ipairs(s.bindings) do
         local value=math.max(0,math.min(1,sample(binding.keys,time)))
         for _,slot in ipairs(binding.targets) do
-            weights[slot.id]=math.max(weights[slot.id] or 0,value*slot.gain)
+            if binding.vowel and slot.id==52 then
+                -- A crossfade must not close the jaw halfway between two vowels.
+                jaw,total=jaw+value*slot.gain,total+value
+            else
+                weights[slot.id]=math.max(weights[slot.id] or 0,value*slot.gain)
+            end
         end
     end
+    if total>0 then weights[52]=math.max(weights[52] or 0,jaw/math.max(1,total)) end
     s.weights=weights
 end
 

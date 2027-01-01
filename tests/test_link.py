@@ -500,7 +500,7 @@ class LinkTests(unittest.TestCase):
                     if k=='getLayerCount' then return 1 end
                     if k=='get_ValueCount' then return 200 end
                     if k=='getValueIndexByNameHash(System.UInt32)' then return n end
-                    if k=='getExtraValue(System.Int32)' then return self.values[n] end
+                    if k=='getExtraValue(System.Int32)' then return self.values[n] or 0 end
                     if k=='setExtraValue(System.Int32, System.Single)' then self.values[n]=v;return end
                     return self
                 end
@@ -542,6 +542,33 @@ class LinkTests(unittest.TestCase):
             native.apply(vmd,0,function()return 1 end)
             assert(vmd.weights[52]==1 and vmd.weights[33]==1)
             native.restore(vmd,x)
+        """)
+
+    def test_native_vowels_open_on_cue_and_blend_through_transitions(self):
+        self.native_faces("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local t=E.open({tracks={
+                ['い']={{0,0},{1,1},{2,0},{3,0},{4,1}},
+                ['う']={{0,0},{1,0},{2,1},{3,0},{4,1}},
+                ['にこり']={{0,0},{1,.6},{2,0}},['にっこり']={{0,0},{1,0},{2,.4}},
+                ['まばたき']={{0,.7}}}})
+            local face=native.bind(t.tracks,x)
+            local function jaw(at)
+                native.apply(face,at,E.sample)
+                input({[2]=x,[4]=x})
+                assert(face.weights[1]==.7)
+                return x.values[52]*100
+            end
+            local i=jaw(1)
+            assert(face.weights[19]>0 and face.weights[33]==0)
+            local u=jaw(2)
+            assert(face.weights[19]==0 and face.weights[33]>0)
+            assert(i>0 and u>0 and i~=u)
+            assert(math.abs(jaw(1.5)-(i+u)/2)<1e-6)
+            assert(math.abs(jaw(4)-(i+u)/2)<1e-6)
+            assert(jaw(3)==0 and math.abs(jaw(.25)-.25*i)<1e-6)
+            native.restore(face,x)
+            assert(x.values[52]==0)
         """)
 
     def test_fortnite_npc_lip_closure_does_not_override_the_jaw(self):
