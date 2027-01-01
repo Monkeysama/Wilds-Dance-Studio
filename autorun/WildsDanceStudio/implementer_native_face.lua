@@ -21,34 +21,45 @@ local maps={
 }
 maps['い２']=maps['い']
 
--- Fortnite's facial curves are independent on each side of the face.
-maps.jaw_open_pose={{52,1}}
-maps.c_glabella_down_pose={{15,1},{16,1}}
-maps.c_glabella_up_pose={{19,1},{20,1}}
-maps.eye_convergence_pose={{9,1},{10,1}}
-maps.look_left_pose={{7,1},{10,1}}
-maps.look_right_pose={{8,1},{9,1}}
-maps.look_down_pose={{11,1},{12,1}}
-maps.look_up_pose={{13,1},{14,1}}
-maps.mouth_up_pose={{49,1}}
-maps.mouth_down_pose={{50,1}}
-maps.jaw_up_pose={{51,1}}
-maps.jaw_left_pose={{47,1}}
-maps.jaw_right_pose={{48,1}}
-maps.c_nose_wrinkler_pose={{23,1},{24,1}}
-maps.phoneme_mbp_pose={{45,1},{46,1},{177,1},{178,1}}
-maps.phoneme_ch_pose={{43,.6},{44,.6},{37,.3},{38,.3}}
-maps.phoneme_fv_pose={{59,.65},{29,.35},{30,.35}}
-maps.phoneme_oo_pose={{43,1},{44,1},{175,.65},{176,.65}}
-for side,offset in pairs({l=0,r=1}) do
-    for key,id in pairs({blink=1,wide=3,brow_down=17,brow_up=21,smile=33,frown=39,
-        lip_corner_narrow=43,lip_corner_wide=37,lower_lip_down=41,lower_lip_up=45,upper_lip_lower=177,
-        upper_lip_raiser=29,squint_inner=5,squeeze=5,upperliddown=1,brow_squeeze_in=15,
-        brow_inner=19,cheek_up=109,sneer=23,dimple=35,puff=78,look_up=13,look_down=11}) do
-        maps[side..'_'..key..'_pose']={{id+offset,1}}
-    end
-    maps[side..'_look_left_pose']={{7+offset,1}}
-    maps[side..'_look_right_pose']={{9+offset,1}}
+-- Fortnite frequently combines a full smile with lip stretch and closure.
+-- Both native face rigs add these movements. In the NPC profile, full closure
+-- alone raises the lower lip by 22 mm. Keep blinks at full travel.
+maps.jaw_open_pose={{52,.55}}
+maps.c_glabella_down_pose={{15,.48},{16,.48}}
+maps.c_glabella_up_pose={{19,.55},{20,.55}}
+maps.eye_convergence_pose={{9,.12},{10,.12}}
+maps.mouth_up_pose={{49,.25}}
+maps.mouth_down_pose={{50,.25}}
+maps.jaw_up_pose={{51,.32}}
+maps.jaw_left_pose={{47,.27}}
+maps.jaw_right_pose={{48,.27}}
+maps.c_nose_wrinkler_pose={{23,.32},{24,.32}}
+maps.phoneme_mbp_pose={{45,.28},{46,.28},{177,.19},{178,.19}}
+maps.phoneme_ch_pose={{43,.24},{44,.24},{37,.12},{38,.12}}
+maps.phoneme_fv_pose={{59,.3},{29,.16},{30,.16}}
+maps.phoneme_oo_pose={{43,.42},{44,.42},{175,.27},{176,.27}}
+
+-- 7/8 turn each eye outward, 9/10 turn it inward. Use the same directions
+-- for combined and per-eye tracks. Native vertical gaze also moves the lids.
+local function gaze(name,left,right,gain)
+    maps[name]={{left,gain},{right,gain}}
+    maps['l_'..name]={{left,gain}}
+    maps['r_'..name]={{right,gain}}
+end
+gaze('look_left_pose',7,10,.48)
+gaze('look_right_pose',9,8,.48)
+gaze('look_down_pose',11,12,.4)
+gaze('look_up_pose',13,14,.4)
+
+for key,target in pairs({
+    blink={1,1},wide={3,.42},squint_inner={5,.36},squeeze={5,.36},upperliddown={1,.55},
+    brow_squeeze_in={15,.48},brow_down={17,.58},brow_inner={19,.55},brow_up={21,.6},
+    sneer={23,.32},upper_lip_raiser={29,.33},smile={33,.55},dimple={35,.4},
+    lip_corner_wide={37,.28},frown={39,.44},lower_lip_down={41,.27},lip_corner_narrow={43,.39},
+    lower_lip_up={45,.32},puff={78,.55},cheek_up={109,.45},upper_lip_lower={177,.19},
+}) do
+    maps['l_'..key..'_pose']={target}
+    maps['r_'..key..'_pose']={{target[1]+1,target[2]}}
 end
 
 -- On OtomoFace, 31/32 lift the corners, 33/34 widen the muzzle and

@@ -489,7 +489,7 @@ class LinkTests(unittest.TestCase):
             assert(Room.leave(r,'host') and r.phase=='closed' and not Room.join(r,'C'))
         """)
 
-    def test_two_native_faces_are_isolated_and_restore_independently(self):
+    def native_faces(self,script):
         self.lua.execute("""
             local native=require('WildsDanceStudio.implementer_native_face')
             local input
@@ -513,6 +513,60 @@ class LinkTests(unittest.TestCase):
                  hook=function(_,cb)input=cb end,to_managed_object=function(o)return o end,
                  find_type_definition=function()return {get_method=function()return true end}end}
             local x,y,z=actor(11),actor(12),actor(13)
+        """+script)
+
+    def test_fortnite_native_face_preserves_blinks_and_tracks_both_eyes(self):
+        self.native_faces("""
+            local E=require('WildsDanceStudio.implementer_expression')
+            local t=E.open({tracks={
+                l_blink_pose={{0,1}},r_blink_pose={{0,0}},
+                l_smile_pose={{0,1}},r_smile_pose={{0,.5}},
+                l_upper_lip_lower_pose={{0,1}},l_lower_lip_down_pose={{0,2}},
+                jaw_open_pose={{0,0},{1,1}},
+                l_look_left_pose={{0,1},{1,0}},r_look_left_pose={{0,1},{1,0}},
+                l_look_right_pose={{0,0},{1,1}},r_look_right_pose={{0,0},{1,1}},
+                eye_convergence_pose={{0,.2}}}})
+            local face=native.bind(t.tracks,x)
+            native.apply(face,.5,E.sample)
+            local w=face.weights
+            assert(w[1]==1 and w[2]==0 and w[33]==.55 and w[34]==w[33]/2)
+            assert(w[177]==.19 and w[41]==.27 and w[52]==.275)
+            native.apply(face,0,E.sample)
+            w=face.weights
+            assert(w[7]==w[10] and w[7]>0 and w[8]==0 and w[9]<.05)
+            native.apply(face,1,E.sample)
+            w=face.weights
+            assert(w[8]==w[9] and w[8]>0 and w[7]==0 and w[10]<.05)
+            native.restore(face,x)
+            local vmd=native.bind({{name='あ',keys={}}, {name='口角上げ',keys={}}},x)
+            native.apply(vmd,0,function()return 1 end)
+            assert(vmd.weights[52]==1 and vmd.weights[33]==1)
+            native.restore(vmd,x)
+        """)
+
+    def test_fortnite_npc_lip_closure_does_not_override_the_jaw(self):
+        self.lua.globals().profile=self.lua.table_from(
+            json.loads((ROOT/'profiles/npc_face.json').read_bytes()),recursive=True)
+        self.native_faces("""
+            json.load_file=function()return profile end
+            local call=x.call
+            function x:call(k,...)
+                if k=='get_BaseLocalPosition' or k=='get_LocalPosition' then return {x=0,y=0,z=0} end
+                if k=='get_BaseLocalRotation' or k=='get_LocalRotation' then return {w=1,x=0,y=0,z=0} end
+                return call(self,k,...)
+            end
+            local face=native.bind({{name='jaw_open_pose',keys=.31},
+                {name='l_upper_lip_lower_pose',keys=.87},{name='l_smile_pose',keys=.94},
+                {name='l_blink_pose',keys=1}},x,'Human NPC')
+            native.apply(face,0,function(v)return v end)
+            local w=face.weights
+            local lip=face.joints.L_loLip_LOD02.changes
+            assert(w[1]==1 and w[33]>.4 and w[33]<.6)
+            assert(lip[52][2]*w[52]+lip[177][2]*w[177]<0)
+        """)
+
+    def test_two_native_faces_are_isolated_and_restore_independently(self):
+        self.native_faces("""
             local tracks={{name='まばたき',keys={}}}
             local first,second=native.bind(tracks,x),native.bind(tracks,y)
             native.apply(first,0,function()return .8 end)
