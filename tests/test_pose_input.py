@@ -225,10 +225,10 @@ class PoseInputTests(unittest.TestCase):
             move(.04);near(view.w,1)
             move(.04)
             assert(pos.z<3 and view.w<1)
-            assert(not input.can_start())
+            assert(input.can_start())
 
             local p,q=pos,view
-            shown=true;move(.04)
+            shown=true;assert(not input.can_start());move(.04)
             shown=false;background=true;move(.04)
             background=false;menu=true;move(.04);menu=false
             typing=true;move(.04);typing=false

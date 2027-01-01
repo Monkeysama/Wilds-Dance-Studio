@@ -100,6 +100,11 @@ class PlaybackControlsTest(unittest.TestCase):
             keyboard[116]=nil;menu=false;tick(.03)
             keyboard[116]=true;focus=false;tick(.04);tick(.05);assert(not position())
             keyboard[116]=nil;focus=true;tick(.06)
+            local shown=true
+            reff_native={is_visible=function()return shown end,is_input_blocking=function()return true end}
+            keyboard[116]=true;tick(.061);assert(not position())
+            shown=false;tick(.062);assert(not position())
+            keyboard[116]=nil;tick(.063)
             keyboard[116]=true;tick(.07);tick(.08);tick(.18)
             near(position(),.1)
             keyboard[116]=nil;keyboard[117]=true;tick(.2);tick(.3)

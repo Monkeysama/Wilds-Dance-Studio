@@ -119,23 +119,22 @@ local function look(move,dt)
     end
 end
 
-local function in_menu(camera)
+local function in_menu(editing_pose)
     if reframework:is_drawing_ui() then return true end
     local reff=rawget(_G,'reff_native')
     if not reff then return false end
-    -- REFF can retain a pending key release after the panel closes. Keep
-    -- that guard for shortcuts and pose editing, but resume camera controls
-    -- once the panel is hidden. fixed_view also discards the first delta.
-    local blocked=camera and reff.is_visible or reff.is_input_blocking or reff.is_visible
+    -- REFF can retain a pending key release indefinitely after closing.
+    -- Only continuous pose movement needs that guard. Play uses a fresh edge.
+    local blocked=editing_pose and reff.is_input_blocking or reff.is_visible or reff.is_input_blocking
     return blocked and blocked()
 end
 
-function M.can_start(camera)
-    return not in_menu(camera) and allowed(sdk.get_managed_singleton('app.GUIManager'))
+function M.can_start()
+    return not in_menu() and allowed(sdk.get_managed_singleton('app.GUIManager'))
 end
 
 function M.fixed_view(view,now)
-    if not M.can_start(true) or not Input.focused() then
+    if not M.can_start() or not Input.focused() then
         view.input_time=nil
         return
     end
@@ -154,7 +153,7 @@ function M.step(move,now,orbit)
         if not move.input_time then return end
     else
         move.input_time=now
-        if in_menu() then return end
+        if in_menu(true) then return end
         if orbit and allowed(sdk.get_managed_singleton('app.GUIManager')) then look(move,dt) end
     end
     local source='command'
