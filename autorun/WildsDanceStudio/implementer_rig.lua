@@ -137,6 +137,7 @@ function M.bind(transform,clip,cat)
         assert(Q.quat(q),'Invalid initial rotation: '..name)
         local c={name=name,key=tracks[name],parent=ancestor,id=joint:get_address(),
             saved={w=q.w,x=q.x,y=q.y,z=q.z},ancestor=tracks[name] or ancestor}
+        if not cat and (name=='L_Thigh' or name=='R_Thigh') then c.thigh=true end
         if name=='Hip' or name=='COG' then
             c.position=assert(Q.vec(joint:call('get_LocalPosition')),'Invalid position: '..name)
             if name=='Hip' then rig.hip=c.position else rig.cog=c end
@@ -200,7 +201,12 @@ function M.pause(rig,transform)
     assert(ok,err)
 end
 
-local function set_rotation(joint,q)
+local function set_rotation(joint,q,thigh)
+    -- Wilds hip and thigh helpers distinguish q from -q. Use the short local
+    -- rotation after IK, leaving the sampled pose and saved native sign intact.
+    if thigh and q.w<0 then
+        return joint:call('set_LocalRotation',Quaternion.new(-q.w,-q.x,-q.y,-q.z))~=false
+    end
     return joint:call('set_LocalRotation',Quaternion.new(q.w,q.x,q.y,q.z))~=false
 end
 local function set_position(joint,p)
@@ -221,7 +227,7 @@ function M.apply(rig,transform,pose,position,render,joints)
         local j=joints and joints[i] or lookup(transform,c.name)
         assert(j and j:get_address()==c.id,'Joint changed: '..c.name)
         c.touched=true
-        assert(set_rotation(j,pose[c.name]),'Rotation write failed: '..c.name)
+        assert(set_rotation(j,pose[c.name],c.thigh),'Rotation write failed: '..c.name)
         if c.position then
             assert(set_position(j,c.name=='Hip' and position or render and c.stage or c.position),c.name..' write failed')
         end

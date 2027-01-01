@@ -486,6 +486,30 @@ class PlayerTests(unittest.TestCase):
             assert(math.abs(ankle(10).x-peak)<.00001,'seeking changed the correction')
         """)
 
+    def test_thigh_helpers_receive_short_local_rotation_and_restore_original_sign(self):
+        g=self.g
+        self.lua.execute("""
+            -- Both thighs have the same world rotation with opposite signs.
+            -- The Hip sign determines which one needs flipping in local space.
+            for _,frame in ipairs(data.frames) do
+                frame.bones.Hip.wrot={0,0,0,-1}
+                frame.bones.L_Thigh.wrot={.1,.2,.3,-math.sqrt(.86)}
+                frame.bones.R_Thigh.wrot={-.1,-.2,-.3,math.sqrt(.86)}
+            end
+            joints.R_Thigh.q=Quaternion.new(-.8,-.6,0,0)
+            function native_constraints()
+                for _,j in ipairs({joints.L_Thigh,joints.R_Thigh}) do
+                    assert(j.q.w>0,j.name..' would drive the long twist')
+                end
+            end
+        """)
+        g.click('Play');g.tick(10);g.tick(10.5)
+        for joint in (g.joints.L_Thigh,g.joints.R_Thigh):
+            for key,value in dict(w=.86**.5,x=-.1,y=.2,z=.3).items():
+                self.assertAlmostEqual(joint.q[key],value)
+        g.callbacks.reset()
+        self.assertEqual((g.joints.R_Thigh.q.w,g.joints.R_Thigh.q.x),(-.8,-.6))
+
     def test_sampling_and_natural_end(self):
         g=self.g
         g.click('Play');g.tick(10);g.tick(10.5)
